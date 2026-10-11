@@ -97,6 +97,7 @@ enum ConfigShapeId {
 	Config_pump_auto_max_minutes_24h,
 	Config_pump_manual_max_minutes,
 	Config_pump_dry_run_minutes,
+	Config_pump_effect_min_percent,
 	Config_ota_password,
 	Config_powersave,
 	Config_senseboxid,
@@ -196,6 +197,7 @@ static constexpr char CFG_KEY_PUMP_AUTO_SOAK_MINUTES[] PROGMEM = "pump_auto_soak
 static constexpr char CFG_KEY_PUMP_AUTO_MAX_MINUTES_24H[] PROGMEM = "pump_auto_max_minutes_24h";
 static constexpr char CFG_KEY_PUMP_MANUAL_MAX_MINUTES[] PROGMEM = "pump_manual_max_minutes";
 static constexpr char CFG_KEY_PUMP_DRY_RUN_MINUTES[] PROGMEM = "pump_dry_run_minutes";
+static constexpr char CFG_KEY_PUMP_EFFECT_MIN_PERCENT[] PROGMEM = "pump_effect_min_percent";
 static constexpr char CFG_KEY_OTA_PASSWORD[] PROGMEM = "ota_password";
 static constexpr char CFG_KEY_POWERSAVE[] PROGMEM = "powersave";
 static constexpr char CFG_KEY_SENSEBOXID[] PROGMEM = "senseboxid";
@@ -295,6 +297,7 @@ static constexpr ConfigShapeEntry configShape[] PROGMEM = {
 	{ Config_Type_UInt, 0, CFG_KEY_PUMP_AUTO_MAX_MINUTES_24H, &cfg::pump_auto_max_minutes_24h },
 	{ Config_Type_UInt, 0, CFG_KEY_PUMP_MANUAL_MAX_MINUTES, &cfg::pump_manual_max_minutes },
 	{ Config_Type_UInt, 0, CFG_KEY_PUMP_DRY_RUN_MINUTES, &cfg::pump_dry_run_minutes },
+	{ Config_Type_UInt, 0, CFG_KEY_PUMP_EFFECT_MIN_PERCENT, &cfg::pump_effect_min_percent },
 	{ Config_Type_Password, sizeof(cfg::ota_password)-1, CFG_KEY_OTA_PASSWORD, cfg::ota_password },
 	{ Config_Type_Bool, 0, CFG_KEY_POWERSAVE, &cfg::powersave },
 	{ Config_Type_String, sizeof(cfg::senseboxid)-1, CFG_KEY_SENSEBOXID, cfg::senseboxid },

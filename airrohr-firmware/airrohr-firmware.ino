@@ -162,6 +162,7 @@ namespace cfg
 	unsigned pump_auto_max_minutes_24h = 30; // Tagesbudget je Pumpe in Minuten
 	unsigned pump_manual_max_minutes = 15;   // Zwangsabschaltung im Handbetrieb
 	unsigned pump_dry_run_minutes = 5;       // Pumpenlaufzeit ohne Feuchteanstieg bis zur Sperre
+	unsigned pump_effect_min_percent = 3;    // geforderter Feuchteanstieg je Bewaesserungslauf
 	char ota_password[LEN_CFG_PASSWORD]; // WLAN OTA update disabled (ArduinoOTA.begin() not called) while empty
 	bool powersave;
 
@@ -345,16 +346,42 @@ unsigned long pump_soak_started[2] = {0, 0};
 bool pump_soaking[2] = {false, false};
 
 // [ZISTERNE-KRITISCH] Zustand der zusaetzlichen Schutzmechanismen.
-// Steigt die Bodenfeuchte trotz laufender Pumpe nicht an, kommt kein Wasser an -
-// die Zisterne ist leer oder die Leitung ist unterbrochen. Dann muss die Zone
-// gesperrt werden, sonst foerdert die Pumpe stundenlang Luft und zerstoert sich.
-static constexpr float PUMP_DRY_RUN_GAIN_PERCENT = 3.0f;
 unsigned long pump_manual_started[2] = {0, 0};
 bool pump_manual_running[2] = {false, false};
 bool pump_manual_timed_out[2] = {false, false};
 unsigned long pump_dry_runtime[2] = {0, 0};
-float pump_dry_reference[2] = {-1.0f, -1.0f};
 bool pump_dry_lock[2] = {false, false};
+
+// [ZISTERNE-KRITISCH] Wirksamkeitspruefung je Bewaesserungslauf.
+// Die Bodenfeuchte wird beim Einschalten der Pumpe festgehalten und nach Ablauf
+// der Einsickerzeit erneut gemessen. Die Unterscheidung der beiden Fehlerbilder
+// ist nicht nur informativ, sie hat unterschiedliche Folgen:
+//
+//   ZuGering    - es kommt Wasser an, nur zu wenig. Die Pumpe foerdert und wird
+//                 dabei gekuehlt, ist also nicht gefaehrdet. Ursachen sind meist
+//                 verstopfte Tropfer, zu kurze Laufzeit oder ein zu tief
+//                 sitzender Sensor. Es wird nur gewarnt, nicht gesperrt.
+//   KeinAnstieg - es kommt gar nichts an. Die Pumpe laeuft trocken und wird
+//                 binnen Minuten zerstoert. Nur dieser Fall zaehlt auf die
+//                 Trockenlaufsperre.
+enum class PumpEffect : uint8_t
+{
+	Unbekannt = 0,
+	Wirksam = 1,
+	ZuGering = 2,
+	KeinAnstieg = 3
+};
+PumpEffect pump_effect[2] = {PumpEffect::Unbekannt, PumpEffect::Unbekannt};
+float pump_effect_start[2] = {-1.0f, -1.0f};
+float pump_effect_delta[2] = {0.0f, 0.0f};
+unsigned long pump_effect_burst_ms[2] = {0, 0};
+bool pump_effect_pending[2] = {false, false};
+unsigned long pump_effect_due[2] = {0, 0};
+// Unterhalb dieser Schwelle ist ein Anstieg nicht vom Rauschen des ESP-ADC zu
+// unterscheiden und gilt deshalb als "kein Anstieg".
+static constexpr float PUMP_EFFECT_NOISE_PERCENT = 0.5f;
+// Mindestwartezeit bis zur Nachmessung, auch wenn keine Sickerpause gesetzt ist.
+static constexpr unsigned long PUMP_EFFECT_MIN_WAIT_MS = 60UL * 1000UL;
 
 // Why a pump is currently in its reported on/off state, for the status display.
 enum class PumpAutoReason : uint8_t
@@ -449,6 +476,29 @@ static unsigned long pump_dry_run_limit_ms()
 	return cfg::pump_dry_run_minutes * 60UL * 1000UL;
 }
 
+// Wie lange nach dem Ende eines Laufs gewartet wird, bevor nachgemessen wird.
+// Ohne diese Pause wuerde am Sensor gemessen, bevor das Wasser ihn erreicht hat.
+static unsigned long pump_effect_wait_ms()
+{
+	const unsigned long sickern = pump_auto_soak_ms();
+	return sickern > PUMP_EFFECT_MIN_WAIT_MS ? sickern : PUMP_EFFECT_MIN_WAIT_MS;
+}
+
+// Warnhinweis fuer die Werteseite, leer solange der letzte Lauf gewirkt hat.
+static String pump_effect_warnung(const uint8_t pump_index)
+{
+	switch (pump_effect[pump_index])
+	{
+	case PumpEffect::ZuGering:
+		return String(F(" | WARNUNG: Anstieg nur ")) + String(pump_effect_delta[pump_index], 1) +
+			F(" %, gefordert ") + String(cfg::pump_effect_min_percent) + F(" %");
+	case PumpEffect::KeinAnstieg:
+		return F(" | WARNUNG: kein Feuchteanstieg - kommt Wasser an?");
+	default:
+		return emptyString;
+	}
+}
+
 // Tagesbudget inklusive des gerade laufenden Bursts - ohne diesen Anteil
 // koennte eine einzelne lange Laufzeit das Budget beliebig ueberschreiten.
 static bool pump_daily_budget_exhausted(const uint8_t pump_index)
@@ -504,8 +554,12 @@ static void stop_pump(const uint8_t pump_index, const uint8_t pump_pin)
 		const unsigned long remaining = remaining_automatic_pump_runtime(pump_index);
 		pump_auto_runtime[pump_index] += elapsed < remaining ? elapsed : remaining;
 		pump_auto_runtime_24h[pump_index] += elapsed;
-		// [ZISTERNE-KRITISCH] Laufzeit ohne nachgewiesenen Feuchteanstieg aufsummieren.
-		pump_dry_runtime[pump_index] += elapsed;
+		// [ZISTERNE-KRITISCH] Laufzeit zunaechst nur vormerken. Ob sie auf das
+		// Trockenlaufkonto zaehlt, entscheidet die Nachmessung - ein Lauf, der
+		// Wasser gebracht hat, darf nicht zur Sperre beitragen.
+		pump_effect_burst_ms[pump_index] += elapsed;
+		pump_effect_pending[pump_index] = true;
+		pump_effect_due[pump_index] = millis() + pump_effect_wait_ms();
 	}
 	digitalWrite(pump_pin, HIGH);
 	PUMP_STATE[pump_index] = false;
@@ -2103,6 +2157,7 @@ static void webserver_config_send_body_get(String &page_content)
 	add_form_input(page_content, Config_pump_auto_max_minutes_24h, F("max. Pumpenlaufzeit (Min./24 h, 0=aus)"), 4);
 	add_form_input(page_content, Config_pump_manual_max_minutes, F("max. Dauer Handbetrieb (Min., 0=aus)"), 4);
 	add_form_input(page_content, Config_pump_dry_run_minutes, F("Trockenlaufsperre nach (Min. ohne Feuchteanstieg, 0=aus)"), 4);
+	add_form_input(page_content, Config_pump_effect_min_percent, F("geforderter Feuchteanstieg je Lauf (%)"), 4);
 	add_form_input(page_content, Config_pump_manual, F("Pumpe Bereich 1 (0=aus, 1=an, 2=auto)"), 4);
 	page_content.replace(F("Pumpe Bereich 1 (0=aus, 1=an, 2=auto):&nbsp;</td>"),
 		F("<b>Pumpe Bereich 1 (0=aus, 1=an, 2=auto)</b>:&nbsp;</td>"));
@@ -2456,6 +2511,13 @@ static bool webserver_config_send_body_post(String &page_content)
 			{
 				if (parsed_value < 0) { parsed_value = 0; pump_values_adjusted = true; }
 				else if (parsed_value > 240) { parsed_value = 240; pump_values_adjusted = true; }
+				*(c.cfg_val.as_uint) = parsed_value;
+			}
+			else if (c.cfg_key() == FPSTR(CFG_KEY_PUMP_EFFECT_MIN_PERCENT))
+			{
+				// Unter 1 % waere der Anstieg nicht vom Messrauschen zu unterscheiden.
+				if (parsed_value < 1) { parsed_value = 1; pump_values_adjusted = true; }
+				else if (parsed_value > 50) { parsed_value = 50; pump_values_adjusted = true; }
 				*(c.cfg_val.as_uint) = parsed_value;
 			}
 			else if (c.cfg_key() == FPSTR(CFG_KEY_PUMP_AUTO_MAX_MINUTES))
@@ -2981,7 +3043,8 @@ static void webserver_values()
 			const String param = (pump_manual == 2)
 				? String(F("auto (")) + String(current_automatic_pump_runtime_24h(pump_index) / 1000) + F(" s/24h)")
 				: String(F("Manuell"));
-			add_table_row_from_value(page_content, sensor_name, param, pump_reason_text(pump_index), emptyString);
+			add_table_row_from_value(page_content, sensor_name, param,
+				pump_reason_text(pump_index) + pump_effect_warnung(pump_index), emptyString);
 		};
 
 		add_pump_row(1, 0, cfg::pump_manual);
@@ -4223,6 +4286,13 @@ static __noinline void fetchSensorSoil(String &s)
 			{
 				pump_auto_started[pump_index] = millis();
 				pump_auto_active[pump_index] = true;
+				// [ZISTERNE-KRITISCH] Ausgangswert fuer die Wirksamkeitspruefung.
+				// Nur beim allerersten Einschalten einer Serie setzen, damit die
+				// Pruefung den gesamten Lauf abdeckt und nicht nur den letzten Burst.
+				if (!pump_effect_pending[pump_index])
+				{
+					pump_effect_start[pump_index] = driest_percentage;
+				}
 			}
 			pump_reason[pump_index] = PumpAutoReason::Running;
 		}
@@ -4243,43 +4313,68 @@ static __noinline void fetchSensorSoil(String &s)
 			pump_reason_text(pump_index), nullptr);
 	};
 
-	// [ZISTERNE-KRITISCH] Wirkungskontrolle. Steigt die Feuchte trotz Bewaesserung
-	// nicht an, kommt kein Wasser an - leere Zisterne, defekte Leitung oder
-	// verstopfter Tropfer. Die aufsummierte Pumpenlaufzeit ohne nachgewiesenen
-	// Anstieg sperrt die Zone, bevor die Pumpe trockenlaeuft.
-	if (cfg::pump_dry_run_minutes > 0)
+	// [ZISTERNE-KRITISCH] Wirksamkeitspruefung: Bodenfeuchte vor und nach dem
+	// Bewaesserungslauf vergleichen. Nachgemessen wird erst nach der Einsickerzeit,
+	// sonst waere der Sensor vom Wasser noch gar nicht erreicht.
+	for (uint8_t zone = 0; zone < 2; ++zone)
 	{
-		for (uint8_t zone = 0; zone < 2; ++zone)
+		if (!pump_effect_pending[zone] || valid_sensor_count[zone] == 0)
 		{
-			if (valid_sensor_count[zone] == 0)
+			continue;
+		}
+		if ((long)(millis() - pump_effect_due[zone]) < 0)
+		{
+			continue; // Einsickerzeit laeuft noch
+		}
+		pump_effect_pending[zone] = false;
+		const unsigned long gelaufen = pump_effect_burst_ms[zone];
+		pump_effect_burst_ms[zone] = 0;
+		if (pump_effect_start[zone] < 0.0f)
+		{
+			continue; // kein gueltiger Ausgangswert vorhanden
+		}
+		const float vorher = pump_effect_start[zone];
+		const float nachher = driest_soil_percentage[zone];
+		const float anstieg = nachher - vorher;
+		pump_effect_delta[zone] = anstieg;
+		pump_effect_start[zone] = -1.0f;
+		const String bericht = String(F("Pumpe Bereich ")) + String(zone + 1) + F(": ") +
+			String(gelaufen / 1000) + F(" s gepumpt, Feuchte ") + String(vorher, 1) +
+			F(" % auf ") + String(nachher, 1) + F(" % (Differenz ") + String(anstieg, 1) + F(" %)");
+
+		if (anstieg >= (float)cfg::pump_effect_min_percent)
+		{
+			pump_effect[zone] = PumpEffect::Wirksam;
+			pump_dry_runtime[zone] = 0;
+			pump_dry_lock[zone] = false;
+			debug_outln_info(bericht + F(" - Bewaesserung wirksam."));
+		}
+		else if (anstieg >= PUMP_EFFECT_NOISE_PERCENT)
+		{
+			// Es kommt Wasser an, nur zu wenig. Die Pumpe foerdert und ist dabei
+			// gekuehlt, also nicht gefaehrdet - daher nur warnen und das
+			// Trockenlaufkonto ausdruecklich nicht erhoehen.
+			pump_effect[zone] = PumpEffect::ZuGering;
+			debug_outln(bericht + F(" - WARNUNG: Anstieg zu gering, gefordert sind ") +
+				String(cfg::pump_effect_min_percent) +
+				F(" %. Tropfer verstopft, Laufzeit zu kurz oder Sensor zu tief?"), DEBUG_ERROR);
+		}
+		else
+		{
+			// Kein messbarer Anstieg: Es kommt nichts an, die Pumpe laeuft trocken.
+			pump_effect[zone] = PumpEffect::KeinAnstieg;
+			debug_outln(bericht + F(" - WARNUNG: kein Feuchteanstieg. Zisterne leer,") +
+				F(" Leitung unterbrochen oder Pumpe defekt?"), DEBUG_ERROR);
+			if (cfg::pump_dry_run_minutes > 0)
 			{
-				pump_dry_reference[zone] = -1.0f;
-				continue;
-			}
-			const float aktuell = driest_soil_percentage[zone];
-			if (pump_dry_reference[zone] < 0.0f)
-			{
-				pump_dry_reference[zone] = aktuell;
-			}
-			else if (aktuell >= pump_dry_reference[zone] + PUMP_DRY_RUN_GAIN_PERCENT)
-			{
-				// Die Bewaesserung wirkt - Konto zuruecksetzen, Sperre aufheben.
-				pump_dry_runtime[zone] = 0;
-				pump_dry_reference[zone] = aktuell;
-				pump_dry_lock[zone] = false;
-			}
-			else if (aktuell < pump_dry_reference[zone])
-			{
-				// Boden trocknet weiter ab. Bezugswert nachfuehren, damit ein spaeterer
-				// Anstieg auch dann erkannt wird, wenn er von tieferem Niveau startet.
-				pump_dry_reference[zone] = aktuell;
-			}
-			if (!pump_dry_lock[zone] && pump_dry_runtime[zone] >= pump_dry_run_limit_ms())
-			{
-				pump_dry_lock[zone] = true;
-				debug_outln(String(F("Pumpe Bereich ")) + String(zone + 1) +
-					F(": nach ") + String(pump_dry_runtime[zone] / 1000) +
-					F(" s Pumpenlauf kein Feuchteanstieg - Zone gesperrt (Zisterne leer?)."), DEBUG_ERROR);
+				pump_dry_runtime[zone] += gelaufen;
+				if (!pump_dry_lock[zone] && pump_dry_runtime[zone] >= pump_dry_run_limit_ms())
+				{
+					pump_dry_lock[zone] = true;
+					debug_outln(String(F("Pumpe Bereich ")) + String(zone + 1) + F(": insgesamt ") +
+						String(pump_dry_runtime[zone] / 1000) +
+						F(" s ohne Feuchteanstieg gepumpt - Zone gesperrt."), DEBUG_ERROR);
+				}
 			}
 		}
 	}
@@ -4340,6 +4435,12 @@ static __noinline void fetchSensorSoil(String &s)
 		}
 		add_Value2Json(s, F("pump_state"), String(pump_active_since_last_report[0] || PUMP_STATE[0] ? 1 : 0));
 		add_Value2Json(s, F("pump_state_2"), String(pump_active_since_last_report[1] || PUMP_STATE[1] ? 1 : 0));
+		// [ZISTERNE-KRITISCH] Wirksamkeit mitsenden, sonst ist eine erfolglose
+		// Bewaesserung aus der Ferne nicht erkennbar: pump_state zeigt nur, dass
+		// die Pumpe lief, nicht ob Wasser ankam.
+		// 0 = unbekannt, 1 = wirksam, 2 = Anstieg zu gering, 3 = kein Anstieg
+		add_Value2Json(s, F("pump_effect"), String((unsigned)pump_effect[0]));
+		add_Value2Json(s, F("pump_effect_2"), String((unsigned)pump_effect[1]));
     }
 	debug_outln_info(FPSTR(DBG_TXT_SEP));
     debug_outln_verbose(FPSTR(DBG_TXT_END_READING), "Soil");

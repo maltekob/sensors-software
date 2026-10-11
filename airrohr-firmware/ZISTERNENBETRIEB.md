@@ -35,17 +35,45 @@ Relaismodul kann dabei anziehen.
 Beide Pumpenausgänge werden jetzt als Allererstes in `setup()` auf HIGH (aus)
 getrieben, noch vor dem Laden der Konfiguration.
 
-### 2. Wirkungskontrolle gegen Trockenlauf
+### 2. Wirksamkeitsprüfung jedes Bewässerungslaufs
 
-Die Steuerung prüft jetzt, ob die Bewässerung überhaupt wirkt. Steigt die
-Bodenfeuchte der trockensten Zone nicht um mindestens `PUMP_DRY_RUN_GAIN_PERCENT`
-(3 Prozentpunkte) an, während die Pumpe läuft, summiert sich die Laufzeit auf.
-Überschreitet sie `pump_dry_run_minutes`, wird die Zone gesperrt.
+Beim Einschalten der Pumpe wird die Bodenfeuchte der trockensten Zone
+festgehalten. Nach Ablauf der Einsickerzeit — mindestens 60 Sekunden, sonst die
+eingestellte Sickerpause — wird erneut gemessen und die Differenz bewertet.
 
-Die Sperre hebt sich selbst auf, sobald wieder ein Feuchteanstieg messbar ist —
-etwa nachdem die Zisterne durch Regen nachgefüllt wurde.
+Dabei werden **zwei Fehlerbilder unterschieden**, weil sie unterschiedliche
+Ursachen und unterschiedliche Folgen haben:
 
-Auf der Werteseite erscheint dann: `GESPERRT (keine Feuchtezunahme - Zisterne leer?)`
+| Ergebnis | Bedingung | Bedeutung | Folge |
+|---|---|---|---|
+| **Wirksam** | Anstieg ≥ `pump_effect_min_percent` | Bewässerung erreicht den Boden | Trockenlaufkonto wird genullt, eine bestehende Sperre aufgehoben |
+| **Anstieg zu gering** | 0,5 % ≤ Anstieg < Sollwert | Wasser fließt, aber zu wenig — verstopfter Tropfer, zu kurze Laufzeit, zu tief sitzender Sensor | **Nur Warnung.** Die Pumpe fördert und ist dabei gekühlt, also nicht gefährdet |
+| **Kein Anstieg** | Anstieg < 0,5 % | Es kommt nichts an — leere Zisterne, unterbrochene Leitung, defekte Pumpe | **Warnung und Trockenlaufkonto erhöhen.** Nur dieser Fall führt zur Sperre |
+
+Die Schwelle von 0,5 Prozentpunkten (`PUMP_EFFECT_NOISE_PERCENT`) trennt einen
+echten Anstieg vom Rauschen des ESP-ADC.
+
+Diese Unterscheidung ist der Kern der Absicherung: Ein zu geringer Anstieg ist ein
+Wartungshinweis, kein Notfall. Kein Anstieg bedeutet Trockenlauf und gefährdet die
+Pumpe binnen Minuten — nur hier wird gesperrt. Würde man beide Fälle gleich
+behandeln, würde eine funktionierende, nur etwas schwache Bewässerung irgendwann
+abgeschaltet und die Pflanzen vertrockneten unbemerkt.
+
+Überschreitet die aufsummierte Laufzeit ohne jeden Anstieg `pump_dry_run_minutes`,
+wird die Zone gesperrt. Die Sperre hebt sich selbst auf, sobald wieder ein
+ausreichender Anstieg gemessen wird — etwa nachdem Regen die Zisterne gefüllt hat.
+
+**Wo die Warnung erscheint:**
+
+- *Serielle Ausgabe und `/serial`* — mit vollständigen Zahlen, etwa:
+  `Pumpe Bereich 1: 60 s gepumpt, Feuchte 48.2 % auf 48.4 % (Differenz 0.2 %)
+  - WARNUNG: kein Feuchteanstieg. Zisterne leer, Leitung unterbrochen oder Pumpe defekt?`
+- *Werteseite* — als Zusatz hinter dem Pumpenstatus:
+  `aus (zwischen Schwellen) | WARNUNG: kein Feuchteanstieg - kommt Wasser an?`
+- *`/data.json` und die APIs* — als `pump_effect` bzw. `pump_effect_2`:
+  `0` = unbekannt, `1` = wirksam, `2` = Anstieg zu gering, `3` = kein Anstieg.
+  Ohne dieses Feld wäre eine erfolglose Bewässerung aus der Ferne nicht erkennbar,
+  denn `pump_state` zeigt nur, dass die Pumpe lief — nicht, ob Wasser ankam.
 
 ### 3. Tagesbudget als harte Grenze
 
@@ -89,6 +117,7 @@ Funktion ab** und stellt das vorherige Verhalten wieder her.
 | `pump_auto_max_minutes_24h` | 30 | Tagesbudget je Pumpe in Minuten |
 | `pump_manual_max_minutes` | 15 | Zwangsabschaltung im Handbetrieb |
 | `pump_dry_run_minutes` | 5 | Pumpenlaufzeit ohne Feuchteanstieg bis zur Sperre |
+| `pump_effect_min_percent` | 3 | geforderter Feuchteanstieg je Bewässerungslauf in Prozentpunkten |
 
 Die Vorgaben sind bewusst defensiv gewählt. Für eine 3000-l-Zisterne und zwei
 Balkonkästen sind 30 Minuten Tagesbudget bei einer 2000-l/h-Pumpe bereits rund
