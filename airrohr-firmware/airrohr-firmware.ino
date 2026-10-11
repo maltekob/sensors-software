@@ -54,6 +54,8 @@
  *
  ************************************************************************/
  
+#define WEBSERVER_MAX_POST_ARGS 50
+
 #include <WString.h>
 #include <pgmspace.h>
 
@@ -92,6 +94,8 @@ String SOFTWARE_VERSION(SOFTWARE_VERSION_STR);
 #include <ESPmDNS.h>
 #endif
 
+#include <ArduinoOTA.h>
+
 // includes common to ESP8266 and ESP32 (especially external libraries)
 #include "./oledfont.h" // avoids including the default Arial font, needs to be included before SSD1306.h
 #include <SSD1306.h>
@@ -116,10 +120,14 @@ String SOFTWARE_VERSION(SOFTWARE_VERSION_STR);
 
 #include "./intl.h"
 
+// static const char SENSORS_SOIL[] PROGMEM = "Soil";
+
 #include "./utils.h"
 #include "defines.h"
 #include "ext_def.h"
 #include "html-content.h"
+
+static constexpr uint8_t MAX_SOIL_SENSOR_COUNT = 8;
 
 /******************************************************************
  * The variables inside the cfg namespace are persistent          *
@@ -136,6 +144,25 @@ namespace cfg
 	
 	unsigned time_for_wifi_config = 600000;
 	unsigned sending_intervall_ms = 145000;
+	unsigned soil_low_percentage = 58;
+	unsigned soil_high_percentage = 70;
+	unsigned soil_dry_raw_value = 500;
+	unsigned soil_wet_raw_value = 200;
+	unsigned soil_zone_1_sensor_count = SOIL_SENSOR_COUNT_DEFAULT;
+	unsigned soil_zone_2_sensor_count = 0;
+	unsigned pump_manual = 2; // Pump 1: 0=off, 1=on, 2=auto
+	unsigned soil_zone_2_low_percentage = 58;
+	unsigned soil_zone_2_high_percentage = 70;
+	unsigned pump_2_manual = 2; // Pump 2: 0=off, 1=on, 2=auto
+	unsigned pump_auto_max_minutes = 2;
+	unsigned pump_auto_burst_minutes = 1;
+	unsigned pump_auto_soak_minutes = 5;
+	// [ZISTERNE-KRITISCH] Obergrenzen fuer den Betrieb aus einem begrenzten Vorrat.
+	// Jeweils 0 = Funktion abgeschaltet (Verhalten wie vorher).
+	unsigned pump_auto_max_minutes_24h = 30; // Tagesbudget je Pumpe in Minuten
+	unsigned pump_manual_max_minutes = 15;   // Zwangsabschaltung im Handbetrieb
+	unsigned pump_dry_run_minutes = 5;       // Pumpenlaufzeit ohne Feuchteanstieg bis zur Sperre
+	char ota_password[LEN_CFG_PASSWORD]; // WLAN OTA update disabled (ArduinoOTA.begin() not called) while empty
 	bool powersave;
 
 	char current_lang[3];
@@ -160,6 +187,7 @@ namespace cfg
 
 	// (in)active sensors
 	bool dht_read = DHT_READ;
+	bool soil_read = SOIL_READ;
 	bool htu21d_read = HTU21D_READ;
 	bool ppd_read = PPD_READ;
 	bool sds_read = SDS_READ;
@@ -209,6 +237,15 @@ namespace cfg
 	bool ssl_madavi = SSL_MADAVI;
 	bool ssl_dusti = SSL_SENSORCOMMUNITY;
 	char senseboxid[LEN_SENSEBOXID] = SENSEBOXID;
+	char sensemap_id_sds_p1[LEN_SENSEMAP_ID];
+	char sensemap_id_sds_p2[LEN_SENSEMAP_ID];
+	char sensemap_id_temperature[LEN_SENSEMAP_ID];
+	char sensemap_id_humidity[LEN_SENSEMAP_ID];
+	char sensemap_id_bme280_temperature[LEN_SENSEMAP_ID];
+	char sensemap_id_bme280_humidity[LEN_SENSEMAP_ID];
+	char sensemap_id_bme280_pressure[LEN_SENSEMAP_ID];
+	char sensemap_id_soil_humidity[LEN_SENSEMAP_ID];
+	char sensemap_id_pump_state[LEN_SENSEMAP_ID];
 
 	char host_influx[LEN_HOST_INFLUX];
 	char url_influx[LEN_URL_INFLUX];
@@ -246,7 +283,7 @@ namespace cfg
 	}
 }
 
-#define JSON_BUFFER_SIZE 2800
+#define JSON_BUFFER_SIZE 3500
 
 LoggerConfig loggerConfigs[LoggerCount];
 
@@ -257,8 +294,6 @@ bool bmx280_init_failed = false;
 bool sht3x_init_failed = false;
 bool scd30_init_failed = false;
 bool dnms_init_failed = false;
-bool gps_init_failed = false;
-bool airrohr_selftest_failed = false;
 
 #if defined(ESP8266)
 ESP8266WebServer server(80);
@@ -273,7 +308,352 @@ const uint8_t default_ip_second_octet = 168;
 const uint8_t default_ip_third_octet = 4;
 const uint8_t default_ip_fourth_octet = 1;
 
+bool gps_init_failed = false;
+bool airrohr_selftest_failed = false;
+
+
 #include "./airrohr-cfg.h"
+
+
+/*****************************************************************
+ * Variables for watering pump                          *
+ *****************************************************************/
+#define SOIL_PIN A0
+static constexpr uint8_t SOIL_ADC_SAMPLE_COUNT = 4;
+
+// Arduino's map() does integer (long) arithmetic internally and truncates any fractional
+// part before the result is ever assigned to a float - this variant keeps full precision.
+static float map_float(const float x, const float in_min, const float in_max, const float out_min, const float out_max)
+{
+	return (x - in_min) * (out_max - out_min) / (in_max - in_min) + out_min;
+}
+
+bool PUMP_STATE[2] = {false, false};
+// Latches true whenever a pump turns on, independent of PUMP_STATE - a burst can start and
+// end entirely between two send_now cycles (send interval and burst length are often similar),
+// so sampling PUMP_STATE only at send time can miss it. Cleared after each reported cycle.
+bool pump_active_since_last_report[2] = {false, false};
+static constexpr unsigned long PUMP_AUTO_WINDOW_MS = 60UL * 60UL * 1000UL;
+static constexpr unsigned long PUMP_AUTO_WINDOW_24H_MS = 24UL * 60UL * 60UL * 1000UL;
+unsigned long pump_auto_window_started[2] = {0, 0};
+unsigned long pump_auto_runtime[2] = {0, 0};
+unsigned long pump_auto_window_started_24h[2] = {0, 0};
+unsigned long pump_auto_runtime_24h[2] = {0, 0};
+unsigned long pump_auto_started[2] = {0, 0};
+bool pump_auto_active[2] = {false, false};
+unsigned long pump_soak_started[2] = {0, 0};
+bool pump_soaking[2] = {false, false};
+
+// [ZISTERNE-KRITISCH] Zustand der zusaetzlichen Schutzmechanismen.
+// Steigt die Bodenfeuchte trotz laufender Pumpe nicht an, kommt kein Wasser an -
+// die Zisterne ist leer oder die Leitung ist unterbrochen. Dann muss die Zone
+// gesperrt werden, sonst foerdert die Pumpe stundenlang Luft und zerstoert sich.
+static constexpr float PUMP_DRY_RUN_GAIN_PERCENT = 3.0f;
+unsigned long pump_manual_started[2] = {0, 0};
+bool pump_manual_running[2] = {false, false};
+bool pump_manual_timed_out[2] = {false, false};
+unsigned long pump_dry_runtime[2] = {0, 0};
+float pump_dry_reference[2] = {-1.0f, -1.0f};
+bool pump_dry_lock[2] = {false, false};
+
+// Why a pump is currently in its reported on/off state, for the status display.
+enum class PumpAutoReason : uint8_t
+{
+	ManualOff,
+	ManualOn,
+	NoSensor,
+	Running,
+	Soak,
+	AboveHigh,
+	BetweenThresholds,
+	HourlyLimit,
+	// [ZISTERNE-KRITISCH]
+	ManualTimeout,
+	DailyLimit,
+	DryRunLock
+};
+PumpAutoReason pump_reason[2] = {PumpAutoReason::ManualOff, PumpAutoReason::ManualOff};
+
+// Short rolling history of recent in-range readings per sensor, used to show a
+// time-based mean/standard deviation on the values page (a single instantaneous
+// reading has no meaningful spread to report).
+static constexpr uint8_t SOIL_HISTORY_SIZE = 6;
+float soil_history[MAX_SOIL_SENSOR_COUNT][SOIL_HISTORY_SIZE] = {};
+uint8_t soil_history_count[MAX_SOIL_SENSOR_COUNT] = {};
+uint8_t soil_history_next[MAX_SOIL_SENSOR_COUNT] = {};
+
+static void push_soil_history(const uint8_t sensor_index, const float value)
+{
+	soil_history[sensor_index][soil_history_next[sensor_index]] = value;
+	soil_history_next[sensor_index] = (soil_history_next[sensor_index] + 1) % SOIL_HISTORY_SIZE;
+	if (soil_history_count[sensor_index] < SOIL_HISTORY_SIZE)
+	{
+		++soil_history_count[sensor_index];
+	}
+}
+
+static void soil_history_stats(const uint8_t sensor_index, float &mean, float &stddev)
+{
+	const uint8_t n = soil_history_count[sensor_index];
+	if (n == 0)
+	{
+		mean = 0;
+		stddev = 0;
+		return;
+	}
+	float sum = 0;
+	for (uint8_t i = 0; i < n; ++i)
+	{
+		sum += soil_history[sensor_index][i];
+	}
+	mean = sum / n;
+	float variance_sum = 0;
+	for (uint8_t i = 0; i < n; ++i)
+	{
+		const float diff = soil_history[sensor_index][i] - mean;
+		variance_sum += diff * diff;
+	}
+	stddev = sqrt(variance_sum / n);
+}
+
+const char DBG_TXT_SOIL[] PROGMEM = "Soil humidity (%): ";
+
+static unsigned long pump_auto_max_runtime_ms()
+{
+	return cfg::pump_auto_max_minutes * 60UL * 1000UL;
+}
+
+static unsigned long pump_auto_burst_max_runtime_ms()
+{
+	return cfg::pump_auto_burst_minutes * 60UL * 1000UL;
+}
+
+static unsigned long pump_auto_soak_ms()
+{
+	return cfg::pump_auto_soak_minutes * 60UL * 1000UL;
+}
+
+// [ZISTERNE-KRITISCH] Umrechnung der neuen Obergrenzen.
+static unsigned long pump_auto_max_runtime_24h_ms()
+{
+	return cfg::pump_auto_max_minutes_24h * 60UL * 1000UL;
+}
+
+static unsigned long pump_manual_max_ms()
+{
+	return cfg::pump_manual_max_minutes * 60UL * 1000UL;
+}
+
+static unsigned long pump_dry_run_limit_ms()
+{
+	return cfg::pump_dry_run_minutes * 60UL * 1000UL;
+}
+
+// Tagesbudget inklusive des gerade laufenden Bursts - ohne diesen Anteil
+// koennte eine einzelne lange Laufzeit das Budget beliebig ueberschreiten.
+static bool pump_daily_budget_exhausted(const uint8_t pump_index)
+{
+	if (cfg::pump_auto_max_minutes_24h == 0)
+	{
+		return false;
+	}
+	unsigned long verbraucht = pump_auto_runtime_24h[pump_index];
+	if (pump_auto_active[pump_index])
+	{
+		verbraucht += millis() - pump_auto_started[pump_index];
+	}
+	return verbraucht >= pump_auto_max_runtime_24h_ms();
+}
+
+static unsigned long remaining_automatic_pump_runtime(const uint8_t pump_index)
+{
+	const unsigned long maximum = pump_auto_max_runtime_ms();
+	return pump_auto_runtime[pump_index] >= maximum ? 0 : maximum - pump_auto_runtime[pump_index];
+}
+
+// True while a pump must stay off to let a previous watering burst soak into
+// the soil before the (deeper) sensor can reflect the result - prevents the
+// controller from immediately starting another full burst right after one ends.
+static bool pump_in_soak(const uint8_t pump_index)
+{
+	return pump_soaking[pump_index] && millis() - pump_soak_started[pump_index] < pump_auto_soak_ms();
+}
+
+static unsigned long remaining_soak_ms(const uint8_t pump_index)
+{
+	if (!pump_in_soak(pump_index))
+	{
+		return 0;
+	}
+	const unsigned long elapsed = millis() - pump_soak_started[pump_index];
+	return pump_auto_soak_ms() - elapsed;
+}
+
+static bool second_pump_available()
+{
+	// [ZISTERNE-KRITISCH] DS18B20 belegt ueber ONEWIRE_PIN denselben D7 wie Pumpe 2.
+	// Ohne diese Pruefung wuerde der OneWire-Treiber den Relaisausgang bitbangen.
+	return !cfg::dht_read && !cfg::ds18b20_read;
+}
+
+static void stop_pump(const uint8_t pump_index, const uint8_t pump_pin)
+{
+	if (pump_auto_active[pump_index])
+	{
+		const unsigned long elapsed = millis() - pump_auto_started[pump_index];
+		const unsigned long remaining = remaining_automatic_pump_runtime(pump_index);
+		pump_auto_runtime[pump_index] += elapsed < remaining ? elapsed : remaining;
+		pump_auto_runtime_24h[pump_index] += elapsed;
+		// [ZISTERNE-KRITISCH] Laufzeit ohne nachgewiesenen Feuchteanstieg aufsummieren.
+		pump_dry_runtime[pump_index] += elapsed;
+	}
+	digitalWrite(pump_pin, HIGH);
+	PUMP_STATE[pump_index] = false;
+	pump_auto_active[pump_index] = false;
+}
+
+static void update_automatic_pump_limits()
+{
+	const unsigned long now = millis();
+	const uint8_t pump_pins[] = {PUMP_1_PIN, PUMP_2_PIN};
+	for (uint8_t pump_index = 0; pump_index < 2; ++pump_index)
+	{
+		// [ZISTERNE-KRITISCH] Zwangsabschaltung im Handbetrieb.
+		// Der Handbetrieb loescht pump_auto_active und entzieht sich damit saemtlichen
+		// Automatikgrenzen. Diese Pruefung laeuft deshalb hier, unabhaengig von
+		// fetchSensorSoil() - sie greift auch, wenn die Bodenfeuchte abgeschaltet ist.
+		{
+			const unsigned manuell = (pump_index == 0) ? cfg::pump_manual : cfg::pump_2_manual;
+			const bool zone_nutzbar = (pump_index == 0) || second_pump_available();
+			if (manuell == 1 && zone_nutzbar && cfg::pump_manual_max_minutes > 0)
+			{
+				if (!pump_manual_running[pump_index])
+				{
+					pump_manual_running[pump_index] = true;
+					pump_manual_started[pump_index] = now;
+				}
+				else if (!pump_manual_timed_out[pump_index] &&
+					now - pump_manual_started[pump_index] >= pump_manual_max_ms())
+				{
+					pump_manual_timed_out[pump_index] = true;
+					digitalWrite(pump_pins[pump_index], HIGH);
+					PUMP_STATE[pump_index] = false;
+					pump_reason[pump_index] = PumpAutoReason::ManualTimeout;
+					debug_outln(String(F("Pumpe Bereich ")) + String(pump_index + 1) +
+						F(": Handbetrieb nach ") + String(cfg::pump_manual_max_minutes) +
+						F(" Minuten zwangsweise abgeschaltet."), DEBUG_ERROR);
+				}
+			}
+			else if (manuell != 1)
+			{
+				pump_manual_running[pump_index] = false;
+				pump_manual_timed_out[pump_index] = false;
+			}
+		}
+
+		if (pump_auto_window_started[pump_index] == 0 || now - pump_auto_window_started[pump_index] >= PUMP_AUTO_WINDOW_MS)
+		{
+			pump_auto_window_started[pump_index] = now;
+			pump_auto_runtime[pump_index] = 0;
+			if (pump_auto_active[pump_index])
+			{
+				pump_auto_started[pump_index] = now;
+			}
+		}
+		if (pump_auto_window_started_24h[pump_index] == 0 || now - pump_auto_window_started_24h[pump_index] >= PUMP_AUTO_WINDOW_24H_MS)
+		{
+			pump_auto_window_started_24h[pump_index] = now;
+			pump_auto_runtime_24h[pump_index] = 0;
+		}
+		if (pump_auto_active[pump_index] && now - pump_auto_started[pump_index] >= remaining_automatic_pump_runtime(pump_index))
+		{
+			pump_auto_runtime[pump_index] = pump_auto_max_runtime_ms();
+			stop_pump(pump_index, pump_pins[pump_index]);
+			pump_reason[pump_index] = PumpAutoReason::HourlyLimit;
+			debug_outln_info(String(F("Pumpe Bereich ")) + String(pump_index + 1) + F(": Automatiklimit von ") +
+				String(cfg::pump_auto_max_minutes) + F(" Minuten pro Stunde erreicht."));
+			continue;
+		}
+		// [ZISTERNE-KRITISCH] Tagesbudget durchsetzen, nicht nur anzeigen.
+		if (pump_auto_active[pump_index] && pump_daily_budget_exhausted(pump_index))
+		{
+			stop_pump(pump_index, pump_pins[pump_index]);
+			pump_reason[pump_index] = PumpAutoReason::DailyLimit;
+			debug_outln(String(F("Pumpe Bereich ")) + String(pump_index + 1) +
+				F(": Tagesbudget von ") + String(cfg::pump_auto_max_minutes_24h) +
+				F(" Minuten erschoepft."), DEBUG_ERROR);
+			continue;
+		}
+		if (pump_auto_active[pump_index] && now - pump_auto_started[pump_index] >= pump_auto_burst_max_runtime_ms())
+		{
+			stop_pump(pump_index, pump_pins[pump_index]);
+			pump_soaking[pump_index] = true;
+			pump_soak_started[pump_index] = now;
+			pump_reason[pump_index] = PumpAutoReason::Soak;
+			debug_outln_info(String(F("Pumpe Bereich ")) + String(pump_index + 1) + F(": Bewaesserungsintervall von ") +
+				String(cfg::pump_auto_burst_minutes) + F(" Minuten erreicht, Pause zum Einsickern (") +
+				String(cfg::pump_auto_soak_minutes) + F(" Minuten)."));
+		}
+		if (pump_soaking[pump_index] && now - pump_soak_started[pump_index] >= pump_auto_soak_ms())
+		{
+			pump_soaking[pump_index] = false;
+			debug_outln_info(String(F("Pumpe Bereich ")) + String(pump_index + 1) + F(": Einsickerpause beendet."));
+		}
+	}
+}
+
+static unsigned long current_automatic_pump_runtime(const uint8_t pump_index)
+{
+	unsigned long runtime = pump_auto_runtime[pump_index];
+	if (pump_auto_active[pump_index])
+	{
+		const unsigned long elapsed = millis() - pump_auto_started[pump_index];
+		const unsigned long remaining = runtime >= pump_auto_max_runtime_ms() ? 0 : pump_auto_max_runtime_ms() - runtime;
+		runtime += elapsed < remaining ? elapsed : remaining;
+	}
+	return runtime;
+}
+
+static unsigned long current_automatic_pump_runtime_24h(const uint8_t pump_index)
+{
+	unsigned long runtime = pump_auto_runtime_24h[pump_index];
+	if (pump_auto_active[pump_index])
+	{
+		runtime += millis() - pump_auto_started[pump_index];
+	}
+	return runtime;
+}
+
+static String pump_reason_text(const uint8_t pump_index)
+{
+	const unsigned low_percentage = (pump_index == 0) ? cfg::soil_low_percentage : cfg::soil_zone_2_low_percentage;
+	switch (pump_reason[pump_index])
+	{
+	case PumpAutoReason::ManualOff:
+		return F("aus (manuell)");
+	case PumpAutoReason::ManualOn:
+		return F("an (manuell)");
+	case PumpAutoReason::NoSensor:
+		return F("aus (kein gueltiger Sensor)");
+	case PumpAutoReason::Running:
+		return String(F("an (<Schwelle von ")) + String(low_percentage) + F(" %)");
+	case PumpAutoReason::Soak:
+		return String(F("aus (Sickerpause, noch ")) + String(remaining_soak_ms(pump_index) / 1000) + F(" s)");
+	case PumpAutoReason::AboveHigh:
+		return String(F("aus (>Schwelle von ")) + String(low_percentage) + F(" %)");
+	case PumpAutoReason::BetweenThresholds:
+		return F("aus (zwischen Schwellen)");
+	case PumpAutoReason::HourlyLimit:
+		return F("aus (Stundenlimit erreicht)");
+	case PumpAutoReason::ManualTimeout:
+		return String(F("aus (Handbetrieb nach ")) + String(cfg::pump_manual_max_minutes) + F(" Min. beendet)");
+	case PumpAutoReason::DailyLimit:
+		return String(F("aus (Tagesbudget von ")) + String(cfg::pump_auto_max_minutes_24h) + F(" Min. erschoepft)");
+	case PumpAutoReason::DryRunLock:
+		return F("GESPERRT (keine Feuchtezunahme - Zisterne leer?)");
+	}
+	return F("aus");
+}
 
 /*****************************************************************
  * Variables for Noise Measurement DNMS                          *
@@ -377,6 +757,7 @@ unsigned long starttime_SDS;
 unsigned long starttime_GPS;
 unsigned long starttime_NPM;
 unsigned long starttime_IPS;
+unsigned long starttime_SOIL;
 unsigned long act_micro;
 unsigned long act_milli;
 unsigned long last_micro = 0;
@@ -406,13 +787,6 @@ enum
 	NPM_REPLY_CHECKSUM_4 = 1
 } NPM_waiting_for_4; //for change
 
-enum
-{
-	NPM_REPLY_HEADER_5 = 5,
-	NPM_REPLY_STATE_5 = 3,
-	NPM_REPLY_DATA_5 = 2,
-	NPM_REPLY_CHECKSUM_5 = 1
-} NPM_waiting_for_5; //for fan speed
 
 enum
 {
@@ -453,6 +827,9 @@ float last_value_BMX280_P = -1.0;
 float last_value_BME280_H = -1.0;
 float last_value_DHT_T = -128.0;
 float last_value_DHT_H = -1.0;
+float last_value_SOIL_S[MAX_SOIL_SENSOR_COUNT] = {};
+int last_value_SOIL_RAW[MAX_SOIL_SENSOR_COUNT] = {};
+bool soil_raw_value_out_of_range[MAX_SOIL_SENSOR_COUNT] = {};
 float last_value_DS18B20_T = -1.0;
 float last_value_HTU21D_T = -128.0;
 float last_value_HTU21D_H = -1.0;
@@ -750,7 +1127,7 @@ static String SDS_version_date()
 
 static uint8_t NPM_get_state()
 {
-	uint8_t result;
+	uint8_t result = 0;
 	NPM_waiting_for_4 = NPM_REPLY_HEADER_4;
 	debug_outln_info(F("State NPM..."));
 	NPM_cmd(PmSensorCmd2::State);
@@ -798,7 +1175,7 @@ static uint8_t NPM_get_state()
 
 static bool NPM_start_stop()
 {
-	bool result;
+	bool result = false;
 	NPM_waiting_for_4 = NPM_REPLY_HEADER_4;
 	debug_outln_info(F("Switch start/stop NPM..."));
 	NPM_cmd(PmSensorCmd2::Change);
@@ -919,67 +1296,11 @@ static String NPM_version_date()
 	return last_value_NPM_version;
 }
 
-static void NPM_fan_speed()
-{
-
-	NPM_waiting_for_5 = NPM_REPLY_HEADER_5;
-	debug_outln_info(F("Set fan speed to 50 %..."));
-	NPM_cmd(PmSensorCmd2::Speed);
-
-	while (!serialNPM.available())
-	{
-		debug_outln("Wait for Serial...", DEBUG_MAX_INFO);
-	}
-
-	while (serialNPM.available() >= NPM_waiting_for_5)
-	{
-		const uint8_t constexpr header[2] = {0x81, 0x21};
-		uint8_t state[1];
-		uint8_t data[1];
-		uint8_t checksum[1];
-		uint8_t test[5];
-
-		switch (NPM_waiting_for_5)
-		{
-		case NPM_REPLY_HEADER_5:
-			if (serialNPM.find(header, sizeof(header)))
-				NPM_waiting_for_5 = NPM_REPLY_STATE_5;
-			break;
-		case NPM_REPLY_STATE_5:
-			serialNPM.readBytes(state, sizeof(state));
-			NPM_state(state[0]);
-			NPM_waiting_for_5 = NPM_REPLY_DATA_5;
-			break;
-		case NPM_REPLY_DATA_5:
-			if (serialNPM.readBytes(data, sizeof(data)) == sizeof(data))
-			{
-				NPM_data_reader(data, 1);
-			}
-			NPM_waiting_for_5 = NPM_REPLY_CHECKSUM_5;
-			break;
-		case NPM_REPLY_CHECKSUM_5:
-			serialNPM.readBytes(checksum, sizeof(checksum));
-			memcpy(test, header, sizeof(header));
-			memcpy(&test[sizeof(header)], state, sizeof(state));
-			memcpy(&test[sizeof(header) + sizeof(state)], data, sizeof(data));
-			memcpy(&test[sizeof(header) + sizeof(state) + sizeof(data)], checksum, sizeof(checksum));
-			NPM_data_reader(test, 5);
-			NPM_waiting_for_5 = NPM_REPLY_HEADER_5;
-			if (NPM_checksum_valid_5(test))
-			{
-				debug_outln_info(F("Checksum OK..."));
-			}
-			break;
-		}
-	}
-}
-
-
 
 static String NPM_temp_humi() 
 {
-	uint16_t NPM_temp;
-	uint16_t NPM_humi;
+	uint16_t NPM_temp = 0;
+	uint16_t NPM_humi = 0;
 	NPM_waiting_for_8 = NPM_REPLY_HEADER_8;
 	debug_outln_info(F("Temperature/Humidity in Next PM..."));
 	NPM_cmd(PmSensorCmd2::Temphumi);
@@ -1151,10 +1472,16 @@ static void readConfig(bool oldconfig = false)
 			};
 		}
 
-		if (cfg::debug > DEBUG_MIN_INFO)
-		{
-			serializeJsonPretty(json, Debug); Debug.print('\n');
-		}
+		// if (cfg::debug > DEBUG_MIN_INFO)
+		// {
+		// 	serializeJsonPretty(json, Debug); Debug.print('\n');
+		// }
+
+		// if (cfg::debug >= DEBUG_MIN_INFO)
+		// {
+		// 	serializeJsonPretty(json, Debug);
+		// 	Debug.print('\n');
+		// }
 
 		String writtenVersion(json["SOFTWARE_VERSION"].as<const char *>());
 		if (writtenVersion.length() && writtenVersion[0] == 'N' && SOFTWARE_VERSION != writtenVersion)
@@ -1271,6 +1598,7 @@ static bool writeConfig()
 			json[c.cfg_key()].set(c.cfg_val.as_str);
 			break;
 		};
+		yield(); // NEU: verhindert WDT reset
 	}
 
 #pragma GCC diagnostic push
@@ -1412,7 +1740,7 @@ static void add_form_input(String &page_content, const ConfigShapeId cfgid, cons
 	s = F("<tr>"
 		  "<td title='[&lt;= {l}]'>{i}:&nbsp;</td>"
 		  "<td style='width:{l}em'>"
-		  "<input type='{t}' name='{n}' id='{n}' placeholder='{i}' value='{v}' maxlength='{l}'/>"
+		  "<input type='{t}' name='{n}' id='{n}' placeholder='{i}' value='{v}' maxlength='{l}' style='width:{l}em;min-width:2.5em;box-sizing:border-box'/>"
 		  "</td></tr>");
 	String t_value;
 	ConfigShapeEntry c;
@@ -1473,12 +1801,7 @@ static String form_checkbox(const ConfigShapeId cfgid, const String &info, const
 
 static String form_submit(const String &value)
 {
-	String s = F("<tr>"
-				 "<td>&nbsp;</td>"
-				 "<td>"
-				 "<input type='submit' name='submit' value='{v}' />"
-				 "</td>"
-				 "</tr>");
+	String s = F("<p><input type='submit' name='submit' value='{v}' /></p>");
 	s.replace("{v}", value);
 	return s;
 }
@@ -1631,23 +1954,31 @@ static void webserver_config_send_body_get(String &page_content)
 		add_form_checkbox(cfgid, add_sensor_type(info));
 	};
 
-	debug_outln_info(F("begin webserver_config_body_get ..."));
-	page_content += F("<form method='POST' action='/config' style='width:100%;'>\n"
+	server.sendContent(page_content);
+	page_content = emptyString;
+	yield();
+	server.sendContent(F("<form method='POST' action='/config' style='width:100%;'>\n"
 					  "<input class='radio' id='r1' name='group' type='radio' checked>"
 					  "<input class='radio' id='r2' name='group' type='radio'>"
 					  "<input class='radio' id='r3' name='group' type='radio'>"
-					  "<input class='radio' id='r4' name='group' type='radio'>"
-					  "<div class='tabs'>"
+					  "<input class='radio' id='r4' name='group' type='radio'>"));
+	yield();
+	server.sendContent(F("<div class='tabs'>"
 					  "<label class='tab' id='tab1' for='r1'>" INTL_WIFI_SETTINGS "</label>"
-					  "<label class='tab' id='tab2' for='r2'>");
+					  "<label class='tab' id='tab2' for='r2'>"));
 	page_content += FPSTR(INTL_MORE_SETTINGS);
 	page_content += F("</label>"
 					  "<label class='tab' id='tab3' for='r3'>");
 	page_content += FPSTR(INTL_SENSORS);
 	page_content += F("</label>"
 					  "<label class='tab' id='tab4' for='r4'>APIs"
-					  "</label></div><div class='panels'>"
+					  "</label></div>");
+	page_content += form_submit(FPSTR(INTL_SAVE_AND_RESTART));
+	page_content += F("<div class='panels'>"
 					  "<div class='panel' id='panel1'>");
+
+	server.sendContent(page_content);
+	page_content = emptyString;
 
 	if (wificonfig_loop)
 	{ // scan for wlan ssids
@@ -1657,6 +1988,10 @@ static void webserver_config_send_body_get(String &page_content)
 	add_form_input(page_content, Config_wlanssid, FPSTR(INTL_FS_WIFI_NAME), LEN_WLANSSID - 1);
 	add_form_input(page_content, Config_wlanpwd, FPSTR(INTL_PASSWORD), LEN_CFG_PASSWORD - 1);
 	page_content += FPSTR(TABLE_TAG_CLOSE_BR);
+
+	server.sendContent(page_content);
+	page_content = emptyString;
+
 	page_content += F("<hr/>");
 
 	page_content += FPSTR(WEB_BR_LF_B);
@@ -1664,7 +1999,6 @@ static void webserver_config_send_body_get(String &page_content)
 	page_content += FPSTR(WEB_B_BR);
 	page_content += FPSTR(BR_TAG);
 
-	// Paginate page after ~ 1500 Bytes
 	server.sendContent(page_content);
 	page_content = emptyString;
 
@@ -1675,7 +2009,6 @@ static void webserver_config_send_body_get(String &page_content)
 	page_content += FPSTR(TABLE_TAG_CLOSE_BR);
 	page_content += FPSTR(BR_TAG);
 
-	// Paginate page after ~ 1500 Bytes
 	server.sendContent(page_content);
 
 	if (!wificonfig_loop)
@@ -1688,7 +2021,6 @@ static void webserver_config_send_body_get(String &page_content)
 		add_form_input(page_content, Config_fs_pwd, FPSTR(INTL_PASSWORD), LEN_CFG_PASSWORD - 1);
 		page_content += FPSTR(TABLE_TAG_CLOSE_BR);
 
-		// Paginate page after ~ 1500 Bytes
 		server.sendContent(page_content);
 	}
 
@@ -1700,7 +2032,6 @@ static void webserver_config_send_body_get(String &page_content)
 	add_form_checkbox(Config_has_lcd1602_27, FPSTR(INTL_LCD1602_27));
 	add_form_checkbox(Config_has_lcd1602, FPSTR(INTL_LCD1602_3F));
 
-	// Paginate page after ~ 1500 Bytes
 	server.sendContent(page_content);
 	page_content = emptyString;
 
@@ -1728,7 +2059,11 @@ static void webserver_config_send_body_get(String &page_content)
 
 	page_content += FPSTR(TABLE_TAG_OPEN);
 	page_content += form_select_lang();
+	add_form_input(page_content, Config_ota_password, F("WLAN-Firmware-Update Passwort (leer = deaktiviert)"), LEN_CFG_PASSWORD - 1);
 	page_content += FPSTR(TABLE_TAG_CLOSE_BR);
+
+	server.sendContent(page_content);
+	page_content = emptyString;
 
 	page_content += F("<script>"
 					  "var $ = function(e) { return document.getElementById(e); };"
@@ -1737,6 +2072,9 @@ static void webserver_config_send_body_get(String &page_content)
 					  "}; updateOTAOptions(); $('auto_update').onchange = updateOTAOptions;"
 					  "</script>");
 
+	server.sendContent(page_content);
+	page_content = emptyString;
+
 	page_content += FPSTR(WEB_BR_LF_B);
 	page_content += FPSTR(INTL_AB_HIER_NUR_ANDERN);
 	page_content += FPSTR(WEB_B_BR);
@@ -1744,9 +2082,39 @@ static void webserver_config_send_body_get(String &page_content)
 
 	add_form_checkbox(Config_powersave, FPSTR(INTL_POWERSAVE));
 	page_content += FPSTR(TABLE_TAG_OPEN);
-	add_form_input(page_content, Config_debug, FPSTR(INTL_DEBUG_LEVEL), 1);
-	add_form_input(page_content, Config_sending_intervall_ms, FPSTR(INTL_MEASUREMENT_INTERVAL), 5);
-	add_form_input(page_content, Config_time_for_wifi_config, FPSTR(INTL_DURATION_ROUTER_MODE), 5);
+	if (cfg::dht_read)
+	{
+		page_content += F("<p><b>Hinweis:</b> DHT22 verwendet D7. Pumpe Bereich 2 ist deaktiviert.</p>");
+	}
+	else
+	{
+		page_content += F("<p><b>Hinweis:</b> Pumpe Bereich 2 verwendet D7. DHT22 darf nicht aktiviert werden.</p>");
+	}
+	add_form_input(page_content, Config_debug, FPSTR(INTL_DEBUG_LEVEL), 4);
+	add_form_input(page_content, Config_sending_intervall_ms, FPSTR(INTL_MEASUREMENT_INTERVAL), 4);
+	add_form_input(page_content, Config_time_for_wifi_config, FPSTR(INTL_DURATION_ROUTER_MODE), 4);
+	page_content += F("<tr><td title='Format x;y oder 0 bis 8; insgesamt maximal 8'>Anzahl Sensoren Bereich 1;Bereich 2:&nbsp;</td><td style='width:4em'><input type='text' name='soil_sensor_counts' id='soil_sensor_counts' placeholder='x;y' style='width:4em;box-sizing:border-box' value='");
+	page_content += String(cfg::soil_zone_1_sensor_count) + F(";") + String(cfg::soil_zone_2_sensor_count);
+	page_content += F("' maxlength='4'/></td></tr>");
+	add_form_input(page_content, Config_pump_auto_max_minutes, F("max. autom. Pumpenlaufzeit (Min./Std.)"), 4);
+	add_form_input(page_content, Config_pump_auto_burst_minutes, F("max. kont. Bewässerungsdauer (Min.)"), 4);
+	add_form_input(page_content, Config_pump_auto_soak_minutes, F("Sickerpause nach Bewässerung (Min.)"), 4);
+	// [ZISTERNE-KRITISCH] Zusaetzliche Obergrenzen, jeweils 0 = abgeschaltet.
+	add_form_input(page_content, Config_pump_auto_max_minutes_24h, F("max. Pumpenlaufzeit (Min./24 h, 0=aus)"), 4);
+	add_form_input(page_content, Config_pump_manual_max_minutes, F("max. Dauer Handbetrieb (Min., 0=aus)"), 4);
+	add_form_input(page_content, Config_pump_dry_run_minutes, F("Trockenlaufsperre nach (Min. ohne Feuchteanstieg, 0=aus)"), 4);
+	add_form_input(page_content, Config_pump_manual, F("Pumpe Bereich 1 (0=aus, 1=an, 2=auto)"), 4);
+	page_content.replace(F("Pumpe Bereich 1 (0=aus, 1=an, 2=auto):&nbsp;</td>"),
+		F("<b>Pumpe Bereich 1 (0=aus, 1=an, 2=auto)</b>:&nbsp;</td>"));
+	add_form_input(page_content, Config_soil_low_percentage, FPSTR(INTL_SOIL_LOW), 4);
+	add_form_input(page_content, Config_soil_high_percentage, FPSTR(INTL_SOIL_HIGH), 4);
+	add_form_input(page_content, Config_pump_2_manual, F("Pumpe Bereich 2 (0=aus, 1=an, 2=auto)"), 4);
+	page_content.replace(F("Pumpe Bereich 2 (0=aus, 1=an, 2=auto):&nbsp;</td>"),
+		F("<b>Pumpe Bereich 2 (0=aus, 1=an, 2=auto)</b>:&nbsp;</td>"));
+	add_form_input(page_content, Config_soil_zone_2_low_percentage, F("Bodenfeuchte Ber.2 niedrig (%)"), 4);
+	add_form_input(page_content, Config_soil_zone_2_high_percentage, F("Bodenfeuchte Ber.2 hoch (%)"), 4);
+	add_form_input(page_content, Config_soil_dry_raw_value, FPSTR(INTL_SOIL_DRY_RAW_VALUE), 4);
+	add_form_input(page_content, Config_soil_wet_raw_value, FPSTR(INTL_SOIL_WET_RAW_VALUE), 4);
 	page_content += FPSTR(TABLE_TAG_CLOSE_BR);
 
 	server.sendContent(page_content);
@@ -1756,17 +2124,16 @@ static void webserver_config_send_body_get(String &page_content)
 	add_form_checkbox_sensor(Config_hpm_read, FPSTR(INTL_HPM));
 	add_form_checkbox_sensor(Config_sps30_read, FPSTR(INTL_SPS30));
 
-	// Paginate page after ~ 1500 Bytes
 	server.sendContent(page_content);
 	page_content = emptyString;
 
 	add_form_checkbox_sensor(Config_dht_read, FPSTR(INTL_DHT22));
+	add_form_checkbox_sensor(Config_soil_read, FPSTR(INTL_SOIL));
 	add_form_checkbox_sensor(Config_htu21d_read, FPSTR(INTL_HTU21D));
 	add_form_checkbox_sensor(Config_bmx280_read, FPSTR(INTL_BMX280));
 	add_form_checkbox_sensor(Config_sht3x_read, FPSTR(INTL_SHT3X));
 	add_form_checkbox_sensor(Config_scd30_read, FPSTR(INTL_SCD30));
 
-	// Paginate page after ~ 1500 Bytes
 	server.sendContent(page_content);
 	page_content = emptyString;
 
@@ -1789,7 +2156,6 @@ static void webserver_config_send_body_get(String &page_content)
 	add_form_checkbox_sensor(Config_bmp_read, FPSTR(INTL_BMP180));
 	add_form_checkbox(Config_gps_read, FPSTR(INTL_NEO6M));
 
-	// Paginate page after ~ 1500 Bytes
 	server.sendContent(page_content);
 	page_content = tmpl(FPSTR(WEB_DIV_PANEL), String(4));
 
@@ -1807,8 +2173,21 @@ static void webserver_config_send_body_get(String &page_content)
 	add_form_checkbox(Config_send2fsapp, FPSTR(WEB_FEINSTAUB_APP));
 	add_form_checkbox(Config_send2aircms, FPSTR(WEB_AIRCMS));
 	add_form_checkbox(Config_send2sensemap, FPSTR(WEB_OPENSENSEMAP));
+
+	server.sendContent(page_content);
+	page_content = emptyString;
+
 	page_content += FPSTR(TABLE_TAG_OPEN);
 	add_form_input(page_content, Config_senseboxid, F("senseBox&nbsp;ID"), LEN_SENSEBOXID - 1);
+	add_form_input(page_content, Config_sensemap_id_sds_p1, F("SDS011 PM10 Sensor-ID"), LEN_SENSEMAP_ID - 1);
+	add_form_input(page_content, Config_sensemap_id_sds_p2, F("SDS011 PM2.5 Sensor-ID"), LEN_SENSEMAP_ID - 1);
+	add_form_input(page_content, Config_sensemap_id_temperature, F("DHT22 Temp. Sensor-ID"), LEN_SENSEMAP_ID - 1);
+	add_form_input(page_content, Config_sensemap_id_humidity, F("DHT22 Feuchte Sensor-ID"), LEN_SENSEMAP_ID - 1);
+	add_form_input(page_content, Config_sensemap_id_bme280_temperature, F("BME280 Temp. Sensor-ID"), LEN_SENSEMAP_ID - 1);
+	add_form_input(page_content, Config_sensemap_id_bme280_humidity, F("BME280 Feuchte Sensor-ID"), LEN_SENSEMAP_ID - 1);
+	add_form_input(page_content, Config_sensemap_id_bme280_pressure, F("BME280 Druck Sensor-ID"), LEN_SENSEMAP_ID - 1);
+	add_form_input(page_content, Config_sensemap_id_soil_humidity, F("Bodenfeuchte Sensor-ID"), LEN_SENSEMAP_ID - 1);
+	add_form_input(page_content, Config_sensemap_id_pump_state, F("Pumpenstatus Sensor-ID"), LEN_SENSEMAP_ID - 1);
 
 	server.sendContent(page_content);
 	page_content = FPSTR(TABLE_TAG_CLOSE_BR);
@@ -1844,8 +2223,6 @@ static void webserver_config_send_body_get(String &page_content)
 	add_form_input(page_content, Config_measurement_name_influx, FPSTR(INTL_MEASUREMENT), LEN_MEASUREMENT_NAME_INFLUX - 1);
 	page_content += FPSTR(TABLE_TAG_CLOSE_BR);
 	page_content += F("</div></div>");
-	page_content += form_submit(FPSTR(INTL_SAVE_AND_RESTART));
-	page_content += FPSTR(BR_TAG);
 	page_content += FPSTR(WEB_BR_FORM);
 	if (wificonfig_loop)
 	{ // scan for wlan ssids
@@ -1856,9 +2233,81 @@ static void webserver_config_send_body_get(String &page_content)
 	page_content = emptyString;
 }
 
-static void webserver_config_send_body_post(String &page_content)
+static bool webserver_config_send_body_post(String &page_content)
 {
 	String masked_pwd;
+	bool restart_required = false;
+	bool soil_values_adjusted = false;
+	bool pump_values_adjusted = false;
+	unsigned int soil_dry_raw = 0;
+	unsigned int soil_wet_raw = 0;
+	unsigned int soil_low = 0;
+	unsigned int soil_high = 0;
+	unsigned int soil_zone_2_low = 0;
+	unsigned int soil_zone_2_high = 0;
+	bool soil_low_submitted = false;
+	bool soil_high_submitted = false;
+	bool soil_zone_2_low_submitted = false;
+	bool soil_zone_2_high_submitted = false;
+	bool soil_sensor_counts_invalid = false;
+
+	if (server.hasArg(F("soil_sensor_counts")))
+	{
+		const String sensor_counts(server.arg(F("soil_sensor_counts")));
+		const int separator = sensor_counts.indexOf(';');
+		const String zone_1_text = separator >= 0 ? sensor_counts.substring(0, separator) : sensor_counts;
+		const String zone_2_text = separator >= 0 ? sensor_counts.substring(separator + 1) : emptyString;
+		unsigned int zone_1_count = 0;
+		unsigned int zone_2_count = 0;
+		bool valid = zone_1_text.length() > 0 && (separator < 0 || (separator > 0 && zone_2_text.length() > 0));
+		for (uint8_t index = 0; valid && index < zone_1_text.length(); ++index)
+		{
+			if (!isDigit(zone_1_text[index]))
+			{
+				valid = false;
+			}
+			else
+			{
+				const unsigned int digit = zone_1_text[index] - '0';
+				if (zone_1_count > (MAX_SOIL_SENSOR_COUNT - digit) / 10)
+				{
+					valid = false;
+				}
+				else
+				{
+					zone_1_count = zone_1_count * 10 + digit;
+				}
+			}
+		}
+		for (uint8_t index = 0; valid && index < zone_2_text.length(); ++index)
+		{
+			if (!isDigit(zone_2_text[index]))
+			{
+				valid = false;
+			}
+			else
+			{
+				const unsigned int digit = zone_2_text[index] - '0';
+				if (zone_2_count > (MAX_SOIL_SENSOR_COUNT - digit) / 10)
+				{
+					valid = false;
+				}
+				else
+				{
+					zone_2_count = zone_2_count * 10 + digit;
+				}
+			}
+		}
+		if (valid && zone_1_count + zone_2_count <= MAX_SOIL_SENSOR_COUNT)
+		{
+			cfg::soil_zone_1_sensor_count = zone_1_count;
+			cfg::soil_zone_2_sensor_count = zone_2_count;
+		}
+		else
+		{
+			soil_sensor_counts_invalid = true;
+		}
+	}
 
 	for (unsigned e = 0; e < sizeof(configShape) / sizeof(configShape[0]); ++e)
 	{
@@ -1869,13 +2318,194 @@ static void webserver_config_send_body_post(String &page_content)
 		{
 			continue;
 		}
+		const bool is_immediate_apply_setting =
+			(c.cfg_key() == FPSTR(CFG_KEY_SOIL_DRY_RAW_VALUE)) ||
+			(c.cfg_key() == FPSTR(CFG_KEY_SOIL_WET_RAW_VALUE)) ||
+			(c.cfg_key() == FPSTR(CFG_KEY_SOIL_LOW_PERCENTAGE)) ||
+			(c.cfg_key() == FPSTR(CFG_KEY_SOIL_HIGH_PERCENTAGE)) ||
+			(c.cfg_key() == FPSTR(CFG_KEY_SOIL_ZONE_1_SENSOR_COUNT)) ||
+			(c.cfg_key() == FPSTR(CFG_KEY_SOIL_ZONE_2_SENSOR_COUNT)) ||
+			(c.cfg_key() == FPSTR(CFG_KEY_PUMP_MANUAL)) ||
+			(c.cfg_key() == FPSTR(CFG_KEY_SOIL_ZONE_2_LOW_PERCENTAGE)) ||
+			(c.cfg_key() == FPSTR(CFG_KEY_SOIL_ZONE_2_HIGH_PERCENTAGE)) ||
+			(c.cfg_key() == FPSTR(CFG_KEY_PUMP_2_MANUAL)) ||
+			(c.cfg_key() == FPSTR(CFG_KEY_PUMP_AUTO_MAX_MINUTES)) ||
+			(c.cfg_key() == FPSTR(CFG_KEY_PUMP_AUTO_BURST_MINUTES)) ||
+			(c.cfg_key() == FPSTR(CFG_KEY_PUMP_AUTO_SOAK_MINUTES));
+		if (!is_immediate_apply_setting)
+		{
+			restart_required = true;
+		}
 		const String server_arg(server.arg(s_param));
 
 		switch (c.cfg_type)
 		{
 		case Config_Type_UInt:
-			*(c.cfg_val.as_uint) = server_arg.toInt();
+		{
+			int parsed_value = server_arg.toInt();
+			if (c.cfg_key() == FPSTR(CFG_KEY_SOIL_DRY_RAW_VALUE))
+			{
+				if (parsed_value < 1)
+				{
+					parsed_value = 1;
+					soil_values_adjusted = true;
+				}
+				soil_dry_raw = parsed_value;
+				*(c.cfg_val.as_uint) = parsed_value;
+			}
+			else if (c.cfg_key() == FPSTR(CFG_KEY_SOIL_WET_RAW_VALUE))
+			{
+				if (parsed_value < 1)
+				{
+					parsed_value = 1;
+					soil_values_adjusted = true;
+				}
+				soil_wet_raw = parsed_value;
+				*(c.cfg_val.as_uint) = parsed_value;
+			}
+			else if (c.cfg_key() == FPSTR(CFG_KEY_SOIL_LOW_PERCENTAGE))
+			{
+				soil_low_submitted = true;
+				if (parsed_value < 0)
+				{
+					parsed_value = 0;
+					pump_values_adjusted = true;
+				}
+				else if (parsed_value > 100)
+				{
+					parsed_value = 100;
+					pump_values_adjusted = true;
+				}
+				soil_low = parsed_value;
+				*(c.cfg_val.as_uint) = parsed_value;
+			}
+			else if (c.cfg_key() == FPSTR(CFG_KEY_SOIL_HIGH_PERCENTAGE))
+			{
+				soil_high_submitted = true;
+				if (parsed_value < 0)
+				{
+					parsed_value = 0;
+					pump_values_adjusted = true;
+				}
+				else if (parsed_value > 100)
+				{
+					parsed_value = 100;
+					pump_values_adjusted = true;
+				}
+				soil_high = parsed_value;
+				*(c.cfg_val.as_uint) = parsed_value;
+			}
+			else if (c.cfg_key() == FPSTR(CFG_KEY_SOIL_ZONE_2_LOW_PERCENTAGE))
+			{
+				soil_zone_2_low_submitted = true;
+				parsed_value = constrain(parsed_value, 0, 100);
+				soil_zone_2_low = parsed_value;
+				*(c.cfg_val.as_uint) = parsed_value;
+			}
+			else if (c.cfg_key() == FPSTR(CFG_KEY_SOIL_ZONE_2_HIGH_PERCENTAGE))
+			{
+				soil_zone_2_high_submitted = true;
+				parsed_value = constrain(parsed_value, 0, 100);
+				soil_zone_2_high = parsed_value;
+				*(c.cfg_val.as_uint) = parsed_value;
+			}
+			else if (c.cfg_key() == FPSTR(CFG_KEY_SOIL_ZONE_1_SENSOR_COUNT) ||
+				c.cfg_key() == FPSTR(CFG_KEY_SOIL_ZONE_2_SENSOR_COUNT))
+			{
+				if (parsed_value < 0)
+				{
+					parsed_value = 0;
+					soil_values_adjusted = true;
+				}
+				else if (parsed_value > MAX_SOIL_SENSOR_COUNT)
+				{
+					parsed_value = MAX_SOIL_SENSOR_COUNT;
+					soil_values_adjusted = true;
+				}
+				*(c.cfg_val.as_uint) = parsed_value;
+			}
+			else if (c.cfg_key() == FPSTR(CFG_KEY_PUMP_MANUAL) || c.cfg_key() == FPSTR(CFG_KEY_PUMP_2_MANUAL))
+			{
+				if (parsed_value < 0)
+				{
+					parsed_value = 0;
+					pump_values_adjusted = true;
+				}
+				else if (parsed_value > 2)
+				{
+					parsed_value = 2;
+					pump_values_adjusted = true;
+				}
+				*(c.cfg_val.as_uint) = parsed_value;
+			}
+			// [ZISTERNE-KRITISCH] Begrenzung der neuen Schutzwerte. 0 bedeutet jeweils
+			// "abgeschaltet" und ist zugelassen, damit das alte Verhalten erreichbar bleibt.
+			else if (c.cfg_key() == FPSTR(CFG_KEY_PUMP_AUTO_MAX_MINUTES_24H))
+			{
+				if (parsed_value < 0) { parsed_value = 0; pump_values_adjusted = true; }
+				else if (parsed_value > 1440) { parsed_value = 1440; pump_values_adjusted = true; }
+				*(c.cfg_val.as_uint) = parsed_value;
+			}
+			else if (c.cfg_key() == FPSTR(CFG_KEY_PUMP_MANUAL_MAX_MINUTES))
+			{
+				if (parsed_value < 0) { parsed_value = 0; pump_values_adjusted = true; }
+				else if (parsed_value > 240) { parsed_value = 240; pump_values_adjusted = true; }
+				*(c.cfg_val.as_uint) = parsed_value;
+			}
+			else if (c.cfg_key() == FPSTR(CFG_KEY_PUMP_DRY_RUN_MINUTES))
+			{
+				if (parsed_value < 0) { parsed_value = 0; pump_values_adjusted = true; }
+				else if (parsed_value > 240) { parsed_value = 240; pump_values_adjusted = true; }
+				*(c.cfg_val.as_uint) = parsed_value;
+			}
+			else if (c.cfg_key() == FPSTR(CFG_KEY_PUMP_AUTO_MAX_MINUTES))
+			{
+				if (parsed_value < 1)
+				{
+					parsed_value = 1;
+					pump_values_adjusted = true;
+				}
+				else if (parsed_value > 60)
+				{
+					parsed_value = 60;
+					pump_values_adjusted = true;
+				}
+				*(c.cfg_val.as_uint) = parsed_value;
+			}
+			else if (c.cfg_key() == FPSTR(CFG_KEY_PUMP_AUTO_BURST_MINUTES))
+			{
+				if (parsed_value < 1)
+				{
+					parsed_value = 1;
+					pump_values_adjusted = true;
+				}
+				else if (parsed_value > 60)
+				{
+					parsed_value = 60;
+					pump_values_adjusted = true;
+				}
+				*(c.cfg_val.as_uint) = parsed_value;
+			}
+			else if (c.cfg_key() == FPSTR(CFG_KEY_PUMP_AUTO_SOAK_MINUTES))
+			{
+				if (parsed_value < 0)
+				{
+					parsed_value = 0;
+					pump_values_adjusted = true;
+				}
+				else if (parsed_value > 120)
+				{
+					parsed_value = 120;
+					pump_values_adjusted = true;
+				}
+				*(c.cfg_val.as_uint) = parsed_value;
+			}
+			else
+			{
+				*(c.cfg_val.as_uint) = parsed_value;
+			}
 			break;
+		}
 		case Config_Type_Time:
 			*(c.cfg_val.as_uint) = server_arg.toInt() * 1000;
 			break;
@@ -1893,12 +2523,138 @@ static void webserver_config_send_body_post(String &page_content)
 			}
 			break;
 		}
+		yield();
 	}
 
-	page_content += FPSTR(INTL_SENSOR_IS_REBOOTING);
+	if (soil_dry_raw > 0 && soil_wet_raw > 0)
+	{
+		if (soil_dry_raw == soil_wet_raw)
+		{
+			if (soil_dry_raw > 1)
+			{
+				soil_wet_raw = soil_dry_raw - 1;
+			}
+			else
+			{
+				soil_dry_raw = 2;
+				soil_wet_raw = 1;
+			}
+			soil_values_adjusted = true;
+		}
+		else if (soil_dry_raw < soil_wet_raw)
+		{
+			const unsigned int tmp = soil_dry_raw;
+			soil_dry_raw = soil_wet_raw;
+			soil_wet_raw = tmp;
+			soil_values_adjusted = true;
+		}
+		for (unsigned e = 0; e < sizeof(configShape) / sizeof(configShape[0]); ++e)
+		{
+			ConfigShapeEntry c;
+			memcpy_P(&c, &configShape[e], sizeof(ConfigShapeEntry));
+			if (c.cfg_key() == FPSTR(CFG_KEY_SOIL_DRY_RAW_VALUE))
+			{
+				*(c.cfg_val.as_uint) = soil_dry_raw;
+			}
+			else if (c.cfg_key() == FPSTR(CFG_KEY_SOIL_WET_RAW_VALUE))
+			{
+				*(c.cfg_val.as_uint) = soil_wet_raw;
+			}
+		}
+	}
+
+	if (soil_low_submitted && soil_high_submitted && soil_low > soil_high)
+	{
+		const unsigned int tmp = soil_low;
+		soil_low = soil_high;
+		soil_high = tmp;
+		pump_values_adjusted = true;
+		for (unsigned e = 0; e < sizeof(configShape) / sizeof(configShape[0]); ++e)
+		{
+			ConfigShapeEntry c;
+			memcpy_P(&c, &configShape[e], sizeof(ConfigShapeEntry));
+			if (c.cfg_key() == FPSTR(CFG_KEY_SOIL_LOW_PERCENTAGE))
+			{
+				*(c.cfg_val.as_uint) = soil_low;
+			}
+			else if (c.cfg_key() == FPSTR(CFG_KEY_SOIL_HIGH_PERCENTAGE))
+			{
+				*(c.cfg_val.as_uint) = soil_high;
+			}
+		}
+	}
+
+	if (soil_zone_2_low_submitted && soil_zone_2_high_submitted && soil_zone_2_low > soil_zone_2_high)
+	{
+		const unsigned int tmp = soil_zone_2_low;
+		soil_zone_2_low = soil_zone_2_high;
+		soil_zone_2_high = tmp;
+		pump_values_adjusted = true;
+		cfg::soil_zone_2_low_percentage = soil_zone_2_low;
+		cfg::soil_zone_2_high_percentage = soil_zone_2_high;
+	}
+
+	if (cfg::soil_zone_1_sensor_count + cfg::soil_zone_2_sensor_count > MAX_SOIL_SENSOR_COUNT)
+	{
+		cfg::soil_zone_2_sensor_count = MAX_SOIL_SENSOR_COUNT - cfg::soil_zone_1_sensor_count;
+		soil_values_adjusted = true;
+	}
+	if (!second_pump_available())
+	{
+		cfg::soil_zone_2_sensor_count = 0;
+		cfg::pump_2_manual = 0;
+		pump_values_adjusted = true;
+		page_content += F("<p><b>Hinweis:</b> DHT22 verwendet D7. Bereich 2 und Pumpe 2 wurden deaktiviert.</p>");
+	}
+
+	if (cfg::pump_manual == 0)
+	{
+		digitalWrite(PUMP_1_PIN, HIGH);
+		PUMP_STATE[0] = false;
+	}
+	else if (cfg::pump_manual == 1)
+	{
+		digitalWrite(PUMP_1_PIN, LOW);
+		PUMP_STATE[0] = true;
+		pump_active_since_last_report[0] = true;
+	}
+	if (second_pump_available() && cfg::pump_2_manual == 0)
+	{
+		digitalWrite(PUMP_2_PIN, HIGH);
+		PUMP_STATE[1] = false;
+	}
+	else if (second_pump_available() && cfg::pump_2_manual == 1)
+	{
+		digitalWrite(PUMP_2_PIN, LOW);
+		PUMP_STATE[1] = true;
+		pump_active_since_last_report[1] = true;
+	}
+
+	if (soil_values_adjusted)
+	{
+		page_content += F("<p><b>Hinweis:</b> Die Bodenfeuchte-Rohwerte wurden auf sinnvolle Werte korrigiert.</p>");
+	}
+	if (soil_sensor_counts_invalid)
+	{
+		page_content += F("<p><b>Hinweis:</b> Anzahl Sensoren Bereich 1;Bereich 2 muss das Format x;y oder eine Zahl von 0 bis 8 haben. Die Summe darf maximal 8 sein.</p>");
+	}
+	if (pump_values_adjusted)
+	{
+		page_content += F("<p><b>Hinweis:</b> Pumpenparameter wurden auf sinnvolle Werte korrigiert.</p>");
+	}
+
+	if (restart_required)
+	{
+		page_content += FPSTR(INTL_SENSOR_IS_REBOOTING);
+	}
+	else
+	{
+		page_content += F("<p>Konfiguration gespeichert. Die Änderungen wurden direkt übernommen.</p>");
+	}
 
 	server.sendContent(page_content);
 	page_content = emptyString;
+	return restart_required;
 }
 
 static void webserver_config()
@@ -1924,13 +2680,14 @@ static void webserver_config()
 		page_content += FPSTR(WEB_CONFIG_SCRIPT);
 	}
 
+	bool restart_required = false;
 	if (server.method() == HTTP_GET)
 	{
 		webserver_config_send_body_get(page_content);
 	}
 	else
 	{
-		webserver_config_send_body_post(page_content);
+		restart_required = webserver_config_send_body_post(page_content);
 	}
 	end_html_page(page_content);
 
@@ -1939,8 +2696,15 @@ static void webserver_config()
 		display_debug(F("Writing config"), emptyString);
 		if (writeConfig())
 		{
-			display_debug(F("Writing config"), F("and restarting"));
-			sensor_restart();
+			if (restart_required)
+			{
+				display_debug(F("Writing config"), F("and restarting"));
+				sensor_restart();
+			}
+			else
+			{
+				display_debug(F("Config applied"), F("without restart"));
+			}
 		}
 	}
 }
@@ -2118,7 +2882,9 @@ static void webserver_values()
 
 	server.sendContent(page_content);
 	page_content = F("<table cellspacing='0' cellpadding='5' class='v'>\n"
-					 "<thead><tr><th>" INTL_SENSOR "</th><th> " INTL_PARAMETER "</th><th>" INTL_VALUE "</th></tr></thead>");
+					 "<thead><tr><th style='text-align:left'>" INTL_SENSOR "</th>"
+					 "<th style='text-align:left'>" INTL_PARAMETER "</th>"
+					 "<th style='text-align:right'>" INTL_VALUE "</th></tr></thead>");
 	if (cfg::ppd_read)
 	{
 		add_table_value(FPSTR(SENSORS_PPD42NS), FPSTR(WEB_PM1), check_display_value(last_value_PPD_P1, -1, 1, 0), FPSTR(INTL_PARTICLES_PER_LITER));
@@ -2186,11 +2952,49 @@ static void webserver_values()
 		add_table_value(FPSTR(SENSORS_SPS30), FPSTR(WEB_TPS), check_display_value(last_value_SPS30_TS, -1, 1, 0), "µm");
 		page_content += FPSTR(EMPTY_ROW);
 	}
+	if (cfg::soil_read)
+	{
+		const uint8_t zone_1_sensor_count = min(cfg::soil_zone_1_sensor_count, unsigned(MAX_SOIL_SENSOR_COUNT));
+		const uint8_t zone_2_sensor_count = min(cfg::soil_zone_2_sensor_count, unsigned(MAX_SOIL_SENSOR_COUNT - zone_1_sensor_count));
+
+		for (uint8_t sensor_index = 0; sensor_index < zone_1_sensor_count + zone_2_sensor_count; ++sensor_index)
+		{
+			const uint8_t zone = sensor_index < zone_1_sensor_count ? 1 : 2;
+			const uint8_t sensor_in_zone = (zone == 1 ? sensor_index : sensor_index - zone_1_sensor_count) + 1;
+			const String sensor_name = String(FPSTR(SENSORS_SOIL)) + F(" ") + String(sensor_in_zone) + F(", Ber. ") + String(zone);
+			const String param_name = String(F("Bodenfeuchte (n=")) + String(soil_history_count[sensor_index]) + F(")");
+			if (soil_raw_value_out_of_range[sensor_index])
+			{
+				add_table_row_from_value(page_content, sensor_name, param_name,
+					F("- (ausserhalb Kalibrierung)"), emptyString);
+				continue;
+			}
+			float mean, stddev;
+			soil_history_stats(sensor_index, mean, stddev);
+			add_table_row_from_value(page_content, sensor_name, param_name,
+				String(mean, 1) + F(" &plusmn; ") + String(stddev, 1), "%");
+		}
+
+		auto add_pump_row = [&](const uint8_t zone, const uint8_t pump_index, const unsigned pump_manual)
+		{
+			const String sensor_name = String(F("Pumpe Ber. ")) + String(zone);
+			const String param = (pump_manual == 2)
+				? String(F("auto (")) + String(current_automatic_pump_runtime_24h(pump_index) / 1000) + F(" s/24h)")
+				: String(F("Manuell"));
+			add_table_row_from_value(page_content, sensor_name, param, pump_reason_text(pump_index), emptyString);
+		};
+
+		add_pump_row(1, 0, cfg::pump_manual);
+		if (zone_2_sensor_count > 0)
+		{
+			add_pump_row(2, 1, cfg::pump_2_manual);
+		}
+		page_content += FPSTR(EMPTY_ROW);
+	}
 	if (cfg::dht_read)
 	{
 		add_table_t_value(FPSTR(SENSORS_DHT22), FPSTR(INTL_TEMPERATURE), last_value_DHT_T);
 		add_table_h_value(FPSTR(SENSORS_DHT22), FPSTR(INTL_HUMIDITY), last_value_DHT_H);
-		page_content += FPSTR(EMPTY_ROW);
 	}
 	if (cfg::htu21d_read)
 	{
@@ -2211,11 +3015,14 @@ static void webserver_values()
 	{
 		const char *const sensor_name = (bmx280.sensorID() == BME280_SENSOR_ID) ? SENSORS_BME280 : SENSORS_BMP280;
 		add_table_t_value(FPSTR(sensor_name), FPSTR(INTL_TEMPERATURE), last_value_BMX280_T);
+		if (bmx280.sensorID() == BME280_SENSOR_ID)
+		{
+			add_table_h_value(FPSTR(sensor_name), FPSTR(INTL_HUMIDITY), last_value_BME280_H);
+		}
 		add_table_value(FPSTR(sensor_name), FPSTR(INTL_PRESSURE), check_display_value(last_value_BMX280_P / 100.0f, (-1 / 100.0f), 2, 0), unit_P);
 		add_table_value(FPSTR(sensor_name), FPSTR(INTL_PRESSURE_AT_SEALEVEL), last_value_BMX280_P != -1.0f ? String(pressure_at_sealevel(last_value_BMX280_T, last_value_BMX280_P / 100.0f), 2) : "-", unit_P);
 		if (bmx280.sensorID() == BME280_SENSOR_ID)
 		{
-			add_table_h_value(FPSTR(sensor_name), FPSTR(INTL_HUMIDITY), last_value_BME280_H);
 			dew_point_temp = dew_point(last_value_BMX280_T, last_value_BME280_H);
 			add_table_value(FPSTR(sensor_name), FPSTR(INTL_DEW_POINT), isnan(dew_point_temp) ? "-" : String(dew_point_temp, 1), unit_T);
 		}
@@ -2887,6 +3694,15 @@ static void wifiConfig()
 	debug_outln_info_bool(F("SPS30: "), cfg::sps30_read);
 	debug_outln_info_bool(F("NPM: "), cfg::npm_read);
 	debug_outln_info_bool(F("DHT: "), cfg::dht_read);
+	debug_outln_info_bool(F("SOIL: "), cfg::soil_read);
+	if (cfg::dht_read)
+	{
+		debug_outln_info(F("Hinweis: DHT22 aktiv auf D7, Pumpe Bereich 2 deaktiviert."));
+	}
+	else
+	{
+		debug_outln_info(F("Hinweis: DHT22 aus, Pumpe Bereich 2 kann D7 verwenden."));
+	}
 	debug_outln_info_bool(F("DS18B20: "), cfg::ds18b20_read);
 	debug_outln_info_bool(F("HTU21D: "), cfg::htu21d_read);
 	debug_outln_info_bool(F("BMP: "), cfg::bmp_read);
@@ -3097,22 +3913,22 @@ static unsigned long sendData(const LoggerEntry logger, const String &data, cons
 
 		if (result >= HTTP_CODE_OK && result <= HTTP_CODE_ALREADY_REPORTED)
 		{
-			debug_outln_info(F("Succeeded - "), s_Host);
+			debug_log_status(F("Senden"), F("Ergebnis"), String(F("OK (")) + s_Host + String(F(")")));
 			send_success = true;
 		}
 		else
 		{
-			debug_outln_info(F("Request failed with error: "), String(result));
+			debug_log_status(F("Senden"), F("Ergebnis"), String(F("Fehler HTTP ")) + String(result));
 			if (result >= HTTP_CODE_BAD_REQUEST)
 			{
-				debug_outln_info(F("Details:"), http.getString());
+				debug_log_status(F("Senden"), F("Details"), http.getString());
 			}
 		}
 		http.end();
 	}
 	else
 	{
-		debug_outln_info(F("Failed connecting to "), s_Host);
+		debug_log_status(F("Senden"), F("Ergebnis"), String(F("Verbindung fehlgeschlagen (")) + s_Host + String(F(")")));
 	}
 
 	if (!send_success && result != 0)
@@ -3136,7 +3952,7 @@ static unsigned long sendSensorCommunity(const String &data, const int pin, cons
 		RESERVE_STRING(data_sensorcommunity, LARGE_STR);
 		data_sensorcommunity = FPSTR(data_first_part);
 
-		debug_outln_info(F("## Sending to sensor.community - "), sensorname);
+		debug_log_status(F("Senden"), String(F("sensor.community/")) + String(sensorname), F("gestartet"));
 		data_sensorcommunity += data;
 		data_sensorcommunity.remove(data_sensorcommunity.length() - 1);
 		data_sensorcommunity.replace(replace_str, emptyString);
@@ -3269,8 +4085,10 @@ static void fetchSensorDHT(String &s)
 		{
 			last_value_DHT_T = t + readCorrectionOffset(cfg::temp_correction);
 			last_value_DHT_H = h;
-			add_Value2Json(s, F("temperature"), FPSTR(DBG_TXT_TEMPERATURE), last_value_DHT_T);
-			add_Value2Json(s, F("humidity"), FPSTR(DBG_TXT_HUMIDITY), last_value_DHT_H);
+			add_Value2Json(s, F("temperature"), String(last_value_DHT_T));
+			add_Value2Json(s, F("humidity"), String(last_value_DHT_H));
+			debug_log_value(FPSTR(SENSORS_DHT22), F("Temperatur"), String(last_value_DHT_T), F("°C"));
+			debug_log_value(FPSTR(SENSORS_DHT22), F("Feuchte"), String(last_value_DHT_H), F("%"));
 			break;
 		}
 	}
@@ -3278,6 +4096,255 @@ static void fetchSensorDHT(String &s)
 
 	debug_outln_verbose(FPSTR(DBG_TXT_END_READING), FPSTR(SENSORS_DHT22));
 }
+
+
+/*****************************************************************
+ * read soil humidity sensor values
+ * watering pump
+ *****************************************************************/
+static __noinline void fetchSensorSoil(String &s)
+{
+	debug_outln_info(FPSTR(DBG_TXT_SEP));
+    debug_outln_verbose(FPSTR(DBG_TXT_START_READING), "Soil");
+
+	const uint8_t zone_1_sensor_count = min(cfg::soil_zone_1_sensor_count, unsigned(MAX_SOIL_SENSOR_COUNT));
+	const uint8_t zone_2_sensor_count = min(cfg::soil_zone_2_sensor_count, unsigned(MAX_SOIL_SENSOR_COUNT - zone_1_sensor_count));
+	const uint8_t soil_sensor_count = zone_1_sensor_count + zone_2_sensor_count;
+	if (soil_sensor_count > 1)
+	{
+		pinMode(SOIL_MUX_S0_PIN, OUTPUT);
+		pinMode(SOIL_MUX_S1_PIN, OUTPUT);
+		pinMode(SOIL_MUX_S2_PIN, OUTPUT);
+	}
+
+	float driest_soil_percentage[2] = {100.0, 100.0};
+	uint8_t valid_sensor_count[2] = {0, 0};
+	for (uint8_t sensor_index = 0; sensor_index < soil_sensor_count; ++sensor_index)
+	{
+		if (soil_sensor_count > 1)
+		{
+			digitalWrite(SOIL_MUX_S0_PIN, sensor_index & 0x01);
+			digitalWrite(SOIL_MUX_S1_PIN, sensor_index & 0x02);
+			digitalWrite(SOIL_MUX_S2_PIN, sensor_index & 0x04);
+			delay(5);
+		}
+		int raw_sum = 0;
+		for (uint8_t sample_index = 0; sample_index < SOIL_ADC_SAMPLE_COUNT; ++sample_index)
+		{
+			raw_sum += analogRead(SOIL_PIN);
+			if (sample_index + 1 < SOIL_ADC_SAMPLE_COUNT)
+			{
+				delay(2);
+			}
+		}
+		// Average several samples: the ESP8266 ADC is noisy (esp. during WiFi TX bursts),
+		// and with a narrow low/high band a single noisy sample can flip the pump state.
+		const int raw_value = raw_sum / SOIL_ADC_SAMPLE_COUNT;
+		last_value_SOIL_RAW[sensor_index] = raw_value;
+		const bool out_of_range =
+			raw_value < int(cfg::soil_wet_raw_value) || raw_value > int(cfg::soil_dry_raw_value);
+		soil_raw_value_out_of_range[sensor_index] = out_of_range;
+		const float soil_percentage = constrain(
+			map_float(raw_value, cfg::soil_dry_raw_value, cfg::soil_wet_raw_value, 0.0f, 100.0f), 0.0f, 100.0f);
+		last_value_SOIL_S[sensor_index] = soil_percentage;
+		const uint8_t zone_index = sensor_index < zone_1_sensor_count ? 0 : 1;
+		const String soil_sensor_name = String(F("HW-390 ")) + String(sensor_index + 1);
+		if (out_of_range)
+		{
+			// Reading is outside the calibrated wet/dry range (e.g. loose contact or
+			// disconnected sensor) - excluded from the watering decision so a faulty
+			// sensor cannot force continuous or blocked irrigation of the whole zone.
+			debug_log_value(soil_sensor_name, F("Feuchte"), F("ausserhalb Kalibrierbereich, ignoriert"), nullptr);
+		}
+		else
+		{
+			++valid_sensor_count[zone_index];
+			if (soil_percentage < driest_soil_percentage[zone_index])
+			{
+				driest_soil_percentage[zone_index] = soil_percentage;
+			}
+			push_soil_history(sensor_index, soil_percentage);
+			debug_log_value(soil_sensor_name, F("Feuchte"),
+				String(soil_percentage) + F("% (raw ") + String(raw_value) + String(F(")")), nullptr);
+		}
+	}
+
+	auto control_pump = [&](const uint8_t pump_index, const uint8_t pump_pin, const unsigned pump_manual,
+		const uint8_t sensor_count, const float driest_percentage, const unsigned low_percentage,
+		const unsigned high_percentage) {
+		if (pump_manual == 0)
+		{
+			stop_pump(pump_index, pump_pin);
+			pump_reason[pump_index] = PumpAutoReason::ManualOff;
+		}
+		else if (pump_manual == 1)
+		{
+			// [ZISTERNE-KRITISCH] Nach Ablauf der Hoechstdauer bleibt die Pumpe aus,
+			// auch wenn der Schalter weiterhin auf "an" steht.
+			if (pump_manual_timed_out[pump_index])
+			{
+				stop_pump(pump_index, pump_pin);
+				pump_reason[pump_index] = PumpAutoReason::ManualTimeout;
+			}
+			else
+			{
+				digitalWrite(pump_pin, LOW);
+				PUMP_STATE[pump_index] = true;
+				pump_active_since_last_report[pump_index] = true;
+				pump_auto_active[pump_index] = false;
+				pump_reason[pump_index] = PumpAutoReason::ManualOn;
+			}
+		}
+		else if (sensor_count == 0)
+		{
+			stop_pump(pump_index, pump_pin);
+			pump_reason[pump_index] = PumpAutoReason::NoSensor;
+		}
+		// [ZISTERNE-KRITISCH] Beide Sperren schalten aktiv ab. Wuerde man sie nur in
+		// der Einschaltbedingung pruefen, liefe eine bereits laufende Pumpe weiter,
+		// weil die nachfolgenden Zweige den Zustand unveraendert lassen.
+		else if (pump_dry_lock[pump_index])
+		{
+			stop_pump(pump_index, pump_pin);
+			pump_reason[pump_index] = PumpAutoReason::DryRunLock;
+		}
+		else if (pump_daily_budget_exhausted(pump_index))
+		{
+			stop_pump(pump_index, pump_pin);
+			pump_reason[pump_index] = PumpAutoReason::DailyLimit;
+		}
+		else if (driest_percentage < low_percentage && pump_auto_runtime[pump_index] < pump_auto_max_runtime_ms() &&
+			!pump_in_soak(pump_index))
+		{
+			digitalWrite(pump_pin, LOW);
+			PUMP_STATE[pump_index] = true;
+			pump_active_since_last_report[pump_index] = true;
+			if (!pump_auto_active[pump_index])
+			{
+				pump_auto_started[pump_index] = millis();
+				pump_auto_active[pump_index] = true;
+			}
+			pump_reason[pump_index] = PumpAutoReason::Running;
+		}
+		else if (driest_percentage > high_percentage || pump_auto_runtime[pump_index] >= pump_auto_max_runtime_ms())
+		{
+			stop_pump(pump_index, pump_pin);
+			pump_reason[pump_index] = (pump_auto_runtime[pump_index] >= pump_auto_max_runtime_ms())
+				? PumpAutoReason::HourlyLimit : PumpAutoReason::AboveHigh;
+		}
+		else if (pump_manual == 2 && sensor_count > 0)
+		{
+			// Between thresholds or waiting out the soak pause - state intentionally unchanged.
+			pump_reason[pump_index] = pump_in_soak(pump_index) ? PumpAutoReason::Soak : PumpAutoReason::BetweenThresholds;
+		}
+		// Reason string below already covers the "soil too dry but still soaking" case
+		// (PumpAutoReason::Soak includes the remaining pause), so no separate line for it.
+		debug_log_value(String(F("Pumpe Bereich ")) + String(pump_index + 1), F("Status"),
+			pump_reason_text(pump_index), nullptr);
+	};
+
+	// [ZISTERNE-KRITISCH] Wirkungskontrolle. Steigt die Feuchte trotz Bewaesserung
+	// nicht an, kommt kein Wasser an - leere Zisterne, defekte Leitung oder
+	// verstopfter Tropfer. Die aufsummierte Pumpenlaufzeit ohne nachgewiesenen
+	// Anstieg sperrt die Zone, bevor die Pumpe trockenlaeuft.
+	if (cfg::pump_dry_run_minutes > 0)
+	{
+		for (uint8_t zone = 0; zone < 2; ++zone)
+		{
+			if (valid_sensor_count[zone] == 0)
+			{
+				pump_dry_reference[zone] = -1.0f;
+				continue;
+			}
+			const float aktuell = driest_soil_percentage[zone];
+			if (pump_dry_reference[zone] < 0.0f)
+			{
+				pump_dry_reference[zone] = aktuell;
+			}
+			else if (aktuell >= pump_dry_reference[zone] + PUMP_DRY_RUN_GAIN_PERCENT)
+			{
+				// Die Bewaesserung wirkt - Konto zuruecksetzen, Sperre aufheben.
+				pump_dry_runtime[zone] = 0;
+				pump_dry_reference[zone] = aktuell;
+				pump_dry_lock[zone] = false;
+			}
+			else if (aktuell < pump_dry_reference[zone])
+			{
+				// Boden trocknet weiter ab. Bezugswert nachfuehren, damit ein spaeterer
+				// Anstieg auch dann erkannt wird, wenn er von tieferem Niveau startet.
+				pump_dry_reference[zone] = aktuell;
+			}
+			if (!pump_dry_lock[zone] && pump_dry_runtime[zone] >= pump_dry_run_limit_ms())
+			{
+				pump_dry_lock[zone] = true;
+				debug_outln(String(F("Pumpe Bereich ")) + String(zone + 1) +
+					F(": nach ") + String(pump_dry_runtime[zone] / 1000) +
+					F(" s Pumpenlauf kein Feuchteanstieg - Zone gesperrt (Zisterne leer?)."), DEBUG_ERROR);
+			}
+		}
+	}
+
+	control_pump(0, PUMP_1_PIN, cfg::pump_manual, valid_sensor_count[0], driest_soil_percentage[0],
+		cfg::soil_low_percentage, cfg::soil_high_percentage);
+	if (second_pump_available())
+	{
+		control_pump(1, PUMP_2_PIN, cfg::pump_2_manual, valid_sensor_count[1], driest_soil_percentage[1],
+			cfg::soil_zone_2_low_percentage, cfg::soil_zone_2_high_percentage);
+	}
+	else
+	{
+		PUMP_STATE[1] = false;
+	}
+
+    if (send_now)
+    {
+		// Skip publishing readings for sensors currently out of their calibrated range (e.g.
+		// unplugged) - sending the clamped value would look like a real, misleading measurement.
+		// Send the time-averaged reading (over SOIL_HISTORY_SIZE samples), not the raw single
+		// instantaneous value - matches what the /values page shows and is far less noisy.
+		float driest_mean[2] = {100.0, 100.0};
+		bool zone_has_valid[2] = {false, false};
+		for (uint8_t sensor_index = 0; sensor_index < soil_sensor_count; ++sensor_index)
+		{
+			if (soil_raw_value_out_of_range[sensor_index])
+			{
+				continue;
+			}
+			const uint8_t zone_index = sensor_index < zone_1_sensor_count ? 0 : 1;
+			float mean, stddev;
+			soil_history_stats(sensor_index, mean, stddev);
+			if (mean < driest_mean[zone_index])
+			{
+				driest_mean[zone_index] = mean;
+			}
+			zone_has_valid[zone_index] = true;
+		}
+		if (zone_has_valid[0])
+		{
+			// No separate debug line here - the per-sensor loop below already logs the averaged
+			// value(s) actually sent; with one sensor per zone they'd be identical duplicates.
+			add_Value2Json(s, F("soil_humidity"), String(driest_mean[0]));
+		}
+		for (uint8_t sensor_index = 0; sensor_index < soil_sensor_count; ++sensor_index)
+		{
+			if (soil_raw_value_out_of_range[sensor_index])
+			{
+				continue;
+			}
+			float mean, stddev;
+			soil_history_stats(sensor_index, mean, stddev);
+			const String sensor_name = String(F("soil_humidity_")) + String(sensor_index + 1);
+			add_Value2Json(s, sensor_name, String(mean));
+			debug_log_status(F("Senden"), sensor_name,
+				String(mean) + String(F(" % (n=")) + String(soil_history_count[sensor_index]) + String(F(")")));
+		}
+		add_Value2Json(s, F("pump_state"), String(pump_active_since_last_report[0] || PUMP_STATE[0] ? 1 : 0));
+		add_Value2Json(s, F("pump_state_2"), String(pump_active_since_last_report[1] || PUMP_STATE[1] ? 1 : 0));
+    }
+	debug_outln_info(FPSTR(DBG_TXT_SEP));
+    debug_outln_verbose(FPSTR(DBG_TXT_END_READING), "Soil");
+}
+
 
 /*****************************************************************
  * read HTU21D sensor values                                     *
@@ -3398,9 +4465,28 @@ static void fetchSensorBMX280(String &s)
 	debug_outln_verbose(FPSTR(DBG_TXT_START_READING), FPSTR(sensor_name));
 
 	bmx280.takeForcedMeasurement();
-	const auto t = bmx280.readTemperature();
-	const auto p = bmx280.readPressure();
-	const auto h = bmx280.readHumidity();
+	auto t = bmx280.readTemperature();
+	auto p = bmx280.readPressure();
+	auto h = bmx280.readHumidity();
+	if (isnan(t) || isnan(p))
+	{
+		// Haeufigste Ursache ist ein haengender I2C-Bus. Einmal entsperren,
+		// neu konfigurieren und erneut messen, bevor aufgegeben wird.
+		debug_outln_verbose(F("BMx280: Messung fehlgeschlagen, entsperre I2C-Bus"));
+		i2c_bus_entsperren();
+		delay(5);
+		bmx280.setSampling(
+			BMX280::MODE_FORCED,
+			BMX280::SAMPLING_X1,
+			BMX280::SAMPLING_X1,
+			BMX280::SAMPLING_X1);
+		delay(20);
+		bmx280.takeForcedMeasurement();
+		delay(10);
+		t = bmx280.readTemperature();
+		p = bmx280.readPressure();
+		h = bmx280.readHumidity();
+	}
 	if (isnan(t) || isnan(p))
 	{
 		last_value_BMX280_T = -128.0;
@@ -3414,15 +4500,20 @@ static void fetchSensorBMX280(String &s)
 		last_value_BMX280_P = p;
 		if (bmx280.sensorID() == BME280_SENSOR_ID)
 		{
-			add_Value2Json(s, F("BME280_temperature"), FPSTR(DBG_TXT_TEMPERATURE), last_value_BMX280_T);
-			add_Value2Json(s, F("BME280_pressure"), FPSTR(DBG_TXT_PRESSURE), last_value_BMX280_P);
+			add_Value2Json(s, F("BME280_temperature"), String(last_value_BMX280_T));
+			add_Value2Json(s, F("BME280_pressure"), String(last_value_BMX280_P));
 			last_value_BME280_H = h;
-			add_Value2Json(s, F("BME280_humidity"), FPSTR(DBG_TXT_HUMIDITY), last_value_BME280_H);
+			add_Value2Json(s, F("BME280_humidity"), String(last_value_BME280_H));
+			debug_log_value(FPSTR(SENSORS_BME280), F("Temperatur"), String(last_value_BMX280_T), F("°C"));
+			debug_log_value(FPSTR(SENSORS_BME280), F("Druck"), String(last_value_BMX280_P), F("hPa"));
+			debug_log_value(FPSTR(SENSORS_BME280), F("Feuchte"), String(last_value_BME280_H), F("%"));
 		}
 		else
 		{
-			add_Value2Json(s, F("BMP280_pressure"), FPSTR(DBG_TXT_PRESSURE), last_value_BMX280_P);
-			add_Value2Json(s, F("BMP280_temperature"), FPSTR(DBG_TXT_TEMPERATURE), last_value_BMX280_T);
+			add_Value2Json(s, F("BMP280_pressure"), String(last_value_BMX280_P));
+			add_Value2Json(s, F("BMP280_temperature"), String(last_value_BMX280_T));
+			debug_log_value(FPSTR(SENSORS_BMP280), F("Druck"), String(last_value_BMX280_P), F("hPa"));
+			debug_log_value(FPSTR(SENSORS_BMP280), F("Temperatur"), String(last_value_BMX280_T), F("°C"));
 		}
 	}
 	debug_outln_info(FPSTR(DBG_TXT_SEP));
@@ -3534,8 +4625,10 @@ static void fetchSensorSDS(String &s)
 		{
 			last_value_SDS_P1 = float(sds_pm10_sum) / (sds_val_count * 10.0f);
 			last_value_SDS_P2 = float(sds_pm25_sum) / (sds_val_count * 10.0f);
-			add_Value2Json(s, F("SDS_P1"), F("PM10:  "), last_value_SDS_P1);
-			add_Value2Json(s, F("SDS_P2"), F("PM2.5: "), last_value_SDS_P2);
+			add_Value2Json(s, F("SDS_P1"), String(last_value_SDS_P1));
+			add_Value2Json(s, F("SDS_P2"), String(last_value_SDS_P2));
+			debug_log_value(FPSTR(SENSORS_SDS011), F("PM10"), String(last_value_SDS_P1), F("µg/m³"));
+			debug_log_value(FPSTR(SENSORS_SDS011), F("PM2.5"), String(last_value_SDS_P2), F("µg/m³"));
 			debug_outln_info(FPSTR(DBG_TXT_SEP));
 			if (sds_val_count < 3)
 			{
@@ -3935,12 +5028,12 @@ static void fetchSensorNPM(String &s)
 				uint8_t data[12];
 				uint8_t checksum[1];
 				uint8_t test[16];
-				uint16_t N1_serial;
-				uint16_t N25_serial;
-				uint16_t N10_serial;
-				uint16_t pm1_serial;
-				uint16_t pm25_serial;
-				uint16_t pm10_serial;
+				uint16_t N1_serial = 0;
+				uint16_t N25_serial = 0;
+				uint16_t N10_serial = 0;
+				uint16_t pm1_serial = 0;
+				uint16_t pm25_serial = 0;
+				uint16_t pm10_serial = 0;
 
 				switch (NPM_waiting_for_16)
 				{
@@ -4649,6 +5742,9 @@ static __noinline void fetchSensorGPS(String &s)
 	debug_outln_verbose(FPSTR(DBG_TXT_END_READING), "GPS");
 }
 
+
+
+
 /*****************************************************************
  * OTAUpdate                                                     *
  *****************************************************************/
@@ -4878,14 +5974,10 @@ static void display_values()
 	float t_value = -128.0;
 	float h_value = -1.0;
 	float p_value = -1.0;
-	String t_sensor, h_sensor, p_sensor;
-	float pm001_value = -1.0;
-	float pm003_value = -1.0;
-	float pm005_value = -1.0;
+	String t_sensor, h_sensor, p_sensor, s_sensor;
 	float pm25_value = -1.0;
 	float pm01_value = -1.0;
 	float pm04_value = -1.0;
-	float pm05_value = -1.0;
 	float pm10_value = -1.0;
 	String pm01_sensor;
 	String pm10_sensor;
@@ -4894,13 +5986,10 @@ static void display_values()
 	String pm003_sensor;
 	String pm005_sensor;
 	String pm05_sensor;
-	float nc001_value = -1.0;
-	float nc003_value = -1.0;
 	float nc005_value = -1.0;
 	float nc010_value = -1.0;
 	float nc025_value = -1.0;
 	float nc040_value = -1.0;
-	float nc050_value = -1.0;
 	float nc100_value = -1.0;
 	float la_eq_value = -1.0;
 	float la_max_value = -1.0;
@@ -4954,10 +6043,6 @@ static void display_values()
 		pm01_value = last_value_IPS_P0;
 		pm10_value = last_value_IPS_P1;
 		pm25_value = last_value_IPS_P2;
-		pm001_value = last_value_IPS_P01;
-		pm003_value = last_value_IPS_P03;
-		pm005_value = last_value_IPS_P05;
-		pm05_value = last_value_IPS_P5;
 		pm001_sensor = FPSTR(SENSORS_IPS);
 		pm003_sensor = FPSTR(SENSORS_IPS);
 		pm005_sensor = FPSTR(SENSORS_IPS);
@@ -4968,10 +6053,7 @@ static void display_values()
 		nc010_value = last_value_IPS_N1;
 		nc100_value = last_value_IPS_N10;
 		nc025_value = last_value_IPS_N25;
-		nc001_value = last_value_IPS_N01;
-		nc003_value = last_value_IPS_N03;
 		nc005_value = last_value_IPS_N05;
-		nc050_value = last_value_IPS_N5;
 	}
 	if (cfg::sps30_read)
 	{
@@ -4999,6 +6081,10 @@ static void display_values()
 		t_sensor = h_sensor = FPSTR(SENSORS_DHT22);
 		t_value = last_value_DHT_T;
 		h_value = last_value_DHT_H;
+	}
+	if (cfg::soil_read)
+	{
+		s_sensor = FPSTR(SENSORS_SOIL);
 	}
 	if (cfg::ds18b20_read)
 	{
@@ -5065,6 +6151,10 @@ static void display_values()
 		screens[screen_count++] = 2;
 	}
 	if (cfg::dht_read || cfg::ds18b20_read || cfg::htu21d_read || cfg::bmp_read || cfg::bmx280_read || cfg::sht3x_read)
+	{
+		screens[screen_count++] = 3;
+	}
+	if (cfg::soil_read)
 	{
 		screens[screen_count++] = 3;
 	}
@@ -5398,6 +6488,44 @@ static void init_display()
 /*****************************************************************
  * Init BMP280/BME280                                            *
  *****************************************************************/
+/*****************************************************************
+ * I2C-Bus entsperren                                            *
+ * Ein Slave, der eine Uebertragung nicht abschliessen konnte,   *
+ * haelt SDA fest und blockiert damit den gesamten Bus. Das      *
+ * normierte Verfahren dagegen: SCL neunmal takten, damit der    *
+ * Slave sein angefangenes Byte beenden kann, dann eine saubere  *
+ * STOP-Bedingung erzeugen. Dauert unter einer Millisekunde.     *
+ *                                                               *
+ * Bewusst KEIN Durchlauf durch den Adressraum: Bei einer Clock- *
+ * Stretch-Grenze von 150 ms koennte das den loop() bis zu 19 s  *
+ * blockieren, womit Webserver und OTA unerreichbar werden.      *
+ *****************************************************************/
+static void i2c_bus_entsperren()
+{
+	pinMode(I2C_PIN_SCL, OUTPUT_OPEN_DRAIN);
+	pinMode(I2C_PIN_SDA, INPUT_PULLUP);
+	for (uint8_t i = 0; i < 9; i++)
+	{
+		digitalWrite(I2C_PIN_SCL, LOW);
+		delayMicroseconds(10);
+		digitalWrite(I2C_PIN_SCL, HIGH);
+		delayMicroseconds(10);
+	}
+	// STOP-Bedingung: SDA steigt, waehrend SCL hoch ist
+	pinMode(I2C_PIN_SDA, OUTPUT_OPEN_DRAIN);
+	digitalWrite(I2C_PIN_SDA, LOW);
+	delayMicroseconds(10);
+	digitalWrite(I2C_PIN_SCL, HIGH);
+	delayMicroseconds(10);
+	digitalWrite(I2C_PIN_SDA, HIGH);
+	delayMicroseconds(10);
+
+	Wire.begin(I2C_PIN_SDA, I2C_PIN_SCL);
+	Wire.setClock(100000);
+	Wire.setClockStretchLimit(150000);
+}
+
+
 static bool initBMX280(char addr)
 {
 	debug_out(String(F("Trying BMx280 sensor on ")) + String(addr, HEX), DEBUG_MIN_INFO);
@@ -5629,6 +6757,12 @@ static void powerOnTestSensors()
 		debug_outln_info(F("Read DHT..."));
 	}
 
+	if (cfg::soil_read)
+	{
+		//soil.begin(); // Start Soil
+		debug_outln_info(F("Read SOIL..."));
+	}
+
 	if (cfg::htu21d_read)
 	{
 		debug_outln_info(F("Read HTU21D..."));
@@ -5654,7 +6788,16 @@ static void powerOnTestSensors()
 	if (cfg::bmx280_read)
 	{
 		debug_outln_info(F("Read BMx280..."));
-		if (!initBMX280(bmx280_default_i2c_address) && !initBMX280(bmx280_alternate_i2c_address)) {
+		// Ein einzelner Versuch je Adresse schlaegt beim Systemstart sporadisch
+		// fehl, obwohl der Sensor kurz darauf sauber antwortet. Da ein
+		// Fehlschlag hier bis zum naechsten Neustart latcht, mehrfach versuchen.
+		bool bmx280_gefunden = false;
+		for (uint8_t versuch = 0; versuch < 10 && !bmx280_gefunden; versuch++)
+		{
+			if (versuch) delay(100);
+			bmx280_gefunden = initBMX280(bmx280_default_i2c_address) || initBMX280(bmx280_alternate_i2c_address);
+		}
+		if (!bmx280_gefunden) {
 			debug_outln_error(F("Check BMx280 wiring"));
 			bmx280_init_failed = true;
 		}
@@ -5787,26 +6930,59 @@ static unsigned long sendDataToOptionalApis(const String &data)
 
 	if (cfg::send2madavi)
 	{
-		debug_outln_info(FPSTR(DBG_TXT_SENDING_TO), F("madavi.de: "));
+		debug_log_status(F("Senden"), F("madavi.de"), F("gestartet"));
 		sum_send_time += sendData(LoggerMadavi, data, 0, HOST_MADAVI, URL_MADAVI);
 	}
 
 	if (cfg::send2sensemap && (cfg::senseboxid[0] != '\0'))
 	{
-		debug_outln_info(FPSTR(DBG_TXT_SENDING_TO), F("opensensemap: "));
-		String sensemap_path(tmpl(FPSTR(URL_SENSEMAP), cfg::senseboxid));
-		sum_send_time += sendData(LoggerSensemap, data, 0, HOST_SENSEMAP, sensemap_path.c_str());
+		debug_log_status(F("Senden"), F("opensensemap"), F("gestartet"));
+		String sensemap_data = "[";
+		bool first = true;
+
+		auto addVal = [&](const char* sid, const String& val) {
+			if (sid[0] == '\0') return;
+			if (!first) sensemap_data += ",";
+			sensemap_data += "{\"sensor\":\"";
+			sensemap_data += sid;
+			sensemap_data += "\",\"value\":\"";
+			sensemap_data += val;
+			sensemap_data += "\"}";
+			first = false;
+		};
+
+		addVal(cfg::sensemap_id_sds_p1,            String(last_value_SDS_P1, 2));
+		addVal(cfg::sensemap_id_sds_p2,            String(last_value_SDS_P2, 2));
+		addVal(cfg::sensemap_id_temperature,       String(last_value_DHT_T, 2));
+		addVal(cfg::sensemap_id_humidity,          String(last_value_DHT_H, 2));
+		addVal(cfg::sensemap_id_bme280_temperature,String(last_value_BMX280_T, 2));
+		addVal(cfg::sensemap_id_bme280_humidity,   String(last_value_BME280_H, 2));
+		addVal(cfg::sensemap_id_bme280_pressure,   String(last_value_BMX280_P, 2));
+		if (!soil_raw_value_out_of_range[0])
+		{
+			float mean, stddev;
+			soil_history_stats(0, mean, stddev);
+			addVal(cfg::sensemap_id_soil_humidity, String(mean, 2));
+			debug_log_status(F("Senden"), F("opensensemap Bodenfeuchte"), String(mean, 2) + F(" %"));
+		}
+		addVal(cfg::sensemap_id_pump_state,        String(pump_active_since_last_report[0] || PUMP_STATE[0] ? 1 : 0));
+
+		sensemap_data += "]";
+		String sensemap_path(F("/boxes/"));
+		sensemap_path += cfg::senseboxid;
+		sensemap_path += F("/data");
+		sum_send_time += sendData(LoggerSensemap, sensemap_data, 0, HOST_SENSEMAP, sensemap_path.c_str());
 	}
 
 	if (cfg::send2fsapp)
 	{
-		debug_outln_info(FPSTR(DBG_TXT_SENDING_TO), F("Server FS App: "));
+		debug_log_status(F("Senden"), F("Server FS App"), F("gestartet"));
 		sum_send_time += sendData(LoggerFSapp, data, 0, HOST_FSAPP, URL_FSAPP);
 	}
 
 	if (cfg::send2aircms)
 	{
-		debug_outln_info(FPSTR(DBG_TXT_SENDING_TO), F("aircms.online: "));
+		debug_log_status(F("Senden"), F("aircms.online"), F("gestartet"));
 		unsigned long ts = millis() / 1000;
 		String token = WiFi.macAddress();
 		String aircms_data("L=");
@@ -5823,7 +6999,7 @@ static unsigned long sendDataToOptionalApis(const String &data)
 
 	if (cfg::send2influx)
 	{
-		debug_outln_info(FPSTR(DBG_TXT_SENDING_TO), F("custom influx db: "));
+		debug_log_status(F("Senden"), F("custom influx db"), F("gestartet"));
 		RESERVE_STRING(data_4_influxdb, LARGE_STR);
 		create_influxdb_string_from_data(data_4_influxdb, data);
 		sum_send_time += sendData(LoggerInflux, data_4_influxdb, 0, cfg::host_influx, cfg::url_influx);
@@ -5837,13 +7013,13 @@ static unsigned long sendDataToOptionalApis(const String &data)
 		data_4_custom += esp_chipid;
 		data_4_custom += "\", ";
 		data_4_custom += data_to_send;
-		debug_outln_info(FPSTR(DBG_TXT_SENDING_TO), F("custom api: "));
+		debug_log_status(F("Senden"), F("custom api"), F("gestartet"));
 		sum_send_time += sendData(LoggerCustom, data_4_custom, 0, cfg::host_custom, cfg::url_custom);
 	}
 
 	if (cfg::send2csv)
 	{
-		debug_outln_info(F("## Sending as csv: "));
+		debug_log_status(F("Senden"), F("CSV"), F("gestartet"));
 		send_csv(data);
 	}
 
@@ -5857,6 +7033,17 @@ static unsigned long sendDataToOptionalApis(const String &data)
 void setup(void)
 {
 	Debug.begin(9600); // Output to Serial at 9600 baud
+
+	// [ZISTERNE-KRITISCH] Relaisausgaenge als Allererstes in den sicheren Zustand.
+	// Zuvor wurden sie erst am Ende von setup() konfiguriert. Findet der ESP kein
+	// WLAN, blockiert connectWifi() im AP-Modus bis zu zehn Minuten - in dieser Zeit
+	// lag der Relaiseingang offen, und ein Low-aktives Modul kann dabei anziehen.
+	pinMode(PUMP_1_PIN, OUTPUT);
+	digitalWrite(PUMP_1_PIN, HIGH);
+	pinMode(PUMP_2_PIN, OUTPUT);
+	digitalWrite(PUMP_2_PIN, HIGH);
+	PUMP_STATE[0] = false;
+	PUMP_STATE[1] = false;
 
 #if defined(ESP8266)
 	esp_chipid = std::move(String(ESP.getChipId()));
@@ -5938,6 +7125,24 @@ else if (cfg::ips_read)
 	setupNetworkTime();
 	connectWifi();
 	setup_webserver();
+	if (cfg::ota_password[0] != '\0')
+	{
+		// OTA stays off entirely unless a password is configured - an unauthenticated
+		// ArduinoOTA listener would accept arbitrary firmware from anyone on the LAN.
+		ArduinoOTA.setHostname(cfg::fs_ssid);
+		ArduinoOTA.setPassword(cfg::ota_password);
+		ArduinoOTA.onStart([]() { debug_outln_info(F("ArduinoOTA: Update-Anfrage angenommen, Start...")); });
+		ArduinoOTA.onEnd([]() { debug_outln_info(F("ArduinoOTA: Update abgeschlossen, starte neu.")); });
+		ArduinoOTA.onError([](ota_error_t error) {
+			debug_outln_info(F("ArduinoOTA: Fehler Code "), String(error));
+		});
+		ArduinoOTA.begin();
+		debug_outln_info(F("ArduinoOTA aktiv (WLAN-Firmware-Update per Passwort erlaubt)."));
+	}
+	else
+	{
+		debug_outln_info(F("ArduinoOTA deaktiviert (kein Passwort gesetzt)."));
+	}
 	createLoggerConfigs();
 	debug_outln_info(F("\nChipId: "), esp_chipid);
 	debug_outln_info(F("\nMAC Id: "), esp_mac_id);
@@ -5955,6 +7160,33 @@ else if (cfg::ips_read)
 		disable_unneeded_nmea();
 	}
 
+	// Watering pumps are active-low and remain off until their first automatic reading.
+	pinMode(PUMP_1_PIN, OUTPUT);
+	if (cfg::pump_manual == 1) {
+		digitalWrite(PUMP_1_PIN, LOW);
+		PUMP_STATE[0] = true;
+		pump_active_since_last_report[0] = true;
+	} else {
+		digitalWrite(PUMP_1_PIN, HIGH);
+		PUMP_STATE[0] = false;
+	}
+	if (second_pump_available())
+	{
+		pinMode(PUMP_2_PIN, OUTPUT);
+		if (cfg::pump_2_manual == 1) {
+			digitalWrite(PUMP_2_PIN, LOW);
+			PUMP_STATE[1] = true;
+			pump_active_since_last_report[1] = true;
+		} else {
+			digitalWrite(PUMP_2_PIN, HIGH);
+			PUMP_STATE[1] = false;
+		}
+	}
+	else
+	{
+		PUMP_STATE[1] = false;
+	}
+
 	powerOnTestSensors();
 	logEnabledAPIs();
 	logEnabledDisplays();
@@ -5963,6 +7195,7 @@ else if (cfg::ips_read)
 
 	starttime = millis(); // store the start time
 	last_update_attempt = time_point_device_start_ms = starttime;
+	starttime_SOIL = starttime;
 	if (cfg::npm_read)
 	{
 		last_display_millis = starttime_NPM = starttime;
@@ -5980,12 +7213,13 @@ void loop(void)
 {
 	unsigned long sleep = SLEEPTIME_MS;
 	String result_PPD, result_SDS, result_PMS, result_HPM, result_NPM, result_IPS;
-	String result_GPS, result_DNMS;
+	String result_GPS, result_DNMS, result_SOIL;
 
 	unsigned sum_send_time = 0;
 
 	act_micro = micros();
 	act_milli = millis();
+	update_automatic_pump_limits();
 	send_now = msSince(starttime) > cfg::sending_intervall_ms;
 
 	if (send_now)
@@ -6106,6 +7340,18 @@ void loop(void)
 		}
 	}
 
+	if (cfg::soil_read)
+	{
+		// soil moisture / pump control run on their own fast interval, independent of
+		// sending_intervall_ms, so watering reacts to the sensors rather than to the send timer
+		if ((msSince(starttime_SOIL) > SAMPLETIME_SOIL_MS) || send_now)
+		{
+			starttime_SOIL = act_milli;
+			fetchSensorSoil(result_SOIL);
+		}
+	}
+
+
 	if ((msSince(last_display_millis) > DISPLAY_UPDATE_INTERVAL_MS) &&
 		(cfg::has_display || cfg::has_sh1106 || lcd_1602 || lcd_2004))
 	{
@@ -6114,6 +7360,10 @@ void loop(void)
 	}
 
 	server.handleClient();
+	if (cfg::ota_password[0] != '\0')
+	{
+		ArduinoOTA.handle();
+	}
 	yield();
 
 	if (send_now)
@@ -6162,11 +7412,13 @@ void loop(void)
 		}
 		if (cfg::dht_read)
 		{
-			// getting temperature and humidity (optional)
 			fetchSensorDHT(result);
 			data += result;
-			sum_send_time += sendSensorCommunity(result, DHT_API_PIN, FPSTR(SENSORS_DHT22), "DHT_");
 			result = emptyString;
+		}
+		if (cfg::soil_read)
+		{
+			data += result_SOIL;
 		}
 		if (cfg::htu21d_read && (!htu21d_init_failed))
 		{
@@ -6252,6 +7504,11 @@ void loop(void)
 		yield();
 
 		sum_send_time += sendDataToOptionalApis(data);
+
+		// All consumers for this reporting cycle (sensor.community/madavi/sensemap/etc.) have
+		// now read pump_active_since_last_report - safe to clear until the next pump activation.
+		pump_active_since_last_report[0] = false;
+		pump_active_since_last_report[1] = false;
 
 		// https://en.wikipedia.org/wiki/Moving_average#Cumulative_moving_average
 		sending_time = (3 * sending_time + sum_send_time) / 4;

@@ -11,3 +11,16 @@ compile_mac.sh
 # Visual Studio Code
 .vscode
 .vs
+
+# Contains live WiFi/OTA credentials for a specific device, must never be committed
+airrohr-firmware/restore_config.ps1
+
+# Build-Artefakte und Werkzeugverzeichnisse
+.pio/
+.claude/
+.kilo/
+Claude outputs/
+airrohr-firmware/backup_before_build/
+airrohr-firmware/build_log.txt
+*.tmp
+*.new

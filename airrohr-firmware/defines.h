@@ -24,6 +24,7 @@
 #define LEN_HEIGHT_ABOVE_SEALEVEL 8
 
 #define LEN_SENSEBOXID 30
+#define LEN_SENSEMAP_ID 25
 
 #define LEN_HOST_INFLUX 100
 #define LEN_URL_INFLUX 100
@@ -43,6 +44,10 @@
 #define DEBUG_MED_INFO 4
 #define DEBUG_MAX_INFO 5
 
+#ifndef DEBUG
+#define DEBUG DEBUG_ERROR // default debug level for release builds that don't define -DDEBUG=n
+#endif
+
 /******************************************************************
  * Constants                                                      *
  ******************************************************************/
@@ -58,6 +63,7 @@ constexpr const unsigned long SAMPLETIME_IPS_MS = 1000;
 constexpr const unsigned long WARMUPTIME_IPS_MS = 15000; 
 constexpr const unsigned long READINGTIME_IPS_MS = 15000; 
 constexpr const unsigned long SAMPLETIME_GPS_MS = 1000;
+constexpr const unsigned long SAMPLETIME_SOIL_MS = 10000;								// interval for soil moisture reading / pump control, independent of sending_intervall_ms
 constexpr const unsigned long DISPLAY_UPDATE_INTERVAL_MS = 5000;						// time between switching display to next "screen"
 constexpr const unsigned long ONE_DAY_IN_MS = 24 * 60 * 60 * 1000;
 constexpr const unsigned long PAUSE_BETWEEN_UPDATE_ATTEMPTS_MS = ONE_DAY_IN_MS;		// check for firmware updates once a day

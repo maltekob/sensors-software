@@ -47,6 +47,11 @@ constexpr unsigned SMALL_STR = 64-1;
 constexpr unsigned MED_STR = 256-1;
 constexpr unsigned LARGE_STR = 512-1;
 constexpr unsigned XLARGE_STR = 1024-1;
+// Ring buffer backing the /serial debug page (LoggingSerial::m_buffer). Kept separate from
+// LARGE_STR (used elsewhere for unrelated HTML string reservations): with the more verbose
+// per-cycle debug output, 511 bytes filled up between browser polls and silently dropped/
+// overwrote bytes mid-line, which looked like corrupted/truncated log output.
+constexpr unsigned DEBUG_RINGBUFFER_SIZE = 4096-1;
 
 #define RESERVE_STRING(name, size) String name((const char*)nullptr); name.reserve(size)
 
@@ -60,6 +65,7 @@ extern String hmac1(const String& secret, const String& s);
 extern String tmpl(const __FlashStringHelper* patt, const String& value);
 
 extern void add_table_row_from_value(String& page_content, const __FlashStringHelper* sensor, const __FlashStringHelper* param, const String& value, const String& unit);
+extern void add_table_row_from_value(String& page_content, const String& sensor, const String& param, const String& value, const String& unit);
 extern void add_table_row_from_value(String& page_content, const __FlashStringHelper* param, const String& value, const char* unit = nullptr);
 
 extern int32_t calcWiFiSignalQuality(int32_t rssi);
@@ -70,6 +76,7 @@ extern String delayToString(unsigned time_ms);
 
 extern String check_display_value(double value, double undef, uint8_t len, uint8_t str_len);
 extern void add_Value2Json(String& res, const __FlashStringHelper* type, const String& value);
+extern void add_Value2Json(String& res, const String& type, const String& value);
 extern void add_Value2Json(String& res, const __FlashStringHelper* type, const __FlashStringHelper* debug_type, const float& value);
 
 #if defined(ESP8266)
@@ -163,6 +170,11 @@ extern void debug_outln_info(const __FlashStringHelper* text, const String& opti
 extern void debug_outln_info(const __FlashStringHelper* text, float value);
 extern void debug_outln_verbose(const __FlashStringHelper* text, const String& option);
 extern void debug_outln_info_bool(const __FlashStringHelper* text, const bool option);
+// Uniform "[Sensor] Parameter: Value Unit" debug line, used across sensor readings so every
+// line follows the same shape and always names which sensor it came from.
+extern void debug_log_value(const __FlashStringHelper* sensor, const __FlashStringHelper* param, const String& value, const __FlashStringHelper* unit);
+extern void debug_log_value(const String& sensor, const __FlashStringHelper* param, const String& value, const __FlashStringHelper* unit);
+extern void debug_log_status(const __FlashStringHelper* category, const String& label, const String& status);
 
 
 extern bool SDS_checksum_valid(const uint8_t (&data)[8]);

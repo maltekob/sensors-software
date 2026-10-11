@@ -29,6 +29,7 @@ const char INTL_IPS[] PROGMEM = "Piera Systems IPS-7100 ({pm})";
 const char INTL_SPS30[] PROGMEM = "Sensirion SPS30 ({pm})";
 const char INTL_PPD42NS[] PROGMEM = "PPD42NS ({pm})";
 const char INTL_DHT22[] PROGMEM = "DHT22 ({t}, {h})";
+const char INTL_SOIL[] PROGMEM = "HW-390 ({s})";
 const char INTL_HTU21D[] PROGMEM = "HTU21D ({t}, {h})";
 const char INTL_BMP180[] PROGMEM = "BMP180 ({t}, {p})";
 const char INTL_BMX280[] PROGMEM = "BME280 ({t}, {h}, {p}), BMP280 ({t}, {p})";
@@ -66,8 +67,12 @@ const char INTL_STATIC_GATEWAY[] PROGMEM = "Gateway";
 const char INTL_STATIC_DNS[] PROGMEM = "DNS Server";
 
 const char INTL_DEBUG_LEVEL[] PROGMEM = "Debug&nbsp;Level";
-const char INTL_MEASUREMENT_INTERVAL[] PROGMEM = "Messintervall";
-const char INTL_DURATION_ROUTER_MODE[] PROGMEM = "Dauer&nbsp;Routermodus";
+const char INTL_MEASUREMENT_INTERVAL[] PROGMEM = "Messintervall&nbsp;(s)";
+const char INTL_DURATION_ROUTER_MODE[] PROGMEM = "Dauer&nbsp;Routermodus&nbsp;(s)";
+const char INTL_SOIL_LOW[] PROGMEM = "Bodenfeuchte&nbsp;Ber.1&nbsp;niedrig&nbsp;(%)";
+const char INTL_SOIL_HIGH[] PROGMEM = "Bodenfeuchte&nbsp;Ber.1&nbsp;hoch&nbsp;(%)";
+const char INTL_SOIL_DRY_RAW_VALUE[] PROGMEM = "Boden trocken Maxwert (default 500)";
+const char INTL_SOIL_WET_RAW_VALUE[] PROGMEM = "Boden feucht Minwert (default 200)";
 const char INTL_POWERSAVE[] PROGMEM = "Energiesparen";
 const char INTL_MORE_APIS[] PROGMEM = "Weitere APIs";
 const char INTL_SEND_TO_OWN_API[] PROGMEM = "An eigene API senden";
@@ -106,12 +111,13 @@ const char INTL_DEBUG_SETTING_TO[] PROGMEM = "Setze Debug auf";
 #define INTL_CONFIG_DELETED "Config.json gelöscht"
 #define INTL_CONFIG_CAN_NOT_BE_DELETED "Config.json konnte nicht gelöscht werden"
 #define INTL_CONFIG_NOT_FOUND "Config.json nicht gefunden"
-const char INTL_TIME_TO_FIRST_MEASUREMENT[] PROGMEM = "Noch {v} Sekunden bis zur ersten Messung.";
+const char INTL_TIME_TO_FIRST_MEASUREMENT[] PROGMEM = "Noch {v} Sekunden bis zur ersten Messung!";
 const char INTL_TIME_SINCE_LAST_MEASUREMENT[] PROGMEM = " Sekunden seit der letzten Messung.";
 const char INTL_PARTICLES_PER_LITER[] PROGMEM = "Partikel/Liter";
 const char INTL_PARTICULATE_MATTER[] PROGMEM = "Feinstaub";
 const char INTL_TEMPERATURE[] PROGMEM = "Temperatur";
 const char INTL_HUMIDITY[] PROGMEM = "rel. Luftfeuchte";
+const char INTL_SOIL_HUMIDITY[] PROGMEM = "rel. Bodenfeuchte";
 const char INTL_PRESSURE[] PROGMEM = "Luftdruck";
 const char INTL_DEW_POINT[] PROGMEM = "Taupunkt";
 const char INTL_CO2_PPM[] PROGMEM = "ppm CO₂";

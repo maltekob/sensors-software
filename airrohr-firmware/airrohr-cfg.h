@@ -34,6 +34,7 @@ enum ConfigShapeId {
 	Config_fs_pwd,
 	Config_www_basicauth_enabled,
 	Config_dht_read,
+	Config_soil_read,
 	Config_htu21d_read,
 	Config_ppd_read,
 	Config_sds_read,
@@ -79,8 +80,35 @@ enum ConfigShapeId {
 	Config_debug,
 	Config_sending_intervall_ms,
 	Config_time_for_wifi_config,
+	Config_soil_low_percentage,
+	Config_soil_high_percentage,
+	Config_soil_dry_raw_value,
+	Config_soil_wet_raw_value,
+	Config_soil_zone_1_sensor_count,
+	Config_soil_zone_2_sensor_count,
+	Config_pump_manual,
+	Config_soil_zone_2_low_percentage,
+	Config_soil_zone_2_high_percentage,
+	Config_pump_2_manual,
+	Config_pump_auto_max_minutes,
+	Config_pump_auto_burst_minutes,
+	Config_pump_auto_soak_minutes,
+	// [ZISTERNE-KRITISCH] harte Obergrenzen gegen Trockenlauf und Wasserschaden
+	Config_pump_auto_max_minutes_24h,
+	Config_pump_manual_max_minutes,
+	Config_pump_dry_run_minutes,
+	Config_ota_password,
 	Config_powersave,
 	Config_senseboxid,
+	Config_sensemap_id_sds_p1,
+	Config_sensemap_id_sds_p2,
+	Config_sensemap_id_temperature,
+	Config_sensemap_id_humidity,
+	Config_sensemap_id_bme280_temperature,
+	Config_sensemap_id_bme280_humidity,
+	Config_sensemap_id_bme280_pressure,
+	Config_sensemap_id_soil_humidity,
+	Config_sensemap_id_pump_state,
 	Config_send2custom,
 	Config_host_custom,
 	Config_url_custom,
@@ -106,6 +134,7 @@ static constexpr char CFG_KEY_FS_SSID[] PROGMEM = "fs_ssid";
 static constexpr char CFG_KEY_FS_PWD[] PROGMEM = "fs_pwd";
 static constexpr char CFG_KEY_WWW_BASICAUTH_ENABLED[] PROGMEM = "www_basicauth_enabled";
 static constexpr char CFG_KEY_DHT_READ[] PROGMEM = "dht_read";
+static constexpr char CFG_KEY_SOIL_READ[] PROGMEM = "soil_read";
 static constexpr char CFG_KEY_HTU21D_READ[] PROGMEM = "htu21d_read";
 static constexpr char CFG_KEY_PPD_READ[] PROGMEM = "ppd_read";
 static constexpr char CFG_KEY_SDS_READ[] PROGMEM = "sds_read";
@@ -151,8 +180,34 @@ static constexpr char CFG_KEY_STATIC_DNS[] PROGMEM = "static_dns";
 static constexpr char CFG_KEY_DEBUG[] PROGMEM = "debug";
 static constexpr char CFG_KEY_SENDING_INTERVALL_MS[] PROGMEM = "sending_intervall_ms";
 static constexpr char CFG_KEY_TIME_FOR_WIFI_CONFIG[] PROGMEM = "time_for_wifi_config";
+static constexpr char CFG_KEY_SOIL_LOW_PERCENTAGE[] PROGMEM = "soil_low_percentage";
+static constexpr char CFG_KEY_SOIL_HIGH_PERCENTAGE[] PROGMEM = "soil_high_percentage";
+static constexpr char CFG_KEY_SOIL_DRY_RAW_VALUE[] PROGMEM = "soil_dry_raw_value";
+static constexpr char CFG_KEY_SOIL_WET_RAW_VALUE[] PROGMEM = "soil_wet_raw_value";
+static constexpr char CFG_KEY_SOIL_ZONE_1_SENSOR_COUNT[] PROGMEM = "soil_zone_1_sensor_count";
+static constexpr char CFG_KEY_SOIL_ZONE_2_SENSOR_COUNT[] PROGMEM = "soil_zone_2_sensor_count";
+static constexpr char CFG_KEY_PUMP_MANUAL[] PROGMEM = "pump_manual";
+static constexpr char CFG_KEY_SOIL_ZONE_2_LOW_PERCENTAGE[] PROGMEM = "soil_zone_2_low_percentage";
+static constexpr char CFG_KEY_SOIL_ZONE_2_HIGH_PERCENTAGE[] PROGMEM = "soil_zone_2_high_percentage";
+static constexpr char CFG_KEY_PUMP_2_MANUAL[] PROGMEM = "pump_2_manual";
+static constexpr char CFG_KEY_PUMP_AUTO_MAX_MINUTES[] PROGMEM = "pump_auto_max_minutes";
+static constexpr char CFG_KEY_PUMP_AUTO_BURST_MINUTES[] PROGMEM = "pump_auto_burst_minutes";
+static constexpr char CFG_KEY_PUMP_AUTO_SOAK_MINUTES[] PROGMEM = "pump_auto_soak_minutes";
+static constexpr char CFG_KEY_PUMP_AUTO_MAX_MINUTES_24H[] PROGMEM = "pump_auto_max_minutes_24h";
+static constexpr char CFG_KEY_PUMP_MANUAL_MAX_MINUTES[] PROGMEM = "pump_manual_max_minutes";
+static constexpr char CFG_KEY_PUMP_DRY_RUN_MINUTES[] PROGMEM = "pump_dry_run_minutes";
+static constexpr char CFG_KEY_OTA_PASSWORD[] PROGMEM = "ota_password";
 static constexpr char CFG_KEY_POWERSAVE[] PROGMEM = "powersave";
 static constexpr char CFG_KEY_SENSEBOXID[] PROGMEM = "senseboxid";
+static constexpr char CFG_KEY_SENSEMAP_ID_SDS_P1[] PROGMEM = "sensemap_id_sds_p1";
+static constexpr char CFG_KEY_SENSEMAP_ID_SDS_P2[] PROGMEM = "sensemap_id_sds_p2";
+static constexpr char CFG_KEY_SENSEMAP_ID_TEMPERATURE[] PROGMEM = "sensemap_id_temperature";
+static constexpr char CFG_KEY_SENSEMAP_ID_HUMIDITY[] PROGMEM = "sensemap_id_humidity";
+static constexpr char CFG_KEY_SENSEMAP_ID_BME280_TEMPERATURE[] PROGMEM = "sensemap_id_bme280_temperature";
+static constexpr char CFG_KEY_SENSEMAP_ID_BME280_HUMIDITY[] PROGMEM = "sensemap_id_bme280_humidity";
+static constexpr char CFG_KEY_SENSEMAP_ID_BME280_PRESSURE[] PROGMEM = "sensemap_id_bme280_pressure";
+static constexpr char CFG_KEY_SENSEMAP_ID_SOIL_HUMIDITY[] PROGMEM = "sensemap_id_soil_humidity";
+static constexpr char CFG_KEY_SENSEMAP_ID_PUMP_STATE[] PROGMEM = "sensemap_id_pump_state";
 static constexpr char CFG_KEY_SEND2CUSTOM[] PROGMEM = "send2custom";
 static constexpr char CFG_KEY_HOST_CUSTOM[] PROGMEM = "host_custom";
 static constexpr char CFG_KEY_URL_CUSTOM[] PROGMEM = "url_custom";
@@ -178,6 +233,7 @@ static constexpr ConfigShapeEntry configShape[] PROGMEM = {
 	{ Config_Type_Password, sizeof(cfg::fs_pwd)-1, CFG_KEY_FS_PWD, cfg::fs_pwd },
 	{ Config_Type_Bool, 0, CFG_KEY_WWW_BASICAUTH_ENABLED, &cfg::www_basicauth_enabled },
 	{ Config_Type_Bool, 0, CFG_KEY_DHT_READ, &cfg::dht_read },
+	{ Config_Type_Bool, 0, CFG_KEY_SOIL_READ, &cfg::soil_read },
 	{ Config_Type_Bool, 0, CFG_KEY_HTU21D_READ, &cfg::htu21d_read },
 	{ Config_Type_Bool, 0, CFG_KEY_PPD_READ, &cfg::ppd_read },
 	{ Config_Type_Bool, 0, CFG_KEY_SDS_READ, &cfg::sds_read },
@@ -223,8 +279,34 @@ static constexpr ConfigShapeEntry configShape[] PROGMEM = {
 	{ Config_Type_UInt, 0, CFG_KEY_DEBUG, &cfg::debug },
 	{ Config_Type_Time, 0, CFG_KEY_SENDING_INTERVALL_MS, &cfg::sending_intervall_ms },
 	{ Config_Type_Time, 0, CFG_KEY_TIME_FOR_WIFI_CONFIG, &cfg::time_for_wifi_config },
+	{ Config_Type_UInt, 0, CFG_KEY_SOIL_LOW_PERCENTAGE, &cfg::soil_low_percentage },
+	{ Config_Type_UInt, 0, CFG_KEY_SOIL_HIGH_PERCENTAGE, &cfg::soil_high_percentage },
+	{ Config_Type_UInt, 0, CFG_KEY_SOIL_DRY_RAW_VALUE, &cfg::soil_dry_raw_value },
+	{ Config_Type_UInt, 0, CFG_KEY_SOIL_WET_RAW_VALUE, &cfg::soil_wet_raw_value },
+	{ Config_Type_UInt, 0, CFG_KEY_SOIL_ZONE_1_SENSOR_COUNT, &cfg::soil_zone_1_sensor_count },
+	{ Config_Type_UInt, 0, CFG_KEY_SOIL_ZONE_2_SENSOR_COUNT, &cfg::soil_zone_2_sensor_count },
+	{ Config_Type_UInt, 0, CFG_KEY_PUMP_MANUAL, &cfg::pump_manual },
+	{ Config_Type_UInt, 0, CFG_KEY_SOIL_ZONE_2_LOW_PERCENTAGE, &cfg::soil_zone_2_low_percentage },
+	{ Config_Type_UInt, 0, CFG_KEY_SOIL_ZONE_2_HIGH_PERCENTAGE, &cfg::soil_zone_2_high_percentage },
+	{ Config_Type_UInt, 0, CFG_KEY_PUMP_2_MANUAL, &cfg::pump_2_manual },
+	{ Config_Type_UInt, 0, CFG_KEY_PUMP_AUTO_MAX_MINUTES, &cfg::pump_auto_max_minutes },
+	{ Config_Type_UInt, 0, CFG_KEY_PUMP_AUTO_BURST_MINUTES, &cfg::pump_auto_burst_minutes },
+	{ Config_Type_UInt, 0, CFG_KEY_PUMP_AUTO_SOAK_MINUTES, &cfg::pump_auto_soak_minutes },
+	{ Config_Type_UInt, 0, CFG_KEY_PUMP_AUTO_MAX_MINUTES_24H, &cfg::pump_auto_max_minutes_24h },
+	{ Config_Type_UInt, 0, CFG_KEY_PUMP_MANUAL_MAX_MINUTES, &cfg::pump_manual_max_minutes },
+	{ Config_Type_UInt, 0, CFG_KEY_PUMP_DRY_RUN_MINUTES, &cfg::pump_dry_run_minutes },
+	{ Config_Type_Password, sizeof(cfg::ota_password)-1, CFG_KEY_OTA_PASSWORD, cfg::ota_password },
 	{ Config_Type_Bool, 0, CFG_KEY_POWERSAVE, &cfg::powersave },
 	{ Config_Type_String, sizeof(cfg::senseboxid)-1, CFG_KEY_SENSEBOXID, cfg::senseboxid },
+	{ Config_Type_String, sizeof(cfg::sensemap_id_sds_p1)-1, CFG_KEY_SENSEMAP_ID_SDS_P1, cfg::sensemap_id_sds_p1 },
+	{ Config_Type_String, sizeof(cfg::sensemap_id_sds_p2)-1, CFG_KEY_SENSEMAP_ID_SDS_P2, cfg::sensemap_id_sds_p2 },
+	{ Config_Type_String, sizeof(cfg::sensemap_id_temperature)-1, CFG_KEY_SENSEMAP_ID_TEMPERATURE, cfg::sensemap_id_temperature },
+	{ Config_Type_String, sizeof(cfg::sensemap_id_humidity)-1, CFG_KEY_SENSEMAP_ID_HUMIDITY, cfg::sensemap_id_humidity },
+	{ Config_Type_String, sizeof(cfg::sensemap_id_bme280_temperature)-1, CFG_KEY_SENSEMAP_ID_BME280_TEMPERATURE, cfg::sensemap_id_bme280_temperature },
+	{ Config_Type_String, sizeof(cfg::sensemap_id_bme280_humidity)-1, CFG_KEY_SENSEMAP_ID_BME280_HUMIDITY, cfg::sensemap_id_bme280_humidity },
+	{ Config_Type_String, sizeof(cfg::sensemap_id_bme280_pressure)-1, CFG_KEY_SENSEMAP_ID_BME280_PRESSURE, cfg::sensemap_id_bme280_pressure },
+	{ Config_Type_String, sizeof(cfg::sensemap_id_soil_humidity)-1, CFG_KEY_SENSEMAP_ID_SOIL_HUMIDITY, cfg::sensemap_id_soil_humidity },
+	{ Config_Type_String, sizeof(cfg::sensemap_id_pump_state)-1, CFG_KEY_SENSEMAP_ID_PUMP_STATE, cfg::sensemap_id_pump_state },
 	{ Config_Type_Bool, 0, CFG_KEY_SEND2CUSTOM, &cfg::send2custom },
 	{ Config_Type_String, sizeof(cfg::host_custom)-1, CFG_KEY_HOST_CUSTOM, cfg::host_custom },
 	{ Config_Type_String, sizeof(cfg::url_custom)-1, CFG_KEY_URL_CUSTOM, cfg::url_custom },

@@ -1,12 +1,14 @@
 /*
- *	airRohr firmware
- *  Copyright (C) 2016-2021  Code for Stuttgart a.o.
- *  Copyright (C) 2021-2024  Sensor.Community a.o.
+ * airRohr firmware
+ * Copyright (C) 2016-2021 Code for Stuttgart a.o.
+ * Copyright (C) 2021-2024 Sensor.Community a.o.
  *
- *  English translations
- *
- *	Texts should be as short as possible
+ * English translations
  */
+
+#ifndef PROGMEM
+#define PROGMEM
+#endif
 
 #define INTL_LANG "EN"
 #define INTL_PM_SENSOR "Particulate matter sensor"
@@ -14,9 +16,9 @@ const char INTL_CONFIGURATION[] PROGMEM = "Configuration";
 #define INTL_WIFI_SETTINGS "WiFi Settings"
 #define INTL_WIFI_NETWORKS "Loading wifi networks ..."
 #define INTL_LANGUAGE "Language"
-const char INTL_NO_NETWORKS[] PROGMEM =  "No WiFi Network Found";
+const char INTL_NO_NETWORKS[] PROGMEM = "No WiFi Network Found";
 const char INTL_NETWORKS_FOUND[] PROGMEM = "Found Networks: ";
-const char INTL_AB_HIER_NUR_ANDERN[] PROGMEM = "Advanced settings (оnly if you know what you are doing)";
+const char INTL_AB_HIER_NUR_ANDERN[] PROGMEM = "Advanced settings (only if you know what you are doing)";
 const char INTL_SAVE[] PROGMEM = "Save";
 const char INTL_SENSORS[] PROGMEM = "Sensors";
 const char INTL_MORE_SENSORS[] PROGMEM = "More Sensors";
@@ -29,21 +31,21 @@ const char INTL_IPS[] PROGMEM = "Piera Systems IPS-7100 ({pm})";
 const char INTL_SPS30[] PROGMEM = "Sensirion SPS30 ({pm})";
 const char INTL_PPD42NS[] PROGMEM = "PPD42NS ({pm})";
 const char INTL_DHT22[] PROGMEM = "DHT22 ({t}, {h})";
+const char INTL_SOIL[] PROGMEM = "SOIL ({h})";
 const char INTL_HTU21D[] PROGMEM = "HTU21D ({t}, {h})";
 const char INTL_BMP180[] PROGMEM = "BMP180 ({t}, {p})";
 const char INTL_BMX280[] PROGMEM = "BME280 ({t}, {h}, {p}), BMP280 ({t}, {p})";
 const char INTL_SHT3X[] PROGMEM = "SHT3X ({t}, {h})";
-const char INTL_SCD30[] PROGMEM = "SCD30 ({t}, {h}, CO₂)";
+const char INTL_SCD30[] PROGMEM = "SCD30 ({t}, {h}, CO2)";
 const char INTL_DS18B20[] PROGMEM = "DS18B20 ({t})";
 const char INTL_DNMS[] PROGMEM = "DNMS ({l_a})";
 const char INTL_DNMS_CORRECTION[] PROGMEM = "correction in dB(A)";
-const char INTL_TEMP_CORRECTION[] PROGMEM = "Correction in °C";
+const char INTL_TEMP_CORRECTION[] PROGMEM = "Correction in C";
 const char INTL_HEIGHT_ABOVE_SEALEVEL[] PROGMEM = "Above sea level (m)";
 const char INTL_PRESSURE_AT_SEALEVEL[] PROGMEM = "pressure at sea level";
 const char INTL_NEO6M[] PROGMEM = "GPS (NEO 6M)";
 const char INTL_BASICAUTH[] PROGMEM = "Authentication";
 #define INTL_REPORT_ISSUE "Report an issue"
-
 const char INTL_FS_WIFI_DESCRIPTION[] PROGMEM = "WiFi Sensor in configuration mode";
 const char INTL_FS_WIFI_NAME[] PROGMEM = "Network name";
 const char INTL_MORE_SETTINGS[] PROGMEM = "More settings";
@@ -58,16 +60,18 @@ const char INTL_LCD2004_27[] PROGMEM = "LCD 2004 (I2C: 0x27)";
 const char INTL_LCD2004_3F[] PROGMEM = "LCD 2004 (I2C: 0x3F)";
 const char INTL_DISPLAY_WIFI_INFO[] PROGMEM = "Display Wifi info";
 const char INTL_DISPLAY_DEVICE_INFO[] PROGMEM = "Display device info";
-
 #define INTL_STATIC_IP_TEXT "Configuration static IP address (all fields must be completed)"
 const char INTL_STATIC_IP[] PROGMEM = "IP address";
 const char INTL_STATIC_SUBNET[] PROGMEM = "Subnet";
 const char INTL_STATIC_GATEWAY[] PROGMEM = "Gateway";
 const char INTL_STATIC_DNS[] PROGMEM = "DNS server";
-
-const char INTL_DEBUG_LEVEL[] PROGMEM = "Debug&nbsp;level";
+const char INTL_DEBUG_LEVEL[] PROGMEM = "Debug level";
 const char INTL_MEASUREMENT_INTERVAL[] PROGMEM = "Measuring interval (sec)";
 const char INTL_DURATION_ROUTER_MODE[] PROGMEM = "Duration router mode";
+const char INTL_SOIL_LOW[] PROGMEM = "Soil humidity low";
+const char INTL_SOIL_HIGH[] PROGMEM = "Soil humidity high";
+const char INTL_SOIL_DRY_RAW_VALUE[] PROGMEM = "SOIL dry raw value";
+const char INTL_SOIL_WET_RAW_VALUE[] PROGMEM = "SOIL wet raw value";
 const char INTL_POWERSAVE[] PROGMEM = "Power saving";
 const char INTL_MORE_APIS[] PROGMEM = "More APIs";
 const char INTL_SEND_TO_OWN_API[] PROGMEM = "Send data to custom API";
@@ -112,9 +116,10 @@ const char INTL_PARTICLES_PER_LITER[] PROGMEM = "particles/liter";
 const char INTL_PARTICULATE_MATTER[] PROGMEM = "particulate matter";
 const char INTL_TEMPERATURE[] PROGMEM = "temperature";
 const char INTL_HUMIDITY[] PROGMEM = "humidity";
+const char INTL_SOIL_HUMIDITY[] PROGMEM = "soil humidity";
 const char INTL_PRESSURE[] PROGMEM = "air pressure";
 const char INTL_DEW_POINT[] PROGMEM = "dew point";
-const char INTL_CO2_PPM[] PROGMEM = "ppm CO₂";
+const char INTL_CO2_PPM[] PROGMEM = "ppm CO2";
 const char INTL_LEQ_A[] PROGMEM = "LAeq";
 const char INTL_LA_MIN[] PROGMEM = "LA min";
 const char INTL_LA_MAX[] PROGMEM = "LA max";
@@ -129,5 +134,4 @@ const char INTL_SIGNAL_QUALITY[] PROGMEM = "signal quality";
 #define INTL_SENSOR "Sensor"
 #define INTL_PARAMETER "Parameter"
 #define INTL_VALUE "Value"
-
 #include "./airrohr-logo-common.h"

@@ -228,6 +228,20 @@ static const char MEASUREMENT_NAME_INFLUX[] PROGMEM = "feinstaub";
 #define DHT_TYPE DHT22
 #define DHT_API_PIN 7
 
+// Soil humidity
+#define SOIL_READ 1
+#define SOIL_API_PIN 4
+#define SOIL_SENSOR_COUNT_DEFAULT 0
+
+// Active-low relay outputs. D7 conflicts with DHT22/OneWire; choose a free GPIO if needed.
+#define PUMP_1_PIN D5
+#define PUMP_2_PIN D7
+
+// 74HC4051: S0 -> D0, S1 -> D6, S2 -> D8, Z -> A0, /EN -> GND
+#define SOIL_MUX_S0_PIN D0
+#define SOIL_MUX_S1_PIN D6
+#define SOIL_MUX_S2_PIN D8
+
 // HTU21D, temperature, humidity
 #define HTU21D_READ 0
 #define HTU21D_API_PIN 7
@@ -300,7 +314,7 @@ static const char MEASUREMENT_NAME_INFLUX[] PROGMEM = "feinstaub";
 #define MHZ19_READ 0
 
 // automatic firmware updates
-#define AUTO_UPDATE 1
+#define AUTO_UPDATE 0
 
 // use beta firmware
 #define USE_BETA 0
@@ -333,4 +347,3 @@ static const char MEASUREMENT_NAME_INFLUX[] PROGMEM = "feinstaub";
 #define DISPLAY_DEVICE_INFO 1
 
 // Set debug level for serial output?
-#define DEBUG 3

@@ -70,11 +70,31 @@ String tmpl(const __FlashStringHelper* patt, const String& value) {
 
 void add_table_row_from_value(String& page_content, const __FlashStringHelper* sensor, const __FlashStringHelper* param, const String& value, const String& unit) {
 	RESERVE_STRING(s, MED_STR);
-	s = F("<tr><td>{s}</td><td>{p}</td><td class='r'>{v}&nbsp;{u}</td></tr>");
+	// Omit the "&nbsp;{u}" suffix entirely when there is no unit - otherwise a trailing
+	// space is included in the right-aligned cell, making it look slightly off-alignment.
+	s = unit.length() ? F("<tr><td>{s}</td><td>{p}</td><td class='r'>{v}&nbsp;{u}</td></tr>")
+					   : F("<tr><td>{s}</td><td>{p}</td><td class='r'>{v}</td></tr>");
 	s.replace("{s}", sensor);
 	s.replace("{p}", param);
 	s.replace("{v}", value);
-	s.replace("{u}", unit);
+	if (unit.length())
+	{
+		s.replace("{u}", unit);
+	}
+	page_content += s;
+}
+
+void add_table_row_from_value(String& page_content, const String& sensor, const String& param, const String& value, const String& unit) {
+	RESERVE_STRING(s, MED_STR);
+	s = unit.length() ? F("<tr><td>{s}</td><td>{p}</td><td class='r'>{v}&nbsp;{u}</td></tr>")
+					   : F("<tr><td>{s}</td><td>{p}</td><td class='r'>{v}</td></tr>");
+	s.replace("{s}", sensor);
+	s.replace("{p}", param);
+	s.replace("{v}", value);
+	if (unit.length())
+	{
+		s.replace("{u}", unit);
+	}
 	page_content += s;
 }
 
@@ -104,6 +124,7 @@ String add_sensor_type(const String& sensor_text) {
 	s.replace("{pm}", FPSTR(INTL_PARTICULATE_MATTER));
 	s.replace("{t}", FPSTR(INTL_TEMPERATURE));
 	s.replace("{h}", FPSTR(INTL_HUMIDITY));
+	s.replace("{s}", FPSTR(INTL_SOIL_HUMIDITY));
 	s.replace("{p}", FPSTR(INTL_PRESSURE));
 	s.replace("{l_a}", FPSTR(INTL_LEQ_A));
 	return s;
@@ -236,6 +257,15 @@ void add_Value2Json(String& res, const __FlashStringHelper* type, const String& 
 	res += s;
 }
 
+void add_Value2Json(String& res, const String& type, const String& value) {
+	RESERVE_STRING(s, SMALL_STR);
+
+	s = F("{\"value_type\":\"{t}\",\"value\":\"{v}\"},");
+	s.replace("{t}", type);
+	s.replace("{v}", value);
+	res += s;
+}
+
 void add_Value2Json(String& res, const __FlashStringHelper* type, const __FlashStringHelper* debug_type, const float& value) {
 	debug_outln_info(FPSTR(debug_type), value);
 	add_Value2Json(res, type, String(value));
@@ -267,7 +297,7 @@ LoggingSerial Debug;
 #if defined(ESP8266)
 LoggingSerial::LoggingSerial()
     : HardwareSerial(UART0)
-    , m_buffer(new circular_queue<uint8_t>(LARGE_STR))
+    , m_buffer(new circular_queue<uint8_t>(DEBUG_RINGBUFFER_SIZE))
 {
 }
 #endif
@@ -276,7 +306,7 @@ LoggingSerial::LoggingSerial()
 LoggingSerial::LoggingSerial()
     : HardwareSerial(0)
 {
-	m_buffer = xQueueCreate(LARGE_STR, sizeof(uint8_t));
+	m_buffer = xQueueCreate(DEBUG_RINGBUFFER_SIZE, sizeof(uint8_t));
 }
 #endif
 
@@ -382,6 +412,46 @@ void debug_outln_info_bool(const __FlashStringHelper* text, const bool option) {
 	debug_level_check(DEBUG_MIN_INFO);
 	Debug.print(text);
 	Debug.println(String(option));
+}
+
+void debug_log_value(const __FlashStringHelper* sensor, const __FlashStringHelper* param, const String& value, const __FlashStringHelper* unit) {
+	debug_level_check(DEBUG_MIN_INFO);
+	Debug.print('[');
+	Debug.print(sensor);
+	Debug.print(F("] "));
+	Debug.print(param);
+	Debug.print(F(": "));
+	Debug.print(value);
+	if (unit != nullptr) {
+		Debug.print(' ');
+		Debug.print(unit);
+	}
+	Debug.println();
+}
+
+void debug_log_value(const String& sensor, const __FlashStringHelper* param, const String& value, const __FlashStringHelper* unit) {
+	debug_level_check(DEBUG_MIN_INFO);
+	Debug.print('[');
+	Debug.print(sensor);
+	Debug.print(F("] "));
+	Debug.print(param);
+	Debug.print(F(": "));
+	Debug.print(value);
+	if (unit != nullptr) {
+		Debug.print(' ');
+		Debug.print(unit);
+	}
+	Debug.println();
+}
+
+void debug_log_status(const __FlashStringHelper* category, const String& label, const String& status) {
+	debug_level_check(DEBUG_MIN_INFO);
+	Debug.print('[');
+	Debug.print(category);
+	Debug.print(F("] "));
+	Debug.print(label);
+	Debug.print(F(": "));
+	Debug.println(status);
 }
 
 #undef debug_level_check
