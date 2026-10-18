@@ -409,9 +409,13 @@ enum class PumpAutoReason : uint8_t
 	// [ZISTERNE-KRITISCH]
 	ManualTimeout,
 	DailyLimit,
-	DryRunLock
+	DryRunLock,
+	// Ausgangszustand bis zur ersten Bodenfeuchtemessung. Ohne eigenen Wert stand
+	// hier ManualOff, sodass die Werteseite direkt nach dem Start "aus (manuell)"
+	// meldete, obwohl die Automatik aktiv war.
+	KeineMessung
 };
-PumpAutoReason pump_reason[2] = {PumpAutoReason::ManualOff, PumpAutoReason::ManualOff};
+PumpAutoReason pump_reason[2] = {PumpAutoReason::KeineMessung, PumpAutoReason::KeineMessung};
 
 // Short rolling history of recent in-range readings per sensor, used to show a
 // time-based mean/standard deviation on the values page (a single instantaneous
@@ -717,6 +721,8 @@ static String pump_reason_text(const uint8_t pump_index)
 		return String(F("aus (Tagesbudget von ")) + String(cfg::pump_auto_max_minutes_24h) + F(" Min. erschoepft)");
 	case PumpAutoReason::DryRunLock:
 		return F("GESPERRT (keine Feuchtezunahme - Zisterne leer?)");
+	case PumpAutoReason::KeineMessung:
+		return F("aus (noch keine Messung)");
 	}
 	return F("aus");
 }
