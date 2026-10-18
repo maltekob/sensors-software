@@ -285,6 +285,14 @@ namespace cfg
 }
 
 #define JSON_BUFFER_SIZE 3500
+// [KONFIG-KRITISCH] Eigener, groesserer Puffer fuer config.json.
+// Der Datenpuffer oben traegt nur eine Messwertliste; die Konfiguration ist mit
+// ueber 90 Schluesseln samt Passwoertern, Host-Namen und OpenSenseMap-IDs deutlich
+// groesser. Lief der gemeinsame Puffer voll, verwarf ArduinoJson beim Schreiben
+// stillschweigend Eintraege und beim Lesen schlug das Parsen mit NoMemory fehl -
+// in beiden Faellen fielen Einstellungen auf die Compile-Vorgaben zurueck, etwa
+// die Anzahl der Bodenfeuchtesensoren auf 0.
+#define CONFIG_JSON_BUFFER_SIZE 6000
 
 LoggerConfig loggerConfigs[LoggerCount];
 
@@ -1493,11 +1501,26 @@ static void readConfig(bool oldconfig = false)
 	}
 
 	debug_outln_info(F("opened config file..."));
-	DynamicJsonDocument json(JSON_BUFFER_SIZE);
+	DynamicJsonDocument json(CONFIG_JSON_BUFFER_SIZE);
 	DeserializationError err = deserializeJson(json, configFile.readString());
 	debug_outln_info(F("parsing json: "), err.f_str());
 	configFile.close();
 #pragma GCC diagnostic pop
+
+	// [KONFIG-KRITISCH] Bei unlesbarer Datei auf die Sicherungskopie zurueckgreifen.
+	// Bisher wurde ein Parse-Fehler nur protokolliert und sonst ignoriert - saemtliche
+	// Einstellungen fielen damit kommentarlos auf die Compile-Vorgaben zurueck, obwohl
+	// writeConfig() vor jedem Schreiben eine intakte config.json.old anlegt.
+	if (err && !oldconfig)
+	{
+		debug_outln_error(F("config.json nicht lesbar, weiche auf config.json.old aus"));
+		readConfig(true /* oldconfig */);
+		return;
+	}
+	if (err)
+	{
+		debug_outln_error(F("auch config.json.old nicht lesbar - es gelten die Vorgabewerte"));
+	}
 
 	if (!err)
 	{
@@ -1630,7 +1653,7 @@ static void init_config()
  *****************************************************************/
 static bool writeConfig()
 {
-	DynamicJsonDocument json(JSON_BUFFER_SIZE);
+	DynamicJsonDocument json(CONFIG_JSON_BUFFER_SIZE);
 	debug_outln_info(F("Saving config..."));
 	json["SOFTWARE_VERSION"] = SOFTWARE_VERSION;
 
@@ -1653,6 +1676,17 @@ static bool writeConfig()
 			break;
 		};
 		yield(); // NEU: verhindert WDT reset
+	}
+
+	// [KONFIG-KRITISCH] Niemals eine unvollstaendige Konfiguration schreiben.
+	// Laeuft das Dokument ueber, verwirft ArduinoJson die zuletzt eingefuegten
+	// Schluessel ohne Fehlermeldung. Das Ergebnis waere gueltiges JSON mit
+	// fehlenden Eintraegen - beim naechsten Start gaelten dort die Vorgabewerte.
+	if (json.overflowed())
+	{
+		debug_outln_error(F("Konfiguration passt nicht in den Puffer - nicht gespeichert!"));
+		debug_outln_error(F("CONFIG_JSON_BUFFER_SIZE muss erhoeht werden."));
+		return false;
 	}
 
 #pragma GCC diagnostic push
@@ -3031,10 +3065,23 @@ static void webserver_values()
 					F("- (ausserhalb Kalibrierung)"), emptyString);
 				continue;
 			}
+			// Der zuletzt gemessene Wert steht vorn, der gleitende Mittelwert dahinter.
+			// fetchSensorSoil() laeuft alle 10 s und damit unabhaengig vom Sendeintervall;
+			// so laesst sich die Bodenfeuchte auch waehrend einer Handbewaesserung
+			// verfolgen. Zuvor wurde nur der Mittelwert ueber die letzten Messungen
+			// angezeigt, der direkt nach dem Start leer ist und dann 0,0 % vortaeuschte.
+			if (soil_history_count[sensor_index] == 0)
+			{
+				add_table_row_from_value(page_content, sensor_name, param_name,
+					F("- (noch keine Messung)"), emptyString);
+				continue;
+			}
 			float mean, stddev;
 			soil_history_stats(sensor_index, mean, stddev);
 			add_table_row_from_value(page_content, sensor_name, param_name,
-				String(mean, 1) + F(" &plusmn; ") + String(stddev, 1), "%");
+				String(last_value_SOIL_S[sensor_index], 1) + F(" (Mittel ") + String(mean, 1) +
+				F(" &plusmn; ") + String(stddev, 1) + F(", roh ") +
+				String(last_value_SOIL_RAW[sensor_index]) + F(")"), "%");
 		}
 
 		auto add_pump_row = [&](const uint8_t zone, const uint8_t pump_index, const unsigned pump_manual)
