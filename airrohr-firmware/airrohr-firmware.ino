@@ -651,7 +651,7 @@ static void update_automatic_pump_limits()
 			pump_reason[pump_index] = PumpAutoReason::DailyLimit;
 			debug_outln(String(F("Pumpe Bereich ")) + String(pump_index + 1) +
 				F(": Tagesbudget von ") + String(cfg::pump_auto_max_minutes_24h) +
-				F(" Minuten erschoepft."), DEBUG_ERROR);
+				F(" Minuten erschöpft."), DEBUG_ERROR);
 			continue;
 		}
 		if (pump_auto_active[pump_index] && now - pump_auto_started[pump_index] >= pump_auto_burst_max_runtime_ms())
@@ -660,7 +660,7 @@ static void update_automatic_pump_limits()
 			pump_soaking[pump_index] = true;
 			pump_soak_started[pump_index] = now;
 			pump_reason[pump_index] = PumpAutoReason::Soak;
-			debug_outln_info(String(F("Pumpe Bereich ")) + String(pump_index + 1) + F(": Bewaesserungsintervall von ") +
+			debug_outln_info(String(F("Pumpe Bereich ")) + String(pump_index + 1) + F(": Bewässerungsintervall von ") +
 				String(cfg::pump_auto_burst_minutes) + F(" Minuten erreicht, Pause zum Einsickern (") +
 				String(cfg::pump_auto_soak_minutes) + F(" Minuten)."));
 		}
@@ -704,7 +704,7 @@ static String pump_reason_text(const uint8_t pump_index)
 	case PumpAutoReason::ManualOn:
 		return F("an (manuell)");
 	case PumpAutoReason::NoSensor:
-		return F("aus (kein gueltiger Sensor)");
+		return F("aus (kein gültiger Sensor)");
 	case PumpAutoReason::Running:
 		return String(F("an (<Schwelle von ")) + String(low_percentage) + F(" %)");
 	case PumpAutoReason::Soak:
@@ -718,7 +718,7 @@ static String pump_reason_text(const uint8_t pump_index)
 	case PumpAutoReason::ManualTimeout:
 		return String(F("aus (Handbetrieb nach ")) + String(cfg::pump_manual_max_minutes) + F(" Min. beendet)");
 	case PumpAutoReason::DailyLimit:
-		return String(F("aus (Tagesbudget von ")) + String(cfg::pump_auto_max_minutes_24h) + F(" Min. erschoepft)");
+		return String(F("aus (Tagesbudget von ")) + String(cfg::pump_auto_max_minutes_24h) + F(" Min. erschöpft)");
 	case PumpAutoReason::DryRunLock:
 		return F("GESPERRT (keine Feuchtezunahme - Zisterne leer?)");
 	case PumpAutoReason::KeineMessung:
@@ -1696,7 +1696,7 @@ static bool writeConfig()
 	if (json.overflowed())
 	{
 		debug_outln_error(F("Konfiguration passt nicht in den Puffer - nicht gespeichert!"));
-		debug_outln_error(F("CONFIG_JSON_BUFFER_SIZE muss erhoeht werden."));
+		debug_outln_error(F("CONFIG_JSON_BUFFER_SIZE muss erhöht werden."));
 		return false;
 	}
 
@@ -1709,8 +1709,8 @@ static bool writeConfig()
 	debug_outln_info(F("Konfigurationspuffer belegt (Byte): "), String(config_json_used));
 	if (config_json_used * 10 > CONFIG_JSON_BUFFER_SIZE * 8)
 	{
-		debug_outln_error(F("WARNUNG: config.json belegt ueber 80 % des Puffers."));
-		debug_outln_error(F("Vor weiteren Konfigurationsschluesseln den Puffer vergroessern."));
+		debug_outln_error(F("WARNUNG: config.json belegt über 80 % des Puffers."));
+		debug_outln_error(F("Vor weiteren Konfigurationsschlüsseln den Puffer vergrößern."));
 	}
 
 #pragma GCC diagnostic push
@@ -3082,16 +3082,19 @@ static void webserver_values()
 			const uint8_t zone = sensor_index < zone_1_sensor_count ? 1 : 2;
 			const uint8_t sensor_in_zone = (zone == 1 ? sensor_index : sensor_index - zone_1_sensor_count) + 1;
 			const String sensor_name = String(FPSTR(SENSORS_SOIL)) + F(" ") + String(sensor_in_zone) + F(", Ber. ") + String(zone);
-			const String param_name = String(F("Bodenfeuchte (n=")) + String(soil_history_count[sensor_index]) + F(")");
+			// Belegung des Verlaufspuffers als Bruch, damit erkennbar ist, ob der
+			// Mittelwert schon auf der vollen Fensterbreite beruht oder erst anlaeuft.
+			const String param_name = String(F("Bodenfeuchte (n=")) +
+				String(soil_history_count[sensor_index]) + F("/") + String(SOIL_HISTORY_SIZE) + F(")");
 			if (soil_raw_value_out_of_range[sensor_index])
 			{
 				// Gerade hier ist der Rohwert die entscheidende Information: Er zeigt, in
 				// welche Richtung der Kalibrierbereich angepasst werden muss. Ohne ihn liesse
 				// sich ein zu eng gesetzter Bereich nicht von einem defekten Sensor trennen.
 				add_table_row_from_value(page_content, sensor_name, param_name,
-					String(F("roh ")) + String(last_value_SOIL_RAW[sensor_index]) +
-					F(" - ausserhalb Kalibrierung (gueltig ") + String(cfg::soil_wet_raw_value) +
-					F("..") + String(cfg::soil_dry_raw_value) + F(")"), emptyString);
+					String(F("außerhalb Kalibrierung (roh ")) + String(last_value_SOIL_RAW[sensor_index]) +
+					F(" - gültig: ") + String(cfg::soil_wet_raw_value) + F("..") +
+					String(cfg::soil_dry_raw_value) + F(")"), emptyString);
 				continue;
 			}
 			// Der zuletzt gemessene Wert steht vorn, der gleitende Mittelwert dahinter.
@@ -3102,15 +3105,18 @@ static void webserver_values()
 			if (soil_history_count[sensor_index] == 0)
 			{
 				add_table_row_from_value(page_content, sensor_name, param_name,
-					F("- (noch keine Messung)"), emptyString);
+					F("noch keine Messung"), emptyString);
 				continue;
 			}
 			float mean, stddev;
 			soil_history_stats(sensor_index, mean, stddev);
+			// Das Prozentzeichen gehoert hinter die Klammer, denn es gilt fuer Messwert,
+			// Mittel und Streuung gleichermassen - nicht fuer den ADC-Rohwert. Der steht
+			// deshalb abgesetzt dahinter in eckigen Klammern.
 			add_table_row_from_value(page_content, sensor_name, param_name,
 				String(last_value_SOIL_S[sensor_index], 1) + F(" (Mittel ") + String(mean, 1) +
-				F(" &plusmn; ") + String(stddev, 1) + F(", roh ") +
-				String(last_value_SOIL_RAW[sensor_index]) + F(")"), "%");
+				F(" &plusmn; ") + String(stddev, 1) + F(")&nbsp;% [roh ") +
+				String(last_value_SOIL_RAW[sensor_index]) + F("]"), emptyString);
 		}
 
 		auto add_pump_row = [&](const uint8_t zone, const uint8_t pump_index, const unsigned pump_manual)
@@ -4304,7 +4310,12 @@ static __noinline void fetchSensorSoil(String &s)
 			// Reading is outside the calibrated wet/dry range (e.g. loose contact or
 			// disconnected sensor) - excluded from the watering decision so a faulty
 			// sensor cannot force continuous or blocked irrigation of the whole zone.
-			debug_log_value(soil_sensor_name, F("Feuchte"), F("ausserhalb Kalibrierbereich, ignoriert"), nullptr);
+			// Mit Rohwert und Grenzen protokollieren, sonst laesst sich im Log nicht
+			// erkennen, ob der Bereich zu eng gesetzt oder der Sensor defekt ist.
+			debug_log_value(soil_sensor_name, F("Bodenfeuchte"),
+				String(F("außerhalb Kalibrierung (roh ")) + String(raw_value) +
+				F(" - gültig: ") + String(cfg::soil_wet_raw_value) + F("..") +
+				String(cfg::soil_dry_raw_value) + F(") - ignoriert"), nullptr);
 		}
 		else
 		{
@@ -4314,8 +4325,8 @@ static __noinline void fetchSensorSoil(String &s)
 				driest_soil_percentage[zone_index] = soil_percentage;
 			}
 			push_soil_history(sensor_index, soil_percentage);
-			debug_log_value(soil_sensor_name, F("Feuchte"),
-				String(soil_percentage) + F("% (raw ") + String(raw_value) + String(F(")")), nullptr);
+			debug_log_value(soil_sensor_name, F("Bodenfeuchte"),
+				String(soil_percentage, 1) + F(" % [roh ") + String(raw_value) + F("]"), nullptr);
 		}
 	}
 
@@ -4434,7 +4445,7 @@ static __noinline void fetchSensorSoil(String &s)
 			pump_effect[zone] = PumpEffect::Wirksam;
 			pump_dry_runtime[zone] = 0;
 			pump_dry_lock[zone] = false;
-			debug_outln_info(bericht + F(" - Bewaesserung wirksam."));
+			debug_outln_info(bericht + F(" - Bewässerung wirksam."));
 		}
 		else if (anstieg >= PUMP_EFFECT_NOISE_PERCENT)
 		{
