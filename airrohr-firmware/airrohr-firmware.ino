@@ -293,6 +293,10 @@ namespace cfg
 // in beiden Faellen fielen Einstellungen auf die Compile-Vorgaben zurueck, etwa
 // die Anzahl der Bodenfeuchtesensoren auf 0.
 #define CONFIG_JSON_BUFFER_SIZE 6000
+// Zuletzt benoetigte Groesse von config.json, fuer die Anzeige auf der Statusseite.
+// Sichtbare Reserve ist die beste Vorsorge: Waechst die Konfiguration durch neue
+// Schluessel an den Puffer heran, faellt das auf, bevor etwas verlorengeht.
+static size_t config_json_used = 0;
 
 LoggerConfig loggerConfigs[LoggerCount];
 
@@ -1524,6 +1528,7 @@ static void readConfig(bool oldconfig = false)
 
 	if (!err)
 	{
+		config_json_used = json.memoryUsage();
 		for (unsigned e = 0; e < sizeof(configShape) / sizeof(configShape[0]); ++e)
 		{
 			ConfigShapeEntry c;
@@ -1687,6 +1692,19 @@ static bool writeConfig()
 		debug_outln_error(F("Konfiguration passt nicht in den Puffer - nicht gespeichert!"));
 		debug_outln_error(F("CONFIG_JSON_BUFFER_SIZE muss erhoeht werden."));
 		return false;
+	}
+
+	// Fruehwarnung, lange bevor es eng wird.
+	// Massgeblich ist die Belegung des Dokumentenpools, nicht die serialisierte
+	// Dateigroesse: Jeder Eintrag kostet einen Slot plus den kopierten Schluesselnamen,
+	// zusammen deutlich mehr als seine Darstellung in der Datei. Der Ueberlauf
+	// richtet sich allein nach diesem Wert.
+	config_json_used = json.memoryUsage();
+	debug_outln_info(F("Konfigurationspuffer belegt (Byte): "), String(config_json_used));
+	if (config_json_used * 10 > CONFIG_JSON_BUFFER_SIZE * 8)
+	{
+		debug_outln_error(F("WARNUNG: config.json belegt ueber 80 % des Puffers."));
+		debug_outln_error(F("Vor weiteren Konfigurationsschluesseln den Puffer vergroessern."));
 	}
 
 #pragma GCC diagnostic push
@@ -3061,8 +3079,13 @@ static void webserver_values()
 			const String param_name = String(F("Bodenfeuchte (n=")) + String(soil_history_count[sensor_index]) + F(")");
 			if (soil_raw_value_out_of_range[sensor_index])
 			{
+				// Gerade hier ist der Rohwert die entscheidende Information: Er zeigt, in
+				// welche Richtung der Kalibrierbereich angepasst werden muss. Ohne ihn liesse
+				// sich ein zu eng gesetzter Bereich nicht von einem defekten Sensor trennen.
 				add_table_row_from_value(page_content, sensor_name, param_name,
-					F("- (ausserhalb Kalibrierung)"), emptyString);
+					String(F("roh ")) + String(last_value_SOIL_RAW[sensor_index]) +
+					F(" - ausserhalb Kalibrierung (gueltig ") + String(cfg::soil_wet_raw_value) +
+					F("..") + String(cfg::soil_dry_raw_value) + F(")"), emptyString);
 				continue;
 			}
 			// Der zuletzt gemessene Wert steht vorn, der gleitende Mittelwert dahinter.
@@ -3215,6 +3238,17 @@ static void webserver_status()
 	versionHtml.replace("/", FPSTR(BR_TAG));
 	add_table_row_from_value(page_content, FPSTR(INTL_FIRMWARE), versionHtml);
 	add_table_row_from_value(page_content, F("Free Memory"), String(ESP.getFreeHeap()));
+	// Fuellstand des Konfigurationspuffers - siehe writeConfig(). Steigt der Wert in
+	// die Naehe der Kapazitaet, gehen beim naechsten Speichern Einstellungen verloren.
+	{
+		String konfig(config_json_used);
+		konfig += F(" / ");
+		konfig += String(CONFIG_JSON_BUFFER_SIZE);
+		konfig += F(" B (");
+		konfig += String(config_json_used * 100 / CONFIG_JSON_BUFFER_SIZE);
+		konfig += F(" %)");
+		add_table_row_from_value(page_content, F("Konfigurationspuffer"), konfig);
+	}
 #if defined(ESP8266)
 	add_table_row_from_value(page_content, F("Heap Fragmentation"), String(ESP.getHeapFragmentation()), "%");
 #endif
