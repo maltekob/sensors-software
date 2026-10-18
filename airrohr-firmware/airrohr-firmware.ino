@@ -3092,9 +3092,9 @@ static void webserver_values()
 				// welche Richtung der Kalibrierbereich angepasst werden muss. Ohne ihn liesse
 				// sich ein zu eng gesetzter Bereich nicht von einem defekten Sensor trennen.
 				add_table_row_from_value(page_content, sensor_name, param_name,
-					String(F("außerhalb Kalibrierung (roh ")) + String(last_value_SOIL_RAW[sensor_index]) +
+					String(F("außerhalb Kalibrierung [roh ")) + String(last_value_SOIL_RAW[sensor_index]) +
 					F(" - gültig: ") + String(cfg::soil_wet_raw_value) + F("..") +
-					String(cfg::soil_dry_raw_value) + F(")"), emptyString);
+					String(cfg::soil_dry_raw_value) + F("]"), emptyString);
 				continue;
 			}
 			// Der zuletzt gemessene Wert steht vorn, der gleitende Mittelwert dahinter.
@@ -4313,9 +4313,9 @@ static __noinline void fetchSensorSoil(String &s)
 			// Mit Rohwert und Grenzen protokollieren, sonst laesst sich im Log nicht
 			// erkennen, ob der Bereich zu eng gesetzt oder der Sensor defekt ist.
 			debug_log_value(soil_sensor_name, F("Bodenfeuchte"),
-				String(F("außerhalb Kalibrierung (roh ")) + String(raw_value) +
+				String(F("außerhalb Kalibrierung [roh ")) + String(raw_value) +
 				F(" - gültig: ") + String(cfg::soil_wet_raw_value) + F("..") +
-				String(cfg::soil_dry_raw_value) + F(") - ignoriert"), nullptr);
+				String(cfg::soil_dry_raw_value) + F("] - ignoriert"), nullptr);
 		}
 		else
 		{
