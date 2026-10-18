@@ -3084,6 +3084,10 @@ static void webserver_values()
 			const String sensor_name = String(FPSTR(SENSORS_SOIL)) + F(" ") + String(sensor_in_zone) + F(", Ber. ") + String(zone);
 			// Belegung des Verlaufspuffers als Bruch, damit erkennbar ist, ob der
 			// Mittelwert schon auf der vollen Fensterbreite beruht oder erst anlaeuft.
+			// Nur gueltige Messwerte wandern in den Verlauf - bei einem Wert ausserhalb
+			// des Kalibrierbereichs bleibt der Zaehler deshalb zwangslaeufig stehen. Ihn
+			// dort anzuzeigen sieht aus wie ein haengender Zaehler, obwohl sich der
+			// Rohwert weiter aendert, also bleibt er in diesem Fall weg.
 			const String param_name = String(F("Bodenfeuchte (n=")) +
 				String(soil_history_count[sensor_index]) + F("/") + String(SOIL_HISTORY_SIZE) + F(")");
 			if (soil_raw_value_out_of_range[sensor_index])
@@ -3091,7 +3095,7 @@ static void webserver_values()
 				// Gerade hier ist der Rohwert die entscheidende Information: Er zeigt, in
 				// welche Richtung der Kalibrierbereich angepasst werden muss. Ohne ihn liesse
 				// sich ein zu eng gesetzter Bereich nicht von einem defekten Sensor trennen.
-				add_table_row_from_value(page_content, sensor_name, param_name,
+				add_table_row_from_value(page_content, sensor_name, F("Bodenfeuchte"),
 					String(F("außerhalb Kalibrierung [roh ")) + String(last_value_SOIL_RAW[sensor_index]) +
 					F(" - gültig: ") + String(cfg::soil_wet_raw_value) + F("..") +
 					String(cfg::soil_dry_raw_value) + F("]"), emptyString);
