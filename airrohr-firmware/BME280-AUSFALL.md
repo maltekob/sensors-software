@@ -93,6 +93,26 @@ Fehlwerte, und ein ausgefallener Sensor hinterlässt eine Lücke statt falscher
 Zahlen. Der Datensatz für sensor.community und InfluxDB hatte dieses Problem nie,
 dort werden Werte nur im Erfolgsfall eingetragen.
 
+## Bereinigung veroeffentlichter Fehlwerte
+
+Die bereits hochgeladenen Werte bleiben stehen, auch wenn die Firmware sie
+inzwischen verwirft. Auf der openSenseMap waren das:
+
+```
+FgS 20 (.25)   3 x 1416 Werte   17.10.2026 13:45 - 18.10.2026 14:36 UTC
+HaH 10 (.92)   3 x   35 Werte   19.10.2026 11:34 - 12:15 UTC
+```
+
+Betroffen waren jeweils Temperatur, Luftfeuchte und Luftdruck des BME280; DHT22,
+Feinstaub, Bodenfeuchte und Pumpenstatus derselben Zeitraeume waren in Ordnung
+und mussten erhalten bleiben. Entfernt am 20.10.2026 mit
+`opensensemap-messwerte-loeschen.ps1`, das die Zeitfenster und Sensor-IDe
+festhaelt.
+
+Zu beachten: Der Box-Schluessel genuegt dafuer nicht, er darf ausschliesslich
+Messwerte einliefern (die Schnittstelle antwortet sonst mit HTTP 403). Das
+Loeschen verlangt eine Anmeldung am Konto.
+
 **Nicht abgefangen:** Die Chip-Kennung wird weiterhin nur beim Start gelesen.
 Erholt sich der Sensor im Betrieb, bleibt die Luftfeuchte bis zum nächsten
 Neustart abgeschaltet. Eine Wiederholung der Erkennung nach mehreren
