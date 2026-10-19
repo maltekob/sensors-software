@@ -3454,6 +3454,17 @@ static void webserver_values()
 		{
 			add_table_mean_value(String(FPSTR(sensor_name)), FPSTR(INTL_HUMIDITY),
 				single_BME280_H, last_value_BME280_H, avg_n_BMX280, 1, -1.0f, "%");
+			// Unmittelbar hinter die gemessene Feuchte, denn sie ist aus ihr abgeleitet
+			// (siehe aussenfeuchte()). Ohne Leerzeile, damit der Zusammenhang sichtbar
+			// bleibt; danach folgen die Druckwerte.
+			bool korrigiert;
+			const float rh_aussen = aussenfeuchte(korrigiert);
+			if (rh_aussen >= 0.0f)
+			{
+				add_table_value(F("Außenluft"),
+					korrigiert ? F("Luftfeuchte (BME280-Dampfdruck, DHT22-Temperatur)") : F("Luftfeuchte (BME280)"),
+					String(rh_aussen, 1), "%");
+			}
 		}
 		add_table_mean_value(String(FPSTR(sensor_name)), FPSTR(INTL_PRESSURE),
 			single_BMX280_P / 100.0f, last_value_BMX280_P / 100.0f, avg_n_BMX280, 2, -0.01f, unit_P);
@@ -3464,18 +3475,6 @@ static void webserver_values()
 			add_table_value(FPSTR(sensor_name), FPSTR(INTL_DEW_POINT), isnan(dew_point_temp) ? "-" : String(dew_point_temp, 1), unit_T);
 		}
 		page_content += FPSTR(EMPTY_ROW);
-	}
-	{
-		// Aussenluftfeuchte, wie sie gesendet wird (siehe aussenfeuchte()).
-		bool korrigiert;
-		const float rh = aussenfeuchte(korrigiert);
-		if (rh >= 0.0f)
-		{
-			add_table_value(F("Außenluft"),
-				korrigiert ? F("Luftfeuchte (BME280-Dampfdruck, DHT22-Temperatur)") : F("Luftfeuchte (BME280)"),
-				String(rh, 1), "%");
-			page_content += FPSTR(EMPTY_ROW);
-		}
 	}
 	if (cfg::sht3x_read)
 	{
