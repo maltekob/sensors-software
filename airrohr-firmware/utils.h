@@ -174,7 +174,18 @@ extern void debug_outln_info_bool(const __FlashStringHelper* text, const bool op
 // line follows the same shape and always names which sensor it came from.
 extern void debug_log_value(const __FlashStringHelper* sensor, const __FlashStringHelper* param, const String& value, const __FlashStringHelper* unit);
 extern void debug_log_value(const String& sensor, const __FlashStringHelper* param, const String& value, const __FlashStringHelper* unit);
+// Gleiche Zeile, aber mit zusammengesetztem Parameternamen - etwa "Bodenfeuchte (n=2/6)",
+// damit die Protokollzeile denselben Stand nennt wie die Werteseite.
+extern void debug_log_value(const String& sensor, const String& param, const String& value, const __FlashStringHelper* unit);
 extern void debug_log_status(const __FlashStringHelper* category, const String& label, const String& status);
+
+// Zeitangaben fuer Anzeige und Protokoll. Die Systemuhr laeuft bewusst weiter auf UTC
+// (siehe setupNetworkTime), damit die bestehende UTC-Anzeige und alles Serverseitige
+// unveraendert bleiben - hier wird ausschliesslich fuer die Ausgabe auf
+// mitteleuropaeische Zeit umgerechnet.
+extern bool timeIsSynced();
+extern String timeStampString();   // "19.10.2026 13:05:42 MESZ"
+extern String timeOfDayString();   // "13:05:42"
 
 
 extern bool SDS_checksum_valid(const uint8_t (&data)[8]);

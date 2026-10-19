@@ -79,6 +79,7 @@ enum ConfigShapeId {
 	Config_static_dns,
 	Config_debug,
 	Config_sending_intervall_ms,
+	Config_averaging_count,
 	Config_time_for_wifi_config,
 	Config_soil_low_percentage,
 	Config_soil_high_percentage,
@@ -181,6 +182,7 @@ static constexpr char CFG_KEY_STATIC_DNS[] PROGMEM = "static_dns";
 static constexpr char CFG_KEY_DEBUG[] PROGMEM = "debug";
 static constexpr char CFG_KEY_SENDING_INTERVALL_MS[] PROGMEM = "sending_intervall_ms";
 static constexpr char CFG_KEY_TIME_FOR_WIFI_CONFIG[] PROGMEM = "time_for_wifi_config";
+static constexpr char CFG_KEY_AVERAGING_COUNT[] PROGMEM = "averaging_count";
 static constexpr char CFG_KEY_SOIL_LOW_PERCENTAGE[] PROGMEM = "soil_low_percentage";
 static constexpr char CFG_KEY_SOIL_HIGH_PERCENTAGE[] PROGMEM = "soil_high_percentage";
 static constexpr char CFG_KEY_SOIL_DRY_RAW_VALUE[] PROGMEM = "soil_dry_raw_value";
@@ -280,6 +282,10 @@ static constexpr ConfigShapeEntry configShape[] PROGMEM = {
 	{ Config_Type_String, sizeof(cfg::static_dns)-1, CFG_KEY_STATIC_DNS, cfg::static_dns },
 	{ Config_Type_UInt, 0, CFG_KEY_DEBUG, &cfg::debug },
 	{ Config_Type_Time, 0, CFG_KEY_SENDING_INTERVALL_MS, &cfg::sending_intervall_ms },
+	// Reihenfolge muss der Aufzaehlung ConfigShapeId entsprechen - add_form_input()
+	// indiziert diese Tabelle ueber den Enum-Wert. Weicht sie ab, traegt ein Feld die
+	// Beschriftung des einen und den Namen des anderen Schluessels.
+	{ Config_Type_UInt, 0, CFG_KEY_AVERAGING_COUNT, &cfg::averaging_count },
 	{ Config_Type_Time, 0, CFG_KEY_TIME_FOR_WIFI_CONFIG, &cfg::time_for_wifi_config },
 	{ Config_Type_UInt, 0, CFG_KEY_SOIL_LOW_PERCENTAGE, &cfg::soil_low_percentage },
 	{ Config_Type_UInt, 0, CFG_KEY_SOIL_HIGH_PERCENTAGE, &cfg::soil_high_percentage },

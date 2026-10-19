@@ -414,8 +414,82 @@ void debug_outln_info_bool(const __FlashStringHelper* text, const bool option) {
 	Debug.println(String(option));
 }
 
+// Vor der ersten NTP-Synchronisation steht die Uhr auf 1970. Eine Zeitangabe waere
+// dann nicht nur nutzlos, sondern irrefuehrend, deshalb der Schwellwert: alles vor
+// 2020 gilt als ungestellt.
+static constexpr time_t TIME_SYNCED_THRESHOLD = 1600000000;
+
+bool timeIsSynced() {
+	return time(nullptr) >= TIME_SYNCED_THRESHOLD;
+}
+
+// EU-Regel: Sommerzeit vom letzten Sonntag im Maerz 01:00 UTC bis zum letzten
+// Sonntag im Oktober 01:00 UTC. Die Formel fuer den letzten Sonntag gilt fuer
+// 1900-2099 und kommt ohne Schleife aus.
+static bool isCentralEuropeanSummerTime(const struct tm& utc) {
+	const int month = utc.tm_mon + 1;
+	if (month < 3 || month > 10) {
+		return false;
+	}
+	if (month > 3 && month < 10) {
+		return true;
+	}
+	const int year = utc.tm_year + 1900;
+	if (month == 3) {
+		const int last_sunday = 31 - ((5 * year / 4 + 4) % 7);
+		return utc.tm_mday > last_sunday || (utc.tm_mday == last_sunday && utc.tm_hour >= 1);
+	}
+	const int last_sunday = 31 - ((5 * year / 4 + 1) % 7);
+	return utc.tm_mday < last_sunday || (utc.tm_mday == last_sunday && utc.tm_hour < 1);
+}
+
+// Liefert die Ortszeit als struct tm und ob Sommerzeit gilt.
+static bool localTimeNow(struct tm& local) {
+	const time_t now = time(nullptr);
+	struct tm utc;
+	gmtime_r(&now, &utc);
+	const bool summer = isCentralEuropeanSummerTime(utc);
+	const time_t shifted = now + (summer ? 7200 : 3600);
+	gmtime_r(&shifted, &local);
+	return summer;
+}
+
+String timeStampString() {
+	if (!timeIsSynced()) {
+		return String(F("Zeit nicht synchronisiert"));
+	}
+	struct tm local;
+	const bool summer = localTimeNow(local);
+	char buf[24];
+	snprintf_P(buf, sizeof(buf), PSTR("%02d.%02d.%04d %02d:%02d:%02d"),
+		local.tm_mday, local.tm_mon + 1, local.tm_year + 1900,
+		local.tm_hour, local.tm_min, local.tm_sec);
+	// Das Zonenkuerzel wird angehaengt statt eingesetzt: %S fuer PROGMEM-Zeiger ist
+	// nicht auf jeder Plattform dasselbe, und ein falsch gelesener Zeiger haengte
+	// hier unbemerkt Muell an die Zeitangabe.
+	String out(buf);
+	out += summer ? F(" MESZ") : F(" MEZ");
+	return out;
+}
+
+String timeOfDayString() {
+	if (!timeIsSynced()) {
+		return String(F("--:--:--"));
+	}
+	struct tm local;
+	localTimeNow(local);
+	char buf[12];
+	snprintf_P(buf, sizeof(buf), PSTR("%02d:%02d:%02d"), local.tm_hour, local.tm_min, local.tm_sec);
+	return String(buf);
+}
+
 void debug_log_value(const __FlashStringHelper* sensor, const __FlashStringHelper* param, const String& value, const __FlashStringHelper* unit) {
 	debug_level_check(DEBUG_MIN_INFO);
+	// Uhrzeit vorweg, damit sich eine Protokollzeile einem Vorgang zuordnen laesst -
+	// ohne sie ist im Nachhinein nicht erkennbar, wann ein Wert entstanden ist.
+	Debug.print('[');
+	Debug.print(timeOfDayString());
+	Debug.print(F("] "));
 	Debug.print('[');
 	Debug.print(sensor);
 	Debug.print(F("] "));
@@ -432,6 +506,27 @@ void debug_log_value(const __FlashStringHelper* sensor, const __FlashStringHelpe
 void debug_log_value(const String& sensor, const __FlashStringHelper* param, const String& value, const __FlashStringHelper* unit) {
 	debug_level_check(DEBUG_MIN_INFO);
 	Debug.print('[');
+	Debug.print(timeOfDayString());
+	Debug.print(F("] "));
+	Debug.print('[');
+	Debug.print(sensor);
+	Debug.print(F("] "));
+	Debug.print(param);
+	Debug.print(F(": "));
+	Debug.print(value);
+	if (unit != nullptr) {
+		Debug.print(' ');
+		Debug.print(unit);
+	}
+	Debug.println();
+}
+
+void debug_log_value(const String& sensor, const String& param, const String& value, const __FlashStringHelper* unit) {
+	debug_level_check(DEBUG_MIN_INFO);
+	Debug.print('[');
+	Debug.print(timeOfDayString());
+	Debug.print(F("] "));
+	Debug.print('[');
 	Debug.print(sensor);
 	Debug.print(F("] "));
 	Debug.print(param);
@@ -446,6 +541,9 @@ void debug_log_value(const String& sensor, const __FlashStringHelper* param, con
 
 void debug_log_status(const __FlashStringHelper* category, const String& label, const String& status) {
 	debug_level_check(DEBUG_MIN_INFO);
+	Debug.print('[');
+	Debug.print(timeOfDayString());
+	Debug.print(F("] "));
 	Debug.print('[');
 	Debug.print(category);
 	Debug.print(F("] "));

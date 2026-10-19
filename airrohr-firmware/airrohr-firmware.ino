@@ -144,6 +144,10 @@ namespace cfg
 	
 	unsigned time_for_wifi_config = 600000;
 	unsigned sending_intervall_ms = 145000;
+	// Anzahl der Messungen je Sendeperiode, ueber die gemittelt wird. Der Abstand
+	// zwischen den Messungen ergibt sich daraus und ist zugleich die Reaktionszeit
+	// der Pumpensteuerung - siehe sample_spacing_ms().
+	unsigned averaging_count = 6;
 	unsigned soil_low_percentage = 58;
 	unsigned soil_high_percentage = 70;
 	unsigned soil_dry_raw_value = 500;
@@ -420,20 +424,82 @@ PumpAutoReason pump_reason[2] = {PumpAutoReason::KeineMessung, PumpAutoReason::K
 // Short rolling history of recent in-range readings per sensor, used to show a
 // time-based mean/standard deviation on the values page (a single instantaneous
 // reading has no meaningful spread to report).
-static constexpr uint8_t SOIL_HISTORY_SIZE = 6;
-float soil_history[MAX_SOIL_SENSOR_COUNT][SOIL_HISTORY_SIZE] = {};
-uint8_t soil_history_count[MAX_SOIL_SENSOR_COUNT] = {};
-uint8_t soil_history_next[MAX_SOIL_SENSOR_COUNT] = {};
+// Summen der laufenden Sendeperiode fuer die gemittelten Messwerte. Nur gelungene
+// Messungen gehen ein - ein Fehlschlag darf den Mittelwert nicht verfaelschen.
+// last_value_* traegt jeweils den laufenden Mittelwert, nicht die Einzelmessung:
+// So nutzen Werteseite, Datensatz und openSenseMap ohne weiteres Zutun denselben
+// Wert, und was angezeigt wird, ist auch das, was hinausgeht.
+float avg_sum_BMX280_T = 0.0f, avg_sum_BMX280_P = 0.0f, avg_sum_BME280_H = 0.0f;
+uint8_t avg_n_BMX280 = 0;
+float avg_sum_DHT_T = 0.0f, avg_sum_DHT_H = 0.0f;
+uint8_t avg_n_DHT = 0;
+// Jeweils die letzte Einzelmessung. last_value_* traegt den Mittelwert und geht an
+// die Server; diese hier stehen daneben auf der Werteseite und im Protokoll, damit
+// erkennbar bleibt, wie stark die Einzelwerte um das Mittel streuen.
+float single_BMX280_T = -128.0f, single_BMX280_P = -1.0f, single_BME280_H = -1.0f;
+float single_DHT_T = -128.0f, single_DHT_H = -1.0f;
+// Bereits gelaufene Messrunden der aktuellen Sendeperiode.
+uint8_t sample_rounds_done = 0;
 
-static void push_soil_history(const uint8_t sensor_index, const float value)
+static void reset_averages()
 {
-	soil_history[sensor_index][soil_history_next[sensor_index]] = value;
-	soil_history_next[sensor_index] = (soil_history_next[sensor_index] + 1) % SOIL_HISTORY_SIZE;
-	if (soil_history_count[sensor_index] < SOIL_HISTORY_SIZE)
-	{
-		++soil_history_count[sensor_index];
-	}
+	avg_sum_BMX280_T = avg_sum_BMX280_P = avg_sum_BME280_H = 0.0f;
+	avg_n_BMX280 = 0;
+	avg_sum_DHT_T = avg_sum_DHT_H = 0.0f;
+	avg_n_DHT = 0;
 }
+
+// Obergrenze der einstellbaren Mittelungszahl. Der Verlaufspuffer wird fest in
+// dieser Groesse angelegt: bei MAX_SOIL_SENSOR_COUNT Sensoren sind das 640 Byte.
+static constexpr uint8_t AVERAGING_COUNT_MAX = 20;
+float soil_history[MAX_SOIL_SENSOR_COUNT][AVERAGING_COUNT_MAX] = {};
+
+// Eingestellte Mittelungszahl, auf den gueltigen Bereich begrenzt. Ein Wert von 0
+// aus einer beschaedigten Konfiguration wuerde sonst durch null teilen lassen.
+static uint8_t averaging_count()
+{
+	if (cfg::averaging_count < 1)
+	{
+		return 1;
+	}
+	if (cfg::averaging_count > AVERAGING_COUNT_MAX)
+	{
+		return AVERAGING_COUNT_MAX;
+	}
+	return (uint8_t)cfg::averaging_count;
+}
+
+// Spielraum am Ende jeder Sendeperiode, zusaetzlich zum Lesefenster des SDS011:
+// Platz fuer eine volle Messrunde (schlimmstenfalls rund 0,7 s, bestimmt vom DHT22)
+// und fuer die Schleifenlatenz durch Webserver, MDNS und NTP.
+static constexpr unsigned long SEND_RESERVE_EXTRA_MS = 2000;
+
+// Abstand zwischen zwei Messrunden. Die Messungen verteilen sich gleichmaessig ueber
+// die Sendeperiode und sind vor deren Ende abgeschlossen, damit beim Senden ein
+// vollstaendiger Satz vorliegt. Der Abstand ist zugleich die Reaktionszeit der
+// Pumpensteuerung, denn sie laeuft in der Messrunde mit.
+static unsigned long sample_spacing_ms()
+{
+	const uint8_t anzahl = averaging_count();
+	const unsigned long reserve = (cfg::sds_read ? READINGTIME_SDS_MS : 0) + SEND_RESERVE_EXTRA_MS;
+	unsigned long nutzbar = cfg::sending_intervall_ms;
+	// Die Reserve nur abziehen, solange danach ein brauchbarer Takt uebrig bleibt -
+	// bei sehr kurzem Sendeintervall waere das Ergebnis sonst null oder negativ.
+	if (nutzbar > reserve + (unsigned long)anzahl * 500UL)
+	{
+		nutzbar -= reserve;
+	}
+	const unsigned long abstand = nutzbar / anzahl;
+	return abstand < 500UL ? 500UL : abstand;
+}
+// Position im laufenden Messzyklus, 0..averaging_count(). Sie wird auf der Werteseite
+// als n angezeigt und zaehlt jede Messung mit, auch eine verworfene - sonst stuende
+// der Zaehler bei einem Sensor ausserhalb des Kalibrierbereichs dauerhaft still und
+// liesse nicht erkennen, ob ueberhaupt gemessen wird.
+uint8_t soil_cycle_pos[MAX_SOIL_SENSOR_COUNT] = {};
+// Anzahl der gueltigen Werte im laufenden Zyklus - die Datenbasis von Mittelwert und
+// Streuung. Verworfene Messungen gehen hier bewusst nicht ein.
+uint8_t soil_history_count[MAX_SOIL_SENSOR_COUNT] = {};
 
 static void soil_history_stats(const uint8_t sensor_index, float &mean, float &stddev)
 {
@@ -457,6 +523,37 @@ static void soil_history_stats(const uint8_t sensor_index, float &mean, float &s
 		variance_sum += diff * diff;
 	}
 	stddev = sqrt(variance_sum / n);
+}
+
+// Blockweise Mittelung: Der Mittelwert waechst ueber 1, 2, ... averaging_count()
+// Messungen, danach beginnt die naechste Messung einen neuen Zyklus bei eins.
+// Ein gleitendes Fenster waere hier irrefuehrend - dort beruhte die Anzeige bei 1/6
+// auf denselben sechs Werten wie bei 6/6, die Angabe n haette also nichts ueber die
+// Datenbasis ausgesagt.
+// Jede Messung zaehlt den Zyklus weiter, aber nur ein Wert innerhalb des
+// Kalibrierbereichs geht in Mittelwert und Streuung ein. So laeuft der Zaehler auch
+// bei einem Sensor sichtbar mit, dessen Werte saemtlich verworfen werden, ohne dass
+// diese Werte die Statistik verfaelschen.
+static void soil_cycle_advance(const uint8_t sensor_index, const bool valid, const float value)
+{
+	++soil_cycle_pos[sensor_index];
+	if (valid && soil_history_count[sensor_index] < AVERAGING_COUNT_MAX)
+	{
+		soil_history[sensor_index][soil_history_count[sensor_index]] = value;
+		++soil_history_count[sensor_index];
+	}
+}
+
+// Den Zyklus setzt der Beginn der Sendeperiode zurueck, nicht der Zaehlerstand.
+// Sonst liefe er aus dem Tritt, sobald einmal eine Messrunde ausfaellt: Der Zyklus
+// waere dann erst mitten in der naechsten Periode voll.
+static void reset_soil_cycle()
+{
+	for (uint8_t i = 0; i < MAX_SOIL_SENSOR_COUNT; ++i)
+	{
+		soil_cycle_pos[i] = 0;
+		soil_history_count[i] = 0;
+	}
 }
 
 const char DBG_TXT_SOIL[] PROGMEM = "Soil humidity (%): ";
@@ -697,12 +794,14 @@ static unsigned long current_automatic_pump_runtime_24h(const uint8_t pump_index
 static String pump_reason_text(const uint8_t pump_index)
 {
 	const unsigned low_percentage = (pump_index == 0) ? cfg::soil_low_percentage : cfg::soil_zone_2_low_percentage;
+	// Die untere Schwelle loest den Lauf aus, die obere beendet ihn.
+	const unsigned high_percentage = (pump_index == 0) ? cfg::soil_high_percentage : cfg::soil_zone_2_high_percentage;
 	switch (pump_reason[pump_index])
 	{
 	case PumpAutoReason::ManualOff:
-		return F("aus (manuell)");
+		return F("aus (abgeschaltet)");
 	case PumpAutoReason::ManualOn:
-		return F("an (manuell)");
+		return F("an (Handbetrieb)");
 	case PumpAutoReason::NoSensor:
 		return F("aus (kein gültiger Sensor)");
 	case PumpAutoReason::Running:
@@ -710,11 +809,15 @@ static String pump_reason_text(const uint8_t pump_index)
 	case PumpAutoReason::Soak:
 		return String(F("aus (Sickerpause, noch ")) + String(remaining_soak_ms(pump_index) / 1000) + F(" s)");
 	case PumpAutoReason::AboveHigh:
+		// Bewusst die untere Schwelle: An ihr liest man ab, ob gewaessert wird.
+		// Dieser Zweig greift zwar erst oberhalb der oberen Schwelle, dann liegt der
+		// Wert aber ohnehin auch ueber der unteren - beide Angaben waeren richtig.
 		return String(F("aus (>Schwelle von ")) + String(low_percentage) + F(" %)");
 	case PumpAutoReason::BetweenThresholds:
-		return F("aus (zwischen Schwellen)");
+		return String(F("aus (zwischen ")) + String(low_percentage) + F(" und ") +
+			String(high_percentage) + F(" %)");
 	case PumpAutoReason::HourlyLimit:
-		return F("aus (Stundenlimit erreicht)");
+		return String(F("aus (Stundenlimit von ")) + String(cfg::pump_auto_max_minutes) + F(" Min. erreicht)");
 	case PumpAutoReason::ManualTimeout:
 		return String(F("aus (Handbetrieb nach ")) + String(cfg::pump_manual_max_minutes) + F(" Min. beendet)");
 	case PumpAutoReason::DailyLimit:
@@ -1534,6 +1637,10 @@ static void readConfig(bool oldconfig = false)
 
 	if (!err)
 	{
+		// Gemessen am eingelesenen Dokument. Der Wert weicht um einige Byte von dem ab,
+		// den writeConfig() meldet, weil dort die Schluessel aus dem Programmspeicher
+		// kommen statt aus der Datei. Fuer die Warnschwelle zaehlt der Wert aus
+		// writeConfig(), denn nur dort kann der Puffer ueberlaufen.
 		config_json_used = json.memoryUsage();
 		for (unsigned e = 0; e < sizeof(configShape) / sizeof(configShape[0]); ++e)
 		{
@@ -2184,6 +2291,36 @@ static void webserver_config_send_body_get(String &page_content)
 					  "}; updateOTAOptions(); $('auto_update').onchange = updateOTAOptions;"
 					  "</script>");
 
+	// Dieselbe Rechnung wie sample_spacing_ms() in der Firmware. Die Reserve haengt
+	// davon ab, ob der Feinstaubsensor laeuft, deshalb wird sie hier eingesetzt.
+	page_content += F("<script>"
+		"var RES=");
+	page_content += String((cfg::sds_read ? READINGTIME_SDS_MS : 0) + SEND_RESERVE_EXTRA_MS);
+	page_content += F(",MAXN=");
+	page_content += String(AVERAGING_COUNT_MAX);
+	page_content += F(";"
+		"function messAbstand(){"
+		"var a1=$('sending_intervall_ms'),a2=$('averaging_count'),o=$('mess_abstand');"
+		"if(!a1||!a2||!o){return;}"
+		"var iv=parseInt(a1.value,10)*1000;"
+		"var n=parseInt(a2.value,10);"
+		"if(!iv||!n||n<1||n>MAXN){o.innerHTML='&ndash;';return;}"
+		"var nutz=iv;if(nutz>RES+n*500){nutz-=RES;}"
+		"var a=Math.max(Math.floor(nutz/n),500);"
+		"var t=(a/1000).toFixed(2)+' s';"
+		"if(a<3000){t+=' &ndash; zu kurz, der DHT22 braucht mindestens 3 s';o.style.color='#c00';}"
+		"else{o.style.color='';}"
+		"o.innerHTML=t;}"
+		// Der Skriptblock steht vor den Eingabefeldern, deshalb erst nach dem Aufbau
+		// der Seite binden - sonst sind die Elemente noch nicht da und die Anzeige
+		// bleibt leer.
+		"window.addEventListener('DOMContentLoaded',function(){"
+		"messAbstand();"
+		"$('sending_intervall_ms').oninput=messAbstand;"
+		"$('averaging_count').oninput=messAbstand;"
+		"});"
+		"</script>");
+
 	server.sendContent(page_content);
 	page_content = emptyString;
 
@@ -2204,6 +2341,12 @@ static void webserver_config_send_body_get(String &page_content)
 	}
 	add_form_input(page_content, Config_debug, FPSTR(INTL_DEBUG_LEVEL), 4);
 	add_form_input(page_content, Config_sending_intervall_ms, FPSTR(INTL_MEASUREMENT_INTERVAL), 4);
+	add_form_input(page_content, Config_averaging_count, F("Mittelungen"), 4);
+	// Der Abstand ergibt sich aus beiden Feldern und ist zugleich die Reaktionszeit der
+	// Pumpensteuerung. Er wird unten per Skript mitgerechnet, damit beim Eintragen
+	// sofort sichtbar ist, was die Eingabe bedeutet.
+	page_content += F("<tr><td>Abstand der Messungen (zugleich Reaktionszeit der Pumpe):&nbsp;</td>"
+		"<td id='mess_abstand' style='font-weight:700'>&ndash;</td></tr>");
 	add_form_input(page_content, Config_time_for_wifi_config, FPSTR(INTL_DURATION_ROUTER_MODE), 4);
 	page_content += F("<tr><td title='Format x;y oder 0 bis 8; insgesamt maximal 8'>Anzahl Sensoren Bereich 1;Bereich 2:&nbsp;</td><td style='width:4em'><input type='text' name='soil_sensor_counts' id='soil_sensor_counts' placeholder='x;y' style='width:4em;box-sizing:border-box' value='");
 	page_content += String(cfg::soil_zone_1_sensor_count) + F(";") + String(cfg::soil_zone_2_sensor_count);
@@ -3000,11 +3143,39 @@ static void webserver_values()
 		add_table_row_from_value(page_content, sensor, param, value, unit);
 	};
 
+	// Einzelmessung und Mittelwert nebeneinander, wie bei der Bodenfeuchte. Der Zaehler
+	// nennt, auf wie vielen Messungen das Mittel beruht; gesendet wird das Mittel.
+	auto add_table_mean_value = [&page_content](const String &sensor, const __FlashStringHelper *param,
+		const float einzel, const float mittel, const uint8_t n, const unsigned decimals,
+		const float sentinel, const String &unit)
+	{
+		String name(param);
+		name += F(" (n=");
+		name += String(n);
+		name += F("/");
+		name += String(averaging_count());
+		name += F(")");
+		if (n == 0 || einzel <= sentinel)
+		{
+			add_table_row_from_value(page_content, sensor, name, F("-"), unit);
+			return;
+		}
+		String wert(einzel, decimals);
+		wert += F(" (Mittel ");
+		wert += String(mittel, decimals);
+		wert += F(")");
+		add_table_row_from_value(page_content, sensor, name, wert, unit);
+	};
+
 	server.sendContent(page_content);
 	page_content = F("<table cellspacing='0' cellpadding='5' class='v'>\n"
 					 "<thead><tr><th style='text-align:left'>" INTL_SENSOR "</th>"
 					 "<th style='text-align:left'>" INTL_PARAMETER "</th>"
 					 "<th style='text-align:right'>" INTL_VALUE "</th></tr></thead>");
+	// Zeitstempel als erste Zeile: Die Seite wird oft stehen gelassen und spaeter
+	// wieder angesehen, dann ist ohne Datum und Uhrzeit nicht erkennbar, wie alt die
+	// Werte darunter sind.
+	add_table_value(F("Zeit"), F("Datum und Uhrzeit"), timeStampString(), emptyString);
 	if (cfg::ppd_read)
 	{
 		add_table_value(FPSTR(SENSORS_PPD42NS), FPSTR(WEB_PM1), check_display_value(last_value_PPD_P1, -1, 1, 0), FPSTR(INTL_PARTICLES_PER_LITER));
@@ -3082,53 +3253,93 @@ static void webserver_values()
 			const uint8_t zone = sensor_index < zone_1_sensor_count ? 1 : 2;
 			const uint8_t sensor_in_zone = (zone == 1 ? sensor_index : sensor_index - zone_1_sensor_count) + 1;
 			const String sensor_name = String(FPSTR(SENSORS_SOIL)) + F(" ") + String(sensor_in_zone) + F(", Ber. ") + String(zone);
-			// Belegung des Verlaufspuffers als Bruch, damit erkennbar ist, ob der
-			// Mittelwert schon auf der vollen Fensterbreite beruht oder erst anlaeuft.
-			// Nur gueltige Messwerte wandern in den Verlauf - bei einem Wert ausserhalb
-			// des Kalibrierbereichs bleibt der Zaehler deshalb zwangslaeufig stehen. Ihn
-			// dort anzuzeigen sieht aus wie ein haengender Zaehler, obwohl sich der
-			// Rohwert weiter aendert, also bleibt er in diesem Fall weg.
-			const String param_name = String(F("Bodenfeuchte (n=")) +
-				String(soil_history_count[sensor_index]) + F("/") + String(SOIL_HISTORY_SIZE) + F(")");
+			// Stand des laufenden Messzyklus. n zaehlt jede Messung mit, auch eine
+			// verworfene - nur so ist einem Sensor ausserhalb des Kalibrierbereichs
+			// anzusehen, dass ueberhaupt gemessen wird. Bei der eingestellten Zahl ist der
+			// Zyklus voll, die naechste Messung beginnt wieder bei 1.
+			// Die Klammer bleibt zunaechst offen: Weicht die Zahl der gueltigen Werte vom
+			// Zyklusstand ab, wird sie unten ergaenzt.
+			String param_name = String(F("Bodenfeuchte (n="));
+			param_name += String(soil_cycle_pos[sensor_index]);
+			param_name += F("/");
+			param_name += String(averaging_count());
 			if (soil_raw_value_out_of_range[sensor_index])
 			{
 				// Gerade hier ist der Rohwert die entscheidende Information: Er zeigt, in
 				// welche Richtung der Kalibrierbereich angepasst werden muss. Ohne ihn liesse
 				// sich ein zu eng gesetzter Bereich nicht von einem defekten Sensor trennen.
-				add_table_row_from_value(page_content, sensor_name, F("Bodenfeuchte"),
+				add_table_row_from_value(page_content, sensor_name, param_name + F(")"),
 					String(F("außerhalb Kalibrierung [roh ")) + String(last_value_SOIL_RAW[sensor_index]) +
 					F(" - gültig: ") + String(cfg::soil_wet_raw_value) + F("..") +
 					String(cfg::soil_dry_raw_value) + F("]"), emptyString);
 				continue;
 			}
-			// Der zuletzt gemessene Wert steht vorn, der gleitende Mittelwert dahinter.
+			// Der zuletzt gemessene Wert steht vorn, der Mittelwert des Zyklus dahinter.
 			// fetchSensorSoil() laeuft alle 10 s und damit unabhaengig vom Sendeintervall;
 			// so laesst sich die Bodenfeuchte auch waehrend einer Handbewaesserung
 			// verfolgen. Zuvor wurde nur der Mittelwert ueber die letzten Messungen
 			// angezeigt, der direkt nach dem Start leer ist und dann 0,0 % vortaeuschte.
-			if (soil_history_count[sensor_index] == 0)
+			// Am Zyklusstand erkannt, nicht an der Zahl gueltiger Werte: Ein Sensor, dessen
+			// Messungen saemtlich verworfen wurden, hat durchaus gemessen - der Fall ist
+			// oben bereits abgehandelt.
+			if (soil_cycle_pos[sensor_index] == 0)
 			{
-				add_table_row_from_value(page_content, sensor_name, param_name,
+				add_table_row_from_value(page_content, sensor_name, param_name + F(")"),
 					F("noch keine Messung"), emptyString);
 				continue;
 			}
+			// Wurden im laufenden Zyklus Messungen verworfen, beruhen Mittelwert und
+			// Streuung auf weniger Werten, als n nennt. Ohne diesen Zusatz laese sich
+			// n=6/6 als Mittel aus sechs Messungen - es waeren aber weniger.
+			if (soil_history_count[sensor_index] < soil_cycle_pos[sensor_index])
+			{
+				param_name += F(", ");
+				param_name += String(soil_history_count[sensor_index]);
+				param_name += F(" gültig");
+			}
+			param_name += F(")");
 			float mean, stddev;
 			soil_history_stats(sensor_index, mean, stddev);
 			// Das Prozentzeichen gehoert hinter die Klammer, denn es gilt fuer Messwert,
 			// Mittel und Streuung gleichermassen - nicht fuer den ADC-Rohwert. Der steht
 			// deshalb abgesetzt dahinter in eckigen Klammern.
-			add_table_row_from_value(page_content, sensor_name, param_name,
-				String(last_value_SOIL_S[sensor_index], 1) + F(" (Mittel ") + String(mean, 1) +
-				F(" &plusmn; ") + String(stddev, 1) + F(")&nbsp;% [roh ") +
-				String(last_value_SOIL_RAW[sensor_index]) + F("]"), emptyString);
+			String soil_text(last_value_SOIL_S[sensor_index], 1);
+			soil_text += F(" (Mittel ");
+			soil_text += String(mean, 1);
+			// Aus einer einzelnen Messung laesst sich keine Streuung bilden - sie waere
+			// per Konstruktion 0,0 und taeuschte eine Genauigkeit vor, die nicht belegt
+			// ist. Sie erscheint deshalb erst ab der zweiten Messung des Blocks.
+			if (soil_history_count[sensor_index] >= 2)
+			{
+				soil_text += F(" &plusmn; ");
+				soil_text += String(stddev, 1);
+			}
+			soil_text += F(")");
+			soil_text += F("&nbsp;% [roh ");
+			soil_text += String(last_value_SOIL_RAW[sensor_index]);
+			soil_text += F("]");
+			add_table_row_from_value(page_content, sensor_name, param_name, soil_text, emptyString);
 		}
 
 		auto add_pump_row = [&](const uint8_t zone, const uint8_t pump_index, const unsigned pump_manual)
 		{
 			const String sensor_name = String(F("Pumpe Ber. ")) + String(zone);
-			const String param = (pump_manual == 2)
-				? String(F("auto (")) + String(current_automatic_pump_runtime_24h(pump_index) / 1000) + F(" s/24h)")
-				: String(F("Manuell"));
+			// Drei Betriebsarten, drei Bezeichnungen. Zuvor stand bei der abgeschalteten
+			// Pumpe ebenfalls "Manuell" - das las sich wie ein wartender Handbetrieb,
+			// obwohl die Pumpe dauerhaft gesperrt ist.
+			String param;
+			if (pump_manual == 2)
+			{
+				param = String(F("auto (")) + String(current_automatic_pump_runtime_24h(pump_index) / 1000) + F(" s/24h)");
+			}
+			else if (pump_manual == 1)
+			{
+				param = F("Handbetrieb");
+			}
+			else
+			{
+				param = F("Abgeschaltet");
+			}
 			add_table_row_from_value(page_content, sensor_name, param,
 				pump_reason_text(pump_index) + pump_effect_warnung(pump_index), emptyString);
 		};
@@ -3142,8 +3353,10 @@ static void webserver_values()
 	}
 	if (cfg::dht_read)
 	{
-		add_table_t_value(FPSTR(SENSORS_DHT22), FPSTR(INTL_TEMPERATURE), last_value_DHT_T);
-		add_table_h_value(FPSTR(SENSORS_DHT22), FPSTR(INTL_HUMIDITY), last_value_DHT_H);
+		add_table_mean_value(String(FPSTR(SENSORS_DHT22)), FPSTR(INTL_TEMPERATURE),
+			single_DHT_T, last_value_DHT_T, avg_n_DHT, 1, -128.0f, unit_T);
+		add_table_mean_value(String(FPSTR(SENSORS_DHT22)), FPSTR(INTL_HUMIDITY),
+			single_DHT_H, last_value_DHT_H, avg_n_DHT, 1, -1.0f, "%");
 	}
 	if (cfg::htu21d_read)
 	{
@@ -3163,12 +3376,15 @@ static void webserver_values()
 	if (cfg::bmx280_read)
 	{
 		const char *const sensor_name = (bmx280.sensorID() == BME280_SENSOR_ID) ? SENSORS_BME280 : SENSORS_BMP280;
-		add_table_t_value(FPSTR(sensor_name), FPSTR(INTL_TEMPERATURE), last_value_BMX280_T);
+		add_table_mean_value(String(FPSTR(sensor_name)), FPSTR(INTL_TEMPERATURE),
+			single_BMX280_T, last_value_BMX280_T, avg_n_BMX280, 1, -128.0f, unit_T);
 		if (bmx280.sensorID() == BME280_SENSOR_ID)
 		{
-			add_table_h_value(FPSTR(sensor_name), FPSTR(INTL_HUMIDITY), last_value_BME280_H);
+			add_table_mean_value(String(FPSTR(sensor_name)), FPSTR(INTL_HUMIDITY),
+				single_BME280_H, last_value_BME280_H, avg_n_BMX280, 1, -1.0f, "%");
 		}
-		add_table_value(FPSTR(sensor_name), FPSTR(INTL_PRESSURE), check_display_value(last_value_BMX280_P / 100.0f, (-1 / 100.0f), 2, 0), unit_P);
+		add_table_mean_value(String(FPSTR(sensor_name)), FPSTR(INTL_PRESSURE),
+			single_BMX280_P / 100.0f, last_value_BMX280_P / 100.0f, avg_n_BMX280, 2, -0.01f, unit_P);
 		add_table_value(FPSTR(sensor_name), FPSTR(INTL_PRESSURE_AT_SEALEVEL), last_value_BMX280_P != -1.0f ? String(pressure_at_sealevel(last_value_BMX280_T, last_value_BMX280_P / 100.0f), 2) : "-", unit_P);
 		if (bmx280.sensorID() == BME280_SENSOR_ID)
 		{
@@ -3295,6 +3511,9 @@ static void webserver_status()
 
 	time_t now = time(nullptr);
 	add_table_row_from_value(page_content, FPSTR(INTL_TIME_UTC), ctime(&now));
+	// Ortszeit zusaetzlich, weil sich Beobachtungen am Geraet nach der Uhr an der Wand
+	// richten und nicht nach UTC. Die UTC-Zeile daruber bleibt unberuehrt.
+	add_table_row_from_value(page_content, F("Zeit (Ortszeit)"), timeStampString());
 	add_table_row_from_value(page_content, F("Uptime"), delayToString(millis() - time_point_device_start_ms));
 #if defined(ESP8266)
 	add_table_row_from_value(page_content, F("Reset Reason"), ESP.getResetReason());
@@ -4217,16 +4436,13 @@ static void send_csv(const String &data)
 /*****************************************************************
  * read DHT22 sensor values                                      *
  *****************************************************************/
-static void fetchSensorDHT(String &s)
+static void fetchSensorDHT()
 {
 	debug_outln_verbose(FPSTR(DBG_TXT_START_READING), FPSTR(SENSORS_DHT22));
 
-	// Check if valid number if non NaN (not a number) will be send.
-	last_value_DHT_T = -128;
-	last_value_DHT_H = -1;
-
 	int count = 0;
 	const int MAX_ATTEMPTS = 5;
+	bool gelungen = false;
 	while ((count++ < MAX_ATTEMPTS))
 	{
 		auto t = dht.readTemperature();
@@ -4243,33 +4459,86 @@ static void fetchSensorDHT(String &s)
 		}
 		else
 		{
-			last_value_DHT_T = t + readCorrectionOffset(cfg::temp_correction);
-			last_value_DHT_H = h;
-			add_Value2Json(s, F("temperature"), String(last_value_DHT_T));
-			add_Value2Json(s, F("humidity"), String(last_value_DHT_H));
-			debug_log_value(FPSTR(SENSORS_DHT22), F("Temperatur"), String(last_value_DHT_T), F("°C"));
-			debug_log_value(FPSTR(SENSORS_DHT22), F("Feuchte"), String(last_value_DHT_H), F("%"));
+			single_DHT_T = t + readCorrectionOffset(cfg::temp_correction);
+			single_DHT_H = h;
+			avg_sum_DHT_T += single_DHT_T;
+			avg_sum_DHT_H += h;
+			++avg_n_DHT;
+			last_value_DHT_T = avg_sum_DHT_T / avg_n_DHT;
+			last_value_DHT_H = avg_sum_DHT_H / avg_n_DHT;
+			const String stand = String(F(" (n=")) + String(avg_n_DHT) + F("/") +
+				String(averaging_count()) + F(")");
+			debug_log_value(String(FPSTR(SENSORS_DHT22)), String(F("Temperatur")) + stand,
+				String(single_DHT_T, 2) + F(" (Mittel ") + String(last_value_DHT_T, 2) + F(")"), F("°C"));
+			debug_log_value(String(FPSTR(SENSORS_DHT22)), String(F("Feuchte")) + stand,
+				String(single_DHT_H, 2) + F(" (Mittel ") + String(last_value_DHT_H, 2) + F(")"), F("%"));
+			gelungen = true;
 			break;
 		}
 	}
-	debug_outln_info(FPSTR(DBG_TXT_SEP));
+	// Fehlwerte nur ohne jede gelungene Messung dieser Periode - sonst loeschte ein
+	// einzelner Aussetzer den bereits gebildeten Mittelwert.
+	if (!gelungen && avg_n_DHT == 0)
+	{
+		last_value_DHT_T = -128;
+		last_value_DHT_H = -1;
+	}
 
 	debug_outln_verbose(FPSTR(DBG_TXT_END_READING), FPSTR(SENSORS_DHT22));
+	debug_outln_info(FPSTR(DBG_TXT_SEP));
 }
+
+// Gemittelte Werte in den Datensatz schreiben.
+static void appendDHTValues(String &s)
+{
+	if (avg_n_DHT == 0)
+	{
+		return;
+	}
+	add_Value2Json(s, F("temperature"), String(last_value_DHT_T));
+	add_Value2Json(s, F("humidity"), String(last_value_DHT_H));
+	debug_log_status(F("Senden"), String(FPSTR(SENSORS_DHT22)),
+		String(F("Mittel aus ")) + String(avg_n_DHT) + F(" Messungen"));
+}
+
 
 
 /*****************************************************************
  * read soil humidity sensor values
  * watering pump
  *****************************************************************/
-static __noinline void fetchSensorSoil(String &s)
+static __noinline void fetchSensorSoil()
 {
-	debug_outln_info(FPSTR(DBG_TXT_SEP));
-    debug_outln_verbose(FPSTR(DBG_TXT_START_READING), "Soil");
-
 	const uint8_t zone_1_sensor_count = min(cfg::soil_zone_1_sensor_count, unsigned(MAX_SOIL_SENSOR_COUNT));
 	const uint8_t zone_2_sensor_count = min(cfg::soil_zone_2_sensor_count, unsigned(MAX_SOIL_SENSOR_COUNT - zone_1_sensor_count));
 	const uint8_t soil_sensor_count = zone_1_sensor_count + zone_2_sensor_count;
+
+	// Kopfzeile nur zu Beginn eines Zyklus, mit vollem Datum. Sie waere alle
+	// SAMPLETIME_SOIL_MS wiederholt nur Fuellmaterial; einmal je Zyklus markiert sie
+	// dagegen beim Durchscrollen den Anfang eines Mittelungsfensters. Die einzelnen
+	// Wertzeilen tragen weiterhin die Uhrzeit und nennen ihren Stand im Zyklus.
+	// Alle Sensoren laufen im selben Takt, deshalb genuegt der Stand des ersten.
+	if (soil_sensor_count > 0 &&
+		(soil_cycle_pos[0] == 0 || soil_cycle_pos[0] >= averaging_count()))
+	{
+		String zyklus(F("===== Mess-Zyklus: "));
+		zyklus += timeStampString();
+		zyklus += F(" =====");
+		// Durchgehende Trennzeile in der Breite der Kopfzeile. Sie wird zur Laufzeit
+		// gebildet, weil die Kopfzeile unterschiedlich lang ausfaellt - etwa solange
+		// die Uhr noch nicht gestellt ist.
+		String linie;
+		linie.reserve(zyklus.length());
+		while (linie.length() < zyklus.length())
+		{
+			linie += '=';
+		}
+		debug_outln_info(linie);
+		debug_outln_info(zyklus);
+	}
+	// Erst nach der Kopfzeile: Sie gehoert zwischen die Sensorbloecke, nicht hinein.
+    debug_outln_verbose(FPSTR(DBG_TXT_START_READING), "Soil");
+
 	if (soil_sensor_count > 1)
 	{
 		pinMode(SOIL_MUX_S0_PIN, OUTPUT);
@@ -4309,6 +4578,13 @@ static __noinline void fetchSensorSoil(String &s)
 		last_value_SOIL_S[sensor_index] = soil_percentage;
 		const uint8_t zone_index = sensor_index < zone_1_sensor_count ? 0 : 1;
 		const String soil_sensor_name = String(F("HW-390 ")) + String(sensor_index + 1);
+		// Vor der Fallunterscheidung, denn der Zyklus zaehlt jede Messung mit - ob ihr
+		// Wert brauchbar war, entscheidet nur ueber die Aufnahme in die Statistik.
+		soil_cycle_advance(sensor_index, !out_of_range, soil_percentage);
+		// Derselbe Stand, den die Werteseite als n zeigt - so laesst sich eine
+		// Protokollzeile einer dort beobachteten Anzeige zuordnen.
+		const String soil_param = String(F("Bodenfeuchte (n=")) +
+			String(soil_cycle_pos[sensor_index]) + F("/") + String(averaging_count()) + F(")");
 		if (out_of_range)
 		{
 			// Reading is outside the calibrated wet/dry range (e.g. loose contact or
@@ -4316,7 +4592,7 @@ static __noinline void fetchSensorSoil(String &s)
 			// sensor cannot force continuous or blocked irrigation of the whole zone.
 			// Mit Rohwert und Grenzen protokollieren, sonst laesst sich im Log nicht
 			// erkennen, ob der Bereich zu eng gesetzt oder der Sensor defekt ist.
-			debug_log_value(soil_sensor_name, F("Bodenfeuchte"),
+			debug_log_value(soil_sensor_name, soil_param,
 				String(F("außerhalb Kalibrierung [roh ")) + String(raw_value) +
 				F(" - gültig: ") + String(cfg::soil_wet_raw_value) + F("..") +
 				String(cfg::soil_dry_raw_value) + F("] - ignoriert"), nullptr);
@@ -4328,9 +4604,23 @@ static __noinline void fetchSensorSoil(String &s)
 			{
 				driest_soil_percentage[zone_index] = soil_percentage;
 			}
-			push_soil_history(sensor_index, soil_percentage);
-			debug_log_value(soil_sensor_name, F("Bodenfeuchte"),
-				String(soil_percentage, 1) + F(" % [roh ") + String(raw_value) + F("]"), nullptr);
+			// Einzelwert und Mittel nebeneinander, wie auf der Werteseite und wie bei
+			// BME280 und DHT22. Die Streuung erst ab zwei Werten - aus einer einzelnen
+			// Messung waere sie per Konstruktion 0,0.
+			float mittel, streuung;
+			soil_history_stats(sensor_index, mittel, streuung);
+			String soil_text(soil_percentage, 1);
+			soil_text += F(" (Mittel ");
+			soil_text += String(mittel, 1);
+			if (soil_history_count[sensor_index] >= 2)
+			{
+				soil_text += F(" ± ");
+				soil_text += String(streuung, 1);
+			}
+			soil_text += F(") % [roh ");
+			soil_text += String(raw_value);
+			soil_text += F("]");
+			debug_log_value(soil_sensor_name, soil_param, soil_text, nullptr);
 		}
 	}
 
@@ -4493,11 +4783,24 @@ static __noinline void fetchSensorSoil(String &s)
 		PUMP_STATE[1] = false;
 	}
 
-    if (send_now)
-    {
+    debug_outln_verbose(FPSTR(DBG_TXT_END_READING), "Soil");
+	debug_outln_info(FPSTR(DBG_TXT_SEP));
+}
+
+// Werte der abgeschlossenen Sendeperiode in den Datensatz schreiben. Bewusst
+// getrennt vom Messen: Frueher baute fetchSensorSoil() das JSON selbst, weshalb
+// zum Sendezeitpunkt eine zusaetzliche Messung erzwungen werden musste. Die begann
+// einen neuen Zyklus, und hinaus ging ein Mittel aus einer einzigen Messung.
+static void appendSoilValues(String &s)
+{
+	const uint8_t zone_1_sensor_count = min(cfg::soil_zone_1_sensor_count, unsigned(MAX_SOIL_SENSOR_COUNT));
+	const uint8_t zone_2_sensor_count = min(cfg::soil_zone_2_sensor_count, unsigned(MAX_SOIL_SENSOR_COUNT - zone_1_sensor_count));
+	const uint8_t soil_sensor_count = zone_1_sensor_count + zone_2_sensor_count;
+	(void)zone_2_sensor_count;
+
 		// Skip publishing readings for sensors currently out of their calibrated range (e.g.
 		// unplugged) - sending the clamped value would look like a real, misleading measurement.
-		// Send the time-averaged reading (over SOIL_HISTORY_SIZE samples), not the raw single
+		// Send the time-averaged reading (over averaging_count() samples), not the raw single
 		// instantaneous value - matches what the /values page shows and is far less noisy.
 		float driest_mean[2] = {100.0, 100.0};
 		bool zone_has_valid[2] = {false, false};
@@ -4532,8 +4835,13 @@ static __noinline void fetchSensorSoil(String &s)
 			soil_history_stats(sensor_index, mean, stddev);
 			const String sensor_name = String(F("soil_humidity_")) + String(sensor_index + 1);
 			add_Value2Json(s, sensor_name, String(mean));
+			// Hier zaehlt die Datenbasis, nicht der Zyklusstand: Gesendet wird ein Mittel,
+			// und dessen Aussagekraft haengt an der Zahl der eingegangenen Messungen.
+			// Auf der Werteseite steht daneben n als Stand des Messzyklus - die beiden
+			// Zahlen stimmen ueberein, solange keine Messung verworfen wurde.
 			debug_log_status(F("Senden"), sensor_name,
-				String(mean) + String(F(" % (n=")) + String(soil_history_count[sensor_index]) + String(F(")")));
+				String(mean) + F(" % (Mittel aus ") + String(soil_history_count[sensor_index]) +
+				F(" von ") + String(soil_cycle_pos[sensor_index]) + F(" Messungen)"));
 		}
 		add_Value2Json(s, F("pump_state"), String(pump_active_since_last_report[0] || PUMP_STATE[0] ? 1 : 0));
 		add_Value2Json(s, F("pump_state_2"), String(pump_active_since_last_report[1] || PUMP_STATE[1] ? 1 : 0));
@@ -4543,9 +4851,7 @@ static __noinline void fetchSensorSoil(String &s)
 		// 0 = unbekannt, 1 = wirksam, 2 = Anstieg zu gering, 3 = kein Anstieg
 		add_Value2Json(s, F("pump_effect"), String((unsigned)pump_effect[0]));
 		add_Value2Json(s, F("pump_effect_2"), String((unsigned)pump_effect[1]));
-    }
-	debug_outln_info(FPSTR(DBG_TXT_SEP));
-    debug_outln_verbose(FPSTR(DBG_TXT_END_READING), "Soil");
+
 }
 
 
@@ -4571,9 +4877,9 @@ static void fetchSensorHTU21D(String &s)
 		add_Value2Json(s, F("HTU21D_temperature"), FPSTR(DBG_TXT_TEMPERATURE), last_value_HTU21D_T);
 		add_Value2Json(s, F("HTU21D_humidity"), FPSTR(DBG_TXT_HUMIDITY), last_value_HTU21D_H);
 	}
-	debug_outln_info(FPSTR(DBG_TXT_SEP));
 
 	debug_outln_verbose(FPSTR(DBG_TXT_END_READING), FPSTR(SENSORS_HTU21D));
+	debug_outln_info(FPSTR(DBG_TXT_SEP));
 }
 
 /*****************************************************************
@@ -4598,8 +4904,8 @@ static void fetchSensorBMP(String &s)
 		add_Value2Json(s, F("BMP_pressure"), FPSTR(DBG_TXT_PRESSURE), last_value_BMP_P);
 		add_Value2Json(s, F("BMP_temperature"), FPSTR(DBG_TXT_TEMPERATURE), last_value_BMP_T);
 	}
-	debug_outln_info(FPSTR(DBG_TXT_SEP));
 	debug_outln_verbose(FPSTR(DBG_TXT_END_READING), FPSTR(SENSORS_BMP180));
+	debug_outln_info(FPSTR(DBG_TXT_SEP));
 }
 
 /*****************************************************************
@@ -4624,8 +4930,8 @@ static void fetchSensorSHT3x(String &s)
 		add_Value2Json(s, F("SHT3X_temperature"), FPSTR(DBG_TXT_TEMPERATURE), last_value_SHT3X_T);
 		add_Value2Json(s, F("SHT3X_humidity"), FPSTR(DBG_TXT_HUMIDITY), last_value_SHT3X_H);
 	}
-	debug_outln_info(FPSTR(DBG_TXT_SEP));
 	debug_outln_verbose(FPSTR(DBG_TXT_END_READING), FPSTR(SENSORS_SHT3X));
+	debug_outln_info(FPSTR(DBG_TXT_SEP));
 }
 
 /*****************************************************************
@@ -4655,14 +4961,14 @@ static void fetchSensorSCD30(String &s)
 		add_Value2Json(s, F("SCD30_humidity"), FPSTR(DBG_TXT_HUMIDITY), last_value_SCD30_H);
 		add_Value2Json(s, F("SCD30_co2_ppm"), FPSTR(DBG_TXT_CO2PPM), last_value_SCD30_CO2);
 	}
-	debug_outln_info(FPSTR(DBG_TXT_SEP));
 	debug_outln_verbose(FPSTR(DBG_TXT_END_READING), FPSTR(SENSORS_SCD30));
+	debug_outln_info(FPSTR(DBG_TXT_SEP));
 }
 
 /*****************************************************************
  * read BMP280/BME280 sensor values                              *
  *****************************************************************/
-static void fetchSensorBMX280(String &s)
+static void fetchSensorBMX280()
 {
 	const char *const sensor_name = (bmx280.sensorID() == BME280_SENSOR_ID) ? SENSORS_BME280 : SENSORS_BMP280;
 	debug_outln_verbose(FPSTR(DBG_TXT_START_READING), FPSTR(sensor_name));
@@ -4692,36 +4998,77 @@ static void fetchSensorBMX280(String &s)
 	}
 	if (isnan(t) || isnan(p))
 	{
-		last_value_BMX280_T = -128.0;
-		last_value_BMX280_P = -1.0;
-		last_value_BME280_H = -1.0;
+		// Fehlwerte nur setzen, wenn in dieser Periode noch keine Messung gelang -
+		// sonst loeschte ein einzelner Aussetzer einen bereits brauchbaren Mittelwert.
+		if (avg_n_BMX280 == 0)
+		{
+			last_value_BMX280_T = -128.0;
+			last_value_BMX280_P = -1.0;
+			last_value_BME280_H = -1.0;
+		}
 		debug_outln_error(F("BMP/BME280 read failed"));
 	}
 	else
 	{
-		last_value_BMX280_T = t + readCorrectionOffset(cfg::temp_correction);
-		last_value_BMX280_P = p;
+		const float t_korr = t + readCorrectionOffset(cfg::temp_correction);
+		single_BMX280_T = t_korr;
+		single_BMX280_P = p;
+		single_BME280_H = isnan(h) ? -1.0f : h;
+		avg_sum_BMX280_T += t_korr;
+		avg_sum_BMX280_P += p;
+		avg_sum_BME280_H += isnan(h) ? 0.0f : h;
+		++avg_n_BMX280;
+		last_value_BMX280_T = avg_sum_BMX280_T / avg_n_BMX280;
+		last_value_BMX280_P = avg_sum_BMX280_P / avg_n_BMX280;
+		const String stand = String(F(" (n=")) + String(avg_n_BMX280) + F("/") +
+			String(averaging_count()) + F(")");
 		if (bmx280.sensorID() == BME280_SENSOR_ID)
 		{
-			add_Value2Json(s, F("BME280_temperature"), String(last_value_BMX280_T));
-			add_Value2Json(s, F("BME280_pressure"), String(last_value_BMX280_P));
-			last_value_BME280_H = h;
-			add_Value2Json(s, F("BME280_humidity"), String(last_value_BME280_H));
-			debug_log_value(FPSTR(SENSORS_BME280), F("Temperatur"), String(last_value_BMX280_T), F("°C"));
-			debug_log_value(FPSTR(SENSORS_BME280), F("Druck"), String(last_value_BMX280_P), F("hPa"));
-			debug_log_value(FPSTR(SENSORS_BME280), F("Feuchte"), String(last_value_BME280_H), F("%"));
+			last_value_BME280_H = avg_sum_BME280_H / avg_n_BMX280;
+			debug_log_value(String(FPSTR(SENSORS_BME280)), String(F("Temperatur")) + stand,
+				String(single_BMX280_T, 2) + F(" (Mittel ") + String(last_value_BMX280_T, 2) + F(")"), F("°C"));
+			debug_log_value(String(FPSTR(SENSORS_BME280)), String(F("Druck")) + stand,
+				String(single_BMX280_P / 100.0f, 2) + F(" (Mittel ") +
+				String(last_value_BMX280_P / 100.0f, 2) + F(")"), F("hPa"));
+			debug_log_value(String(FPSTR(SENSORS_BME280)), String(F("Feuchte")) + stand,
+				String(single_BME280_H, 2) + F(" (Mittel ") + String(last_value_BME280_H, 2) + F(")"), F("%"));
 		}
 		else
 		{
-			add_Value2Json(s, F("BMP280_pressure"), String(last_value_BMX280_P));
-			add_Value2Json(s, F("BMP280_temperature"), String(last_value_BMX280_T));
-			debug_log_value(FPSTR(SENSORS_BMP280), F("Druck"), String(last_value_BMX280_P), F("hPa"));
-			debug_log_value(FPSTR(SENSORS_BMP280), F("Temperatur"), String(last_value_BMX280_T), F("°C"));
+			debug_log_value(String(FPSTR(SENSORS_BMP280)), String(F("Druck")) + stand,
+				String(single_BMX280_P / 100.0f, 2) + F(" (Mittel ") +
+				String(last_value_BMX280_P / 100.0f, 2) + F(")"), F("hPa"));
+			debug_log_value(String(FPSTR(SENSORS_BMP280)), String(F("Temperatur")) + stand,
+				String(single_BMX280_T, 2) + F(" (Mittel ") + String(last_value_BMX280_T, 2) + F(")"), F("°C"));
 		}
 	}
-	debug_outln_info(FPSTR(DBG_TXT_SEP));
 	debug_outln_verbose(FPSTR(DBG_TXT_END_READING), FPSTR(sensor_name));
+	debug_outln_info(FPSTR(DBG_TXT_SEP));
 }
+
+// Gemittelte Werte in den Datensatz schreiben. Ohne gelungene Messung in dieser
+// Periode bleibt der Eintrag weg statt einen Fehlwert zu veroeffentlichen.
+static void appendBMX280Values(String &s)
+{
+	if (avg_n_BMX280 == 0)
+	{
+		return;
+	}
+	if (bmx280.sensorID() == BME280_SENSOR_ID)
+	{
+		add_Value2Json(s, F("BME280_temperature"), String(last_value_BMX280_T));
+		add_Value2Json(s, F("BME280_pressure"), String(last_value_BMX280_P));
+		add_Value2Json(s, F("BME280_humidity"), String(last_value_BME280_H));
+	}
+	else
+	{
+		add_Value2Json(s, F("BMP280_pressure"), String(last_value_BMX280_P));
+		add_Value2Json(s, F("BMP280_temperature"), String(last_value_BMX280_T));
+	}
+	debug_log_status(F("Senden"), String(FPSTR((bmx280.sensorID() == BME280_SENSOR_ID) ? SENSORS_BME280 : SENSORS_BMP280)),
+		String(F("Mittel aus ")) + String(avg_n_BMX280) + F(" Messungen"));
+}
+
 
 /*****************************************************************
  * read DS18B20 sensor values                                    *
@@ -4754,8 +5101,8 @@ static void fetchSensorDS18B20(String &s)
 		last_value_DS18B20_T = t + readCorrectionOffset(cfg::temp_correction);
 		add_Value2Json(s, F("DS18B20_temperature"), FPSTR(DBG_TXT_TEMPERATURE), last_value_DS18B20_T);
 	}
-	debug_outln_info(FPSTR(DBG_TXT_SEP));
 	debug_outln_verbose(FPSTR(DBG_TXT_END_READING), FPSTR(SENSORS_DS18B20));
+	debug_outln_info(FPSTR(DBG_TXT_SEP));
 }
 
 /*****************************************************************
@@ -5809,8 +6156,8 @@ static void fetchSensorSPS30(String &s)
 	value_SPS30_N05 = value_SPS30_N1 = value_SPS30_N25 = value_SPS30_N10 = value_SPS30_N4 = 0.0;
 	value_SPS30_TS = 0.0;
 
-	debug_outln_info(FPSTR(DBG_TXT_SEP));
 	debug_outln_verbose(FPSTR(DBG_TXT_END_READING), FPSTR(SENSORS_SPS30));
+	debug_outln_info(FPSTR(DBG_TXT_SEP));
 }
 
 /*****************************************************************
@@ -5868,8 +6215,8 @@ static void fetchSensorDNMS(String &s)
 		add_Value2Json(s, F("DNMS_noise_LA_min"), F("LA_MIN: "), last_value_dnms_la_min);
 		add_Value2Json(s, F("DNMS_noise_LA_max"), F("LA_MAX: "), last_value_dnms_la_max);
 	}
-	debug_outln_info(FPSTR(DBG_TXT_SEP));
 	debug_outln_verbose(FPSTR(DBG_TXT_END_READING), FPSTR(SENSORS_DNMS));
+	debug_outln_info(FPSTR(DBG_TXT_SEP));
 }
 
 /*****************************************************************
@@ -7154,13 +7501,24 @@ static unsigned long sendDataToOptionalApis(const String &data)
 			first = false;
 		};
 
-		addVal(cfg::sensemap_id_sds_p1,            String(last_value_SDS_P1, 2));
-		addVal(cfg::sensemap_id_sds_p2,            String(last_value_SDS_P2, 2));
-		addVal(cfg::sensemap_id_temperature,       String(last_value_DHT_T, 2));
-		addVal(cfg::sensemap_id_humidity,          String(last_value_DHT_H, 2));
-		addVal(cfg::sensemap_id_bme280_temperature,String(last_value_BMX280_T, 2));
-		addVal(cfg::sensemap_id_bme280_humidity,   String(last_value_BME280_H, 2));
-		addVal(cfg::sensemap_id_bme280_pressure,   String(last_value_BMX280_P, 2));
+		// Fehlerwerte nicht als Messwerte veroeffentlichen. Die Sensorroutinen legen bei
+		// einem Fehlschlag -128 (Temperaturen) oder -1 (alles uebrige) ab. Ohne diese
+		// Pruefung erscheint ein ausgefallener Sensor auf der Karte mit -128 Grad statt
+		// als Luecke - und eine Luecke ist die ehrlichere Angabe. Der Hauptdatensatz
+		// fuer sensor.community und InfluxDB hat dieses Problem nicht, dort werden die
+		// Werte nur im Erfolgsfall eingetragen.
+		auto addMeasured = [&](const char* sid, const float value, const float sentinel) {
+			if (value <= sentinel) return;
+			addVal(sid, String(value, 2));
+		};
+
+		addMeasured(cfg::sensemap_id_sds_p1,             last_value_SDS_P1,   -1.0f);
+		addMeasured(cfg::sensemap_id_sds_p2,             last_value_SDS_P2,   -1.0f);
+		addMeasured(cfg::sensemap_id_temperature,        last_value_DHT_T,    -128.0f);
+		addMeasured(cfg::sensemap_id_humidity,           last_value_DHT_H,    -1.0f);
+		addMeasured(cfg::sensemap_id_bme280_temperature, last_value_BMX280_T, -128.0f);
+		addMeasured(cfg::sensemap_id_bme280_humidity,    last_value_BME280_H, -1.0f);
+		addMeasured(cfg::sensemap_id_bme280_pressure,    last_value_BMX280_P, -1.0f);
 		if (!soil_raw_value_out_of_range[0])
 		{
 			float mean, stddev;
@@ -7171,10 +7529,19 @@ static unsigned long sendDataToOptionalApis(const String &data)
 		addVal(cfg::sensemap_id_pump_state,        String(pump_active_since_last_report[0] || PUMP_STATE[0] ? 1 : 0));
 
 		sensemap_data += "]";
-		String sensemap_path(F("/boxes/"));
-		sensemap_path += cfg::senseboxid;
-		sensemap_path += F("/data");
-		sum_send_time += sendData(LoggerSensemap, sensemap_data, 0, HOST_SENSEMAP, sensemap_path.c_str());
+		if (first)
+		{
+			// Kein einziger gueltiger Wert - eine leere Liste zu senden erzeugte nur
+			// einen Fehlschlag und faelschlich den Eindruck eines Uebertragungsproblems.
+			debug_log_status(F("Senden"), F("opensensemap"), F("uebersprungen, keine gültigen Werte"));
+		}
+		else
+		{
+			String sensemap_path(F("/boxes/"));
+			sensemap_path += cfg::senseboxid;
+			sensemap_path += F("/data");
+			sum_send_time += sendData(LoggerSensemap, sensemap_data, 0, HOST_SENSEMAP, sensemap_path.c_str());
+		}
 	}
 
 	if (cfg::send2fsapp)
@@ -7416,7 +7783,7 @@ void loop(void)
 {
 	unsigned long sleep = SLEEPTIME_MS;
 	String result_PPD, result_SDS, result_PMS, result_HPM, result_NPM, result_IPS;
-	String result_GPS, result_DNMS, result_SOIL;
+	String result_GPS, result_DNMS;
 
 	unsigned sum_send_time = 0;
 
@@ -7437,6 +7804,9 @@ void loop(void)
 		debug_outln_info(F("NTP sync not finished yet, skipping send"));
 		send_now = false;
 		starttime = act_milli;
+		sample_rounds_done = 0;
+		reset_averages();
+		reset_soil_cycle();
 	}
 
 	sample_count++;
@@ -7543,14 +7913,35 @@ void loop(void)
 		}
 	}
 
-	if (cfg::soil_read)
+	// Messrunden gleichmaessig ueber die Sendeperiode verteilen und an deren Beginn
+	// verankern. Ein freilaufender Takt driftet gegen die Sendeperiode, bis die letzte
+	// Messung hinter den Sendezeitpunkt faellt - dann ginge ein Mittel aus wenigen oder
+	// gar einer einzigen Messung hinaus. Runde k laeuft, sobald seit Periodenbeginn
+	// k * sample_spacing_ms() vergangen sind; die letzte liegt damit um die Reserve vor
+	// dem Senden. Die Pumpensteuerung laeuft in fetchSensorSoil() mit, ihre
+	// Reaktionszeit ist also der Rundenabstand.
+	unsigned long runde_faellig = msSince(starttime) / sample_spacing_ms();
+	if (runde_faellig > averaging_count())
 	{
-		// soil moisture / pump control run on their own fast interval, independent of
-		// sending_intervall_ms, so watering reacts to the sensors rather than to the send timer
-		if ((msSince(starttime_SOIL) > SAMPLETIME_SOIL_MS) || send_now)
+		runde_faellig = averaging_count();
+	}
+	if (runde_faellig > sample_rounds_done)
+	{
+		// Nach einer Verzoegerung nicht jede versaeumte Runde nachholen - sie laegen
+		// dicht beieinander, und der Mittelwert verlore seine zeitliche Streuung.
+		// Lieber eine Messung weniger; der Zaehler auf der Werteseite zeigt es an.
+		sample_rounds_done = (uint8_t)runde_faellig;
+		if (cfg::soil_read)
 		{
-			starttime_SOIL = act_milli;
-			fetchSensorSoil(result_SOIL);
+			fetchSensorSoil();
+		}
+		if (cfg::bmx280_read && (!bmx280_init_failed))
+		{
+			fetchSensorBMX280();
+		}
+		if (cfg::dht_read)
+		{
+			fetchSensorDHT();
 		}
 	}
 
@@ -7615,13 +8006,13 @@ void loop(void)
 		}
 		if (cfg::dht_read)
 		{
-			fetchSensorDHT(result);
+			appendDHTValues(result);
 			data += result;
 			result = emptyString;
 		}
 		if (cfg::soil_read)
 		{
-			data += result_SOIL;
+			appendSoilValues(data);
 		}
 		if (cfg::htu21d_read && (!htu21d_init_failed))
 		{
@@ -7642,7 +8033,7 @@ void loop(void)
 		if (cfg::bmx280_read && (!bmx280_init_failed))
 		{
 			// getting temperature, humidity and pressure (optional)
-			fetchSensorBMX280(result);
+			appendBMX280Values(result);
 			data += result;
 			if (bmx280.sensorID() == BME280_SENSOR_ID)
 			{
@@ -7751,7 +8142,20 @@ void loop(void)
 		min_micro = 1000000000;
 		max_micro = 0;
 		sum_send_time = 0;
-		starttime = millis(); // store the start time
+		// Feste Periodenlaenge: Der naechste Beginn wird aus dem bisherigen abgeleitet,
+		// nicht aus der aktuellen Zeit. Frueher stand hier millis(), wodurch die Dauer des
+		// Sendens und der OTA-Pruefung jede Periode verlaengerte - gemessen 64,3 s statt
+		// der eingestellten 60 s.
+		starttime += cfg::sending_intervall_ms;
+		// Liegt der abgeleitete Beginn bereits eine volle Periode zurueck, das Versaeumte
+		// nicht nachholen - sonst folgte eine Serie von Sofortsendungen.
+		if (msSince(starttime) > cfg::sending_intervall_ms)
+		{
+			starttime = millis();
+		}
+		sample_rounds_done = 0;
+		reset_averages();
+		reset_soil_cycle();
 		count_sends++;
 	}
 
