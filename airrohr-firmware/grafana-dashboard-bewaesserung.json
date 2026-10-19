@@ -54,7 +54,7 @@
         "type": "influxdb",
         "uid": "${DS_INFLUXDB}"
       },
-      "description": "Momentaufnahme. Die Bodenfeuchte faerbt sich rot unterhalb der Einschaltschwelle von 58 %, gelb im Hysteresebereich und gruen oberhalb der Abschaltschwelle von 70 %.",
+      "description": "Momentaufnahme je Geraet. Die Bodenfeuchte ist rot unterhalb der Einschaltschwelle von 58 %, gelb im Hysteresebereich und gruen oberhalb der Abschaltschwelle von 70 %. 'Pumpe' bezieht sich auf die letzten zehn Minuten.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -69,7 +69,8 @@
                 "value": null
               }
             ]
-          }
+          },
+          "decimals": 1
         },
         "overrides": [
           {
@@ -171,14 +172,14 @@
         ]
       },
       "gridPos": {
-        "h": 4,
+        "h": 5,
         "w": 12,
         "x": 0,
         "y": 0
       },
       "id": 10,
       "options": {
-        "colorMode": "value",
+        "colorMode": "background",
         "graphMode": "none",
         "justifyMode": "center",
         "orientation": "horizontal",
@@ -227,17 +228,6 @@
           "rawQuery": true,
           "refId": "C",
           "resultFormat": "time_series"
-        },
-        {
-          "alias": "Luftdruck",
-          "datasource": {
-            "type": "influxdb",
-            "uid": "${DS_INFLUXDB}"
-          },
-          "query": "SELECT last(\"BME280_pressure\") / 100 FROM \"feinstaub\" WHERE (\"node\" = '$node') AND $timeFilter",
-          "rawQuery": true,
-          "refId": "D",
-          "resultFormat": "time_series"
         }
       ],
       "title": "Überblick – $node",
@@ -248,7 +238,7 @@
         "type": "influxdb",
         "uid": "${DS_INFLUXDB}"
       },
-      "description": "Gemittelt über einen vollständigen Messzyklus. Die gestrichelten Linien sind die Einschaltschwelle (58 %) und die Abschaltschwelle (70 %); dazwischen behält die Pumpe ihren Zustand. Die Achse steht fest auf 55 bis 80 %, damit Rauschen nicht wie ein Einbruch aussieht - sie dehnt sich aber, sobald ein Wert darüber hinausgeht. Eine harte Grenze würde gerade den trockenen Boden unsichtbar machen.",
+      "description": "Gemittelt ueber einen vollstaendigen Messzyklus. Die gestrichelten Linien sind die Einschaltschwelle (58 %) und die Abschaltschwelle (70 %); dazwischen behaelt die Pumpe ihren Zustand. Feste Achse 55 bis 80 % - Werte ausserhalb werden abgeschnitten, dafuer bleibt der Massstab ueber die Zeit und zwischen beiden Geraeten gleich.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -280,9 +270,7 @@
             },
             "thresholdsStyle": {
               "mode": "dashed"
-            },
-            "axisSoftMin": 55,
-            "axisSoftMax": 80
+            }
           },
           "decimals": 1,
           "mappings": [],
@@ -304,7 +292,9 @@
               }
             ]
           },
-          "unit": "percent"
+          "unit": "percent",
+          "min": 55,
+          "max": 80
         },
         "overrides": []
       },
@@ -353,70 +343,75 @@
         "type": "influxdb",
         "uid": "${DS_INFLUXDB}"
       },
-      "description": "Balken statt Linie: Ein Pumpenlauf ist ein Zustand, kein Messwert. Abgefragt wird das Maximum je Zeitfenster, damit auch ein einminütiger Lauf sichtbar bleibt und nicht zwischen zwei Stützstellen verschwindet.",
+      "description": "Wie lange die Pumpen je Zeitabschnitt gelaufen sind. Da jede Sendeperiode eine Minute dauert und pump_state meldet, ob in dieser Minute gepumpt wurde, ist die Summe unmittelbar die Zahl der Minuten mit Pumpenaktivitaet. Beide Bereiche uebereinander gestapelt - die Gesamthoehe ist der Wasserverbrauch des Abschnitts, die Farben zeigen seine Aufteilung. Eine leere Flaeche bedeutet, dass nicht gewaessert wurde.",
       "fieldConfig": {
         "defaults": {
           "color": {
-            "mode": "thresholds"
+            "mode": "palette-classic"
           },
           "custom": {
-            "fillOpacity": 80,
+            "axisLabel": "Minuten mit Aktivität",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "bars",
+            "fillOpacity": 85,
+            "gradientMode": "none",
             "hideFrom": {
               "legend": false,
               "tooltip": false,
               "viz": false
             },
-            "lineWidth": 0,
-            "spanNulls": false
-          },
-          "mappings": [
-            {
-              "type": "value",
-              "options": {
-                "0": {
-                  "text": "aus",
-                  "color": "dark-blue",
-                  "index": 0
-                },
-                "1": {
-                  "text": "LÄUFT",
-                  "color": "light-blue",
-                  "index": 1
-                }
-              }
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "normal"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
             }
-          ],
-          "noValue": "Keine Daten",
+          },
+          "decimals": 0,
+          "mappings": [],
+          "min": 0,
+          "noValue": "Im gewählten Zeitraum keine Pumpenaktivität",
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "color": "dark-blue",
+                "color": "blue",
                 "value": null
               }
             ]
-          }
+          },
+          "unit": "m"
         },
         "overrides": []
       },
       "gridPos": {
-        "h": 6,
+        "h": 7,
         "w": 12,
         "x": 0,
         "y": 12
       },
       "id": 3,
       "options": {
-        "alignValue": "left",
         "legend": {
-          "displayMode": "list",
+          "calcs": [
+            "sum",
+            "max"
+          ],
+          "displayMode": "table",
           "placement": "bottom"
         },
-        "mergeValues": true,
-        "rowHeight": 0.85,
-        "showValue": "never",
         "tooltip": {
-          "mode": "single",
+          "mode": "multi",
           "sort": "none"
         }
       },
@@ -430,7 +425,7 @@
             "type": "influxdb",
             "uid": "${DS_INFLUXDB}"
           },
-          "query": "SELECT max(\"pump_state\") FROM \"feinstaub\" WHERE (\"node\" = '$node') AND $timeFilter GROUP BY time($__interval) fill(none)",
+          "query": "SELECT sum(\"pump_state\") FROM \"feinstaub\" WHERE (\"node\" = '$node') AND $timeFilter GROUP BY time($__interval) fill(0)",
           "rawQuery": true,
           "refId": "A",
           "resultFormat": "time_series"
@@ -441,21 +436,21 @@
             "type": "influxdb",
             "uid": "${DS_INFLUXDB}"
           },
-          "query": "SELECT max(\"pump_state_2\") FROM \"feinstaub\" WHERE (\"node\" = '$node') AND $timeFilter GROUP BY time($__interval) fill(none)",
+          "query": "SELECT sum(\"pump_state_2\") FROM \"feinstaub\" WHERE (\"node\" = '$node') AND $timeFilter GROUP BY time($__interval) fill(0)",
           "rawQuery": true,
           "refId": "B",
           "resultFormat": "time_series"
         }
       ],
-      "title": "Pumpenstatus – $node",
-      "type": "state-timeline"
+      "title": "Pumpenaktivität – $node",
+      "type": "timeseries"
     },
     {
       "datasource": {
         "type": "influxdb",
         "uid": "${DS_INFLUXDB}"
       },
-      "description": "Vorher-Nachher-Prüfung nach jedem Bewässerungslauf. 'unbekannt' heißt, dass seit dem Start noch nicht gewässert wurde – das ist kein Fehler. Rot und Orange sind die Warnungen: Es floss zu wenig oder gar kein Wasser, etwa bei leerer Zisterne.",
+      "description": "Ergebnis der Vorher-Nachher-Pruefung nach jedem abgeschlossenen Bewaesserungslauf: Ist die Bodenfeuchte danach ausreichend gestiegen? Angezeigt werden nur Laeufe - der Zustand 'noch nicht gewaessert' ist weggelassen, weil ein durchgehender Balken daraus nichts aussagt. Orange und Rot sind die Warnungen: Es kam zu wenig oder gar kein Wasser an, etwa bei leerer Zisterne, geschlossenem Ventil oder verstopftem Tropfer.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -475,30 +470,25 @@
             {
               "type": "value",
               "options": {
-                "0": {
-                  "text": "noch nicht gewässert",
-                  "color": "dark-blue",
-                  "index": 0
-                },
                 "1": {
                   "text": "wirksam",
                   "color": "green",
-                  "index": 1
+                  "index": 0
                 },
                 "2": {
                   "text": "Anstieg zu gering",
                   "color": "orange",
-                  "index": 2
+                  "index": 1
                 },
                 "3": {
                   "text": "kein Anstieg",
                   "color": "red",
-                  "index": 3
+                  "index": 2
                 }
               }
             }
           ],
-          "noValue": "Keine Daten",
+          "noValue": "Im gewählten Zeitraum kein abgeschlossener Bewässerungslauf",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -512,7 +502,7 @@
         "overrides": []
       },
       "gridPos": {
-        "h": 6,
+        "h": 5,
         "w": 12,
         "x": 0,
         "y": 18
@@ -526,7 +516,7 @@
         },
         "mergeValues": true,
         "rowHeight": 0.85,
-        "showValue": "never",
+        "showValue": "auto",
         "tooltip": {
           "mode": "single",
           "sort": "none"
@@ -542,7 +532,7 @@
             "type": "influxdb",
             "uid": "${DS_INFLUXDB}"
           },
-          "query": "SELECT max(\"pump_effect\") FROM \"feinstaub\" WHERE (\"node\" = '$node') AND $timeFilter GROUP BY time($__interval) fill(none)",
+          "query": "SELECT max(\"pump_effect\") FROM \"feinstaub\" WHERE (\"node\" = '$node') AND \"pump_effect\" > 0 AND $timeFilter GROUP BY time($__interval) fill(none)",
           "rawQuery": true,
           "refId": "A",
           "resultFormat": "time_series"
@@ -553,7 +543,7 @@
             "type": "influxdb",
             "uid": "${DS_INFLUXDB}"
           },
-          "query": "SELECT max(\"pump_effect_2\") FROM \"feinstaub\" WHERE (\"node\" = '$node') AND $timeFilter GROUP BY time($__interval) fill(none)",
+          "query": "SELECT max(\"pump_effect_2\") FROM \"feinstaub\" WHERE (\"node\" = '$node') AND \"pump_effect_2\" > 0 AND $timeFilter GROUP BY time($__interval) fill(none)",
           "rawQuery": true,
           "refId": "B",
           "resultFormat": "time_series"
@@ -567,7 +557,7 @@
         "type": "influxdb",
         "uid": "${DS_INFLUXDB}"
       },
-      "description": "BME280, gemittelt über einen Messzyklus. Achsen fest auf -10 bis 40 °C und 30 bis 80 % relative Feuchte, damit kleine Schwankungen nicht wie große aussehen; bei Werten außerhalb dehnen sie sich. Steigen Temperatur und Luftfeuchte gemeinsam und klingen über Minuten ab, während der Luftdruck ruhig bleibt, war warme feuchte Luft am Sensor - kein Messfehler.",
+      "description": "BME280, gemittelt ueber einen Messzyklus. Feste Achsen -10 bis 40 Grad und 30 bis 80 % relative Feuchte. Ausreisser - etwa durch Anhauchen des Sensors - werden abgeschnitten, statt den Massstab fuer alle uebrigen Werte unbrauchbar zu machen.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -599,9 +589,7 @@
             },
             "thresholdsStyle": {
               "mode": "off"
-            },
-            "axisSoftMin": -10,
-            "axisSoftMax": 40
+            }
           },
           "decimals": 1,
           "mappings": [],
@@ -614,7 +602,9 @@
               }
             ]
           },
-          "unit": "celsius"
+          "unit": "celsius",
+          "min": -10,
+          "max": 40
         },
         "overrides": [
           {
@@ -632,11 +622,11 @@
                 "value": "right"
               },
               {
-                "id": "custom.axisSoftMin",
+                "id": "min",
                 "value": 30
               },
               {
-                "id": "custom.axisSoftMax",
+                "id": "max",
                 "value": 80
               }
             ]
@@ -731,9 +721,7 @@
             },
             "thresholdsStyle": {
               "mode": "off"
-            },
-            "axisSoftMin": 980,
-            "axisSoftMax": 1040
+            }
           },
           "decimals": 2,
           "mappings": [],
@@ -746,7 +734,9 @@
               }
             ]
           },
-          "unit": "pressurehpa"
+          "unit": "pressurehpa",
+          "min": 980,
+          "max": 1040
         },
         "overrides": []
       },
@@ -795,7 +785,7 @@
         "type": "influxdb",
         "uid": "${DS_INFLUXDB}"
       },
-      "description": "Feste Achse von -80 bis -30 dBm, damit beide Geraete unmittelbar vergleichbar sind. Gemessen ueber 24 h: .25 von -74 bis -64 dBm, .92 von -50 bis -34 dBm - eine engere Achse wuerde an beiden Enden Werte abschneiden. Die gestrichelte Linie bei -75 dBm markiert den Bereich, ab dem die Verbindung unzuverlaessig wird. Luecken in der Kurve sind Sendeausfaelle: Fehlen gleichzeitig Messwerte, liegt es am WLAN, nicht am Sensor.",
+      "description": "Feste Achse -70 bis -35 dBm fuer den unmittelbaren Vergleich beider Geraete. .25 sinkt gelegentlich auf -74 dBm und liegt dann am unteren Rand. Luecken in der Kurve sind Sendeausfaelle: Fehlen gleichzeitig Messwerte, liegt es am WLAN und nicht am Sensor.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -845,8 +835,8 @@
             ]
           },
           "unit": "dBm",
-          "min": -80,
-          "max": -30
+          "min": -70,
+          "max": -35
         },
         "overrides": []
       },
@@ -929,6 +919,6 @@
   "timezone": "browser",
   "title": "Bewaesserung - alle Geraete",
   "uid": "bewaesserung-split",
-  "version": 4,
+  "version": 5,
   "weekStart": ""
 }
