@@ -1902,6 +1902,78 @@ static float dew_point(const float temperature, const float humidity)
 }
 
 /*****************************************************************
+ * Aussenluftfeuchte aus BME280 und DHT22                        *
+ *****************************************************************/
+// Der DHT22 sitzt im beluefteten Ansaugkanal und misst dort die Temperatur der
+// Aussenluft. Der BME280 sitzt daneben im Gehaeuse ausserhalb des Ansaugkanals.
+// Die Gehaeuseluft tauscht sich innerhalb von Minuten mit der Aussenluft aus und
+// hat denselben Wasserdampfgehalt, wird tagsueber aber waermer - der BME280 zeigt
+// dann eine zu niedrige relative Feuchte.
+//
+// Belegt an 694 Stundenmitteln vom 20.09. bis 20.10.2026 (Geraet 192.168.178.25):
+// Die zehn groessten Temperaturunterschiede liegen ausnahmslos zwischen 12 und 13
+// Uhr, also bei Sonneneinstrahlung; das Maximum betraegt 6,31 K (16.10., 13 Uhr).
+// Nennenswert ist der Unterschied allerdings selten: Nur 44 der 694 Stunden
+// (6,3 %) liegen ueber 1 K. Dann faellt die Korrektur aber deutlich aus - bei
+// 6,3 K werden aus 40 % rund 59 % relativer Feuchte.
+//
+// Die Feuchtemessung des DHT22 selbst wird nicht verwendet. Gegen den BME280
+// gehalten liest sie im Mittel 9,9 Punkte zu hoch bei 30-40 % und nur noch 4,2
+// Punkte bei 60-70 %; oberhalb von 70 % verschwindet der Unterschied. Dieser
+// Vergleich taugt aber nur als Hinweis, nicht als Beweis: Bezugsgroesse ist der
+// BME280, dem hier gerade eine zu niedrige Anzeige nachgewiesen wird, und die
+// niedrigen Bereiche sind genau die warmen Mittagsstunden. Ein Teil der
+// Abweichung geht also auf den Gehaeuseeffekt zurueck. Der Rechenweg unten
+// braucht die DHT22-Feuchte ohnehin nicht - er nimmt von jedem Sensor das, was
+// dieser zuverlaessig misst.
+//
+// Deshalb: Dampfdruck vom BME280, Temperatur vom DHT22, daraus die relative
+// Feuchte der Aussenluft. Beide Temperaturen enthalten denselben eingestellten
+// Korrekturwert (temp_correction), so wie sie auch gesendet werden.
+//
+// Umgerechnet wird nur, wenn beide Sensoren eingeschaltet sind und in dieser
+// Periode gueltige Mittelwerte liefern. Sonst gilt der BME280-Wert unveraendert.
+// Ohne BME280 mit Feuchtemessung gibt es keinen Wert.
+
+// Groesster zulaessiger Temperaturunterschied zwischen den beiden Sensoren.
+// Gemessen wurden bis 6,31 K im Stundenmittel; deutlich mehr deutet auf einen
+// Fehler eines Sensors hin, dann wird nicht umgerechnet.
+static constexpr float AUSSENFEUCHTE_MAX_DELTA_T = 10.0f;
+
+// Saettigungsdampfdruck ueber Wasser in hPa (Magnus-Formel, dieselben Konstanten
+// wie in dew_point()).
+static float saettigungsdampfdruck(const float temperature)
+{
+	return 6.112f * expf(17.62f * temperature / (243.12f + temperature));
+}
+
+// Relative Feuchte der Aussenluft in %, -1 ohne gueltigen BME280-Feuchtewert.
+// korrigiert sagt, ob umgerechnet wurde oder der BME280-Wert unveraendert gilt.
+static float aussenfeuchte(bool &korrigiert)
+{
+	korrigiert = false;
+	if (!cfg::bmx280_read || bmx280_init_failed || bmx280.sensorID() != BME280_SENSOR_ID ||
+		avg_n_BMX280 == 0 || last_value_BME280_H < 0.0f)
+	{
+		return -1.0f;
+	}
+	const float rh_bme = last_value_BME280_H;
+	if (!cfg::dht_read || avg_n_DHT == 0 ||
+		last_value_DHT_T < -40.0f || last_value_DHT_T > 80.0f ||
+		fabsf(last_value_BMX280_T - last_value_DHT_T) > AUSSENFEUCHTE_MAX_DELTA_T)
+	{
+		return rh_bme;
+	}
+	float rh = rh_bme * saettigungsdampfdruck(last_value_BMX280_T) / saettigungsdampfdruck(last_value_DHT_T);
+	if (rh > 100.0f)
+	{
+		rh = 100.0f;
+	}
+	korrigiert = true;
+	return rh;
+}
+
+/*****************************************************************
  * dew point helper function                                     *
  *****************************************************************/
 static float pressure_at_sealevel(const float temperature, const float pressure)
@@ -3392,6 +3464,18 @@ static void webserver_values()
 			add_table_value(FPSTR(sensor_name), FPSTR(INTL_DEW_POINT), isnan(dew_point_temp) ? "-" : String(dew_point_temp, 1), unit_T);
 		}
 		page_content += FPSTR(EMPTY_ROW);
+	}
+	{
+		// Aussenluftfeuchte, wie sie gesendet wird (siehe aussenfeuchte()).
+		bool korrigiert;
+		const float rh = aussenfeuchte(korrigiert);
+		if (rh >= 0.0f)
+		{
+			add_table_value(F("Außenluft"),
+				korrigiert ? F("Luftfeuchte (BME280-Dampfdruck, DHT22-Temperatur)") : F("Luftfeuchte (BME280)"),
+				String(rh, 1), "%");
+			page_content += FPSTR(EMPTY_ROW);
+		}
 	}
 	if (cfg::sht3x_read)
 	{
@@ -4965,6 +5049,38 @@ static void fetchSensorSCD30(String &s)
 	debug_outln_info(FPSTR(DBG_TXT_SEP));
 }
 
+// Messbereich des BMP280/BME280 laut Datenblatt: -40...85 °C, 300...1100 hPa,
+// 0...100 %. Ein unterversorgter Sensor liefert eingefrorene Registerinhalte, die
+// als gueltige Zahlen durchgehen - am 17./18.10.2026 einen Tag lang -141,86 °C,
+// 100 % und 591,5 hPa (siehe BME280-AUSFALL.md). Solche Werte werden wie eine
+// fehlgeschlagene Messung behandelt und gehen weder in den Mittelwert noch an
+// einen Server.
+static void bmx280_verwerfe_unplausible(float &t, float &p, float &h)
+{
+	// Die Feuchte zuerst und fuer sich: Sie stammt aus eigenen Registern, ein
+	// unplausibler Wert entwertet Temperatur und Druck deshalb nicht. Sie hier
+	// getrennt zu melden haelt ausserdem "nan" aus der Meldung unten heraus, wenn
+	// der Sensor ein BMP280 ohne Feuchtemessung ist.
+	if (!isnan(h) && (h < 0.0f || h > 100.0f))
+	{
+		debug_log_status(F("Messung"), String(FPSTR(SENSORS_BME280)),
+			String(F("Feuchte unplausibel, verworfen: ")) + String(h, 2) + F(" %"));
+		h = NAN;
+	}
+	if (isnan(t) || isnan(p))
+	{
+		return;
+	}
+	const bool plausibel = t >= -40.0f && t <= 85.0f && p >= 30000.0f && p <= 110000.0f;
+	if (!plausibel)
+	{
+		debug_log_status(F("Messung"), String(F("BMP/BME280")),
+			String(F("unplausibel, verworfen: T=")) + String(t, 2) + F(" °C, p=") +
+			String(p / 100.0f, 2) + F(" hPa"));
+		t = p = h = NAN;
+	}
+}
+
 /*****************************************************************
  * read BMP280/BME280 sensor values                              *
  *****************************************************************/
@@ -4977,6 +5093,7 @@ static void fetchSensorBMX280()
 	auto t = bmx280.readTemperature();
 	auto p = bmx280.readPressure();
 	auto h = bmx280.readHumidity();
+	bmx280_verwerfe_unplausible(t, p, h);
 	if (isnan(t) || isnan(p))
 	{
 		// Haeufigste Ursache ist ein haengender I2C-Bus. Einmal entsperren,
@@ -4995,6 +5112,7 @@ static void fetchSensorBMX280()
 		t = bmx280.readTemperature();
 		p = bmx280.readPressure();
 		h = bmx280.readHumidity();
+		bmx280_verwerfe_unplausible(t, p, h);
 	}
 	if (isnan(t) || isnan(p))
 	{
@@ -5067,6 +5185,23 @@ static void appendBMX280Values(String &s)
 	}
 	debug_log_status(F("Senden"), String(FPSTR((bmx280.sensorID() == BME280_SENSOR_ID) ? SENSORS_BME280 : SENSORS_BMP280)),
 		String(F("Mittel aus ")) + String(avg_n_BMX280) + F(" Messungen"));
+}
+
+// Aussenluftfeuchte in den Datensatz schreiben (Feld outdoor_humidity, siehe
+// aussenfeuchte()). Ohne BME280-Feuchtewert bleibt der Eintrag weg.
+static void appendAussenfeuchte(String &s)
+{
+	bool korrigiert;
+	const float rh = aussenfeuchte(korrigiert);
+	if (rh < 0.0f)
+	{
+		return;
+	}
+	add_Value2Json(s, F("outdoor_humidity"), String(rh));
+	debug_log_status(F("Senden"), String(F("Aussenfeuchte")),
+		(korrigiert ? String(F("BME280-Dampfdruck bei DHT22-Temperatur: "))
+					: String(F("BME280-Wert unveraendert: "))) +
+			String(rh, 2) + F(" %"));
 }
 
 
@@ -8045,6 +8180,9 @@ void loop(void)
 			}
 			result = emptyString;
 		}
+		// Aussenluftfeuchte aus beiden Sensoren. Geht nur mit dem Datensatz an die
+		// optionalen Ziele (u. a. InfluxDB), nicht an sensor.community.
+		appendAussenfeuchte(data);
 		if (cfg::sht3x_read && (!sht3x_init_failed))
 		{
 			// getting temperature and humidity (optional)
