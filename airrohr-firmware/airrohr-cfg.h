@@ -111,6 +111,7 @@ enum ConfigShapeId {
 	Config_sensemap_id_bme280_pressure,
 	Config_sensemap_id_soil_humidity,
 	Config_sensemap_id_pump_state,
+	Config_sensemap_id_outdoor_humidity,
 	Config_send2custom,
 	Config_host_custom,
 	Config_url_custom,
@@ -212,6 +213,7 @@ static constexpr char CFG_KEY_SENSEMAP_ID_BME280_HUMIDITY[] PROGMEM = "sensemap_
 static constexpr char CFG_KEY_SENSEMAP_ID_BME280_PRESSURE[] PROGMEM = "sensemap_id_bme280_pressure";
 static constexpr char CFG_KEY_SENSEMAP_ID_SOIL_HUMIDITY[] PROGMEM = "sensemap_id_soil_humidity";
 static constexpr char CFG_KEY_SENSEMAP_ID_PUMP_STATE[] PROGMEM = "sensemap_id_pump_state";
+static constexpr char CFG_KEY_SENSEMAP_ID_OUTDOOR_HUMIDITY[] PROGMEM = "sensemap_id_outdoor_humidity";
 static constexpr char CFG_KEY_SEND2CUSTOM[] PROGMEM = "send2custom";
 static constexpr char CFG_KEY_HOST_CUSTOM[] PROGMEM = "host_custom";
 static constexpr char CFG_KEY_URL_CUSTOM[] PROGMEM = "url_custom";
@@ -316,6 +318,7 @@ static constexpr ConfigShapeEntry configShape[] PROGMEM = {
 	{ Config_Type_String, sizeof(cfg::sensemap_id_bme280_pressure)-1, CFG_KEY_SENSEMAP_ID_BME280_PRESSURE, cfg::sensemap_id_bme280_pressure },
 	{ Config_Type_String, sizeof(cfg::sensemap_id_soil_humidity)-1, CFG_KEY_SENSEMAP_ID_SOIL_HUMIDITY, cfg::sensemap_id_soil_humidity },
 	{ Config_Type_String, sizeof(cfg::sensemap_id_pump_state)-1, CFG_KEY_SENSEMAP_ID_PUMP_STATE, cfg::sensemap_id_pump_state },
+	{ Config_Type_String, sizeof(cfg::sensemap_id_outdoor_humidity)-1, CFG_KEY_SENSEMAP_ID_OUTDOOR_HUMIDITY, cfg::sensemap_id_outdoor_humidity },
 	{ Config_Type_Bool, 0, CFG_KEY_SEND2CUSTOM, &cfg::send2custom },
 	{ Config_Type_String, sizeof(cfg::host_custom)-1, CFG_KEY_HOST_CUSTOM, cfg::host_custom },
 	{ Config_Type_String, sizeof(cfg::url_custom)-1, CFG_KEY_URL_CUSTOM, cfg::url_custom },

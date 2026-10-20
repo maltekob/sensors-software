@@ -251,6 +251,10 @@ namespace cfg
 	char sensemap_id_bme280_pressure[LEN_SENSEMAP_ID];
 	char sensemap_id_soil_humidity[LEN_SENSEMAP_ID];
 	char sensemap_id_pump_state[LEN_SENSEMAP_ID];
+	// Fuer die berechnete Aussenluftfeuchte, siehe aussenfeuchte(). Die openSenseMap
+	// bekommt nicht den Datensatz, sondern eine eigene Liste aus Sensor-IDs - ohne
+	// einen eigenen Schluessel kaeme der Wert dort nicht an.
+	char sensemap_id_outdoor_humidity[LEN_SENSEMAP_ID];
 
 	char host_influx[LEN_HOST_INFLUX];
 	char url_influx[LEN_URL_INFLUX];
@@ -2516,6 +2520,7 @@ static void webserver_config_send_body_get(String &page_content)
 	add_form_input(page_content, Config_sensemap_id_bme280_pressure, F("BME280 Druck Sensor-ID"), LEN_SENSEMAP_ID - 1);
 	add_form_input(page_content, Config_sensemap_id_soil_humidity, F("Bodenfeuchte Sensor-ID"), LEN_SENSEMAP_ID - 1);
 	add_form_input(page_content, Config_sensemap_id_pump_state, F("Pumpenstatus Sensor-ID"), LEN_SENSEMAP_ID - 1);
+	add_form_input(page_content, Config_sensemap_id_outdoor_humidity, F("Außenluftfeuchte Sensor-ID"), LEN_SENSEMAP_ID - 1);
 
 	server.sendContent(page_content);
 	page_content = FPSTR(TABLE_TAG_CLOSE_BR);
@@ -3190,9 +3195,14 @@ static void webserver_values()
 		add_age_last_values(page_content);
 	}
 
+	// Hervorgehoben wird, worauf es beim Ablesen ankommt: die Feinstaubwerte und die
+	// Mittelwerte von Temperatur, Luftdruck, Bodenfeuchte und Aussenluftfeuchte. Die
+	// Luftfeuchte der beiden Sensoren bleibt bewusst normal - massgeblich ist dort der
+	// daraus berechnete Aussenwert.
 	auto add_table_pm_value = [&page_content](const __FlashStringHelper *sensor, const __FlashStringHelper *param, const float &value)
 	{
-		add_table_row_from_value(page_content, sensor, param, check_display_value(value, -1, 1, 0), F("µg/m³"));
+		add_table_row_from_value(page_content, sensor, param,
+			String(F("<b>")) + check_display_value(value, -1, 1, 0) + F("</b>"), F("<b>µg/m³</b>"));
 	};
 
 	auto add_table_nc_value = [&page_content](const __FlashStringHelper *sensor, const __FlashStringHelper *param, const float value)
@@ -3219,7 +3229,7 @@ static void webserver_values()
 	// nennt, auf wie vielen Messungen das Mittel beruht; gesendet wird das Mittel.
 	auto add_table_mean_value = [&page_content](const String &sensor, const __FlashStringHelper *param,
 		const float einzel, const float mittel, const uint8_t n, const unsigned decimals,
-		const float sentinel, const String &unit)
+		const float sentinel, const String &unit, const bool mittel_fett)
 	{
 		String name(param);
 		name += F(" (n=");
@@ -3232,11 +3242,24 @@ static void webserver_values()
 			add_table_row_from_value(page_content, sensor, name, F("-"), unit);
 			return;
 		}
+		// Messwert und Mittel nebeneinander. Die Einheit steht bei beiden, damit jede
+		// Angabe fuer sich lesbar ist - die Einheitenspalte bleibt deshalb leer.
 		String wert(einzel, decimals);
-		wert += F(" (Mittel ");
+		wert += ' ';
+		wert += unit;
+		wert += F(" - Av: ");
+		if (mittel_fett)
+		{
+			wert += F("<b>");
+		}
 		wert += String(mittel, decimals);
-		wert += F(")");
-		add_table_row_from_value(page_content, sensor, name, wert, unit);
+		wert += ' ';
+		wert += unit;
+		if (mittel_fett)
+		{
+			wert += F("</b>");
+		}
+		add_table_row_from_value(page_content, sensor, name, wert, emptyString);
 	};
 
 	server.sendContent(page_content);
@@ -3376,7 +3399,7 @@ static void webserver_values()
 			// Mittel und Streuung gleichermassen - nicht fuer den ADC-Rohwert. Der steht
 			// deshalb abgesetzt dahinter in eckigen Klammern.
 			String soil_text(last_value_SOIL_S[sensor_index], 1);
-			soil_text += F(" (Mittel ");
+			soil_text += F("&nbsp;% - Av: <b>");
 			soil_text += String(mean, 1);
 			// Aus einer einzelnen Messung laesst sich keine Streuung bilden - sie waere
 			// per Konstruktion 0,0 und taeuschte eine Genauigkeit vor, die nicht belegt
@@ -3386,8 +3409,7 @@ static void webserver_values()
 				soil_text += F(" &plusmn; ");
 				soil_text += String(stddev, 1);
 			}
-			soil_text += F(")");
-			soil_text += F("&nbsp;% [roh ");
+			soil_text += F("&nbsp;%</b> [roh ");
 			soil_text += String(last_value_SOIL_RAW[sensor_index]);
 			soil_text += F("]");
 			add_table_row_from_value(page_content, sensor_name, param_name, soil_text, emptyString);
@@ -3426,9 +3448,9 @@ static void webserver_values()
 	if (cfg::dht_read)
 	{
 		add_table_mean_value(String(FPSTR(SENSORS_DHT22)), FPSTR(INTL_TEMPERATURE),
-			single_DHT_T, last_value_DHT_T, avg_n_DHT, 1, -128.0f, unit_T);
+			single_DHT_T, last_value_DHT_T, avg_n_DHT, 1, -128.0f, unit_T, true);
 		add_table_mean_value(String(FPSTR(SENSORS_DHT22)), FPSTR(INTL_HUMIDITY),
-			single_DHT_H, last_value_DHT_H, avg_n_DHT, 1, -1.0f, "%");
+			single_DHT_H, last_value_DHT_H, avg_n_DHT, 1, -1.0f, "%", false);
 	}
 	if (cfg::htu21d_read)
 	{
@@ -3449,11 +3471,11 @@ static void webserver_values()
 	{
 		const char *const sensor_name = (bmx280.sensorID() == BME280_SENSOR_ID) ? SENSORS_BME280 : SENSORS_BMP280;
 		add_table_mean_value(String(FPSTR(sensor_name)), FPSTR(INTL_TEMPERATURE),
-			single_BMX280_T, last_value_BMX280_T, avg_n_BMX280, 1, -128.0f, unit_T);
+			single_BMX280_T, last_value_BMX280_T, avg_n_BMX280, 1, -128.0f, unit_T, true);
 		if (bmx280.sensorID() == BME280_SENSOR_ID)
 		{
 			add_table_mean_value(String(FPSTR(sensor_name)), FPSTR(INTL_HUMIDITY),
-				single_BME280_H, last_value_BME280_H, avg_n_BMX280, 1, -1.0f, "%");
+				single_BME280_H, last_value_BME280_H, avg_n_BMX280, 1, -1.0f, "%", false);
 			// Unmittelbar hinter die gemessene Feuchte, denn sie ist aus ihr abgeleitet
 			// (siehe aussenfeuchte()). Ohne Leerzeile, damit der Zusammenhang sichtbar
 			// bleibt; danach folgen die Druckwerte.
@@ -3463,11 +3485,11 @@ static void webserver_values()
 			{
 				add_table_value(F("Außenluft"),
 					korrigiert ? F("Luftfeuchte (BME280-Dampfdruck, DHT22-Temperatur)") : F("Luftfeuchte (BME280)"),
-					String(rh_aussen, 1), "%");
+					String(F("Av: <b>")) + String(rh_aussen, 1) + F("&nbsp;%</b>"), emptyString);
 			}
 		}
 		add_table_mean_value(String(FPSTR(sensor_name)), FPSTR(INTL_PRESSURE),
-			single_BMX280_P / 100.0f, last_value_BMX280_P / 100.0f, avg_n_BMX280, 2, -0.01f, unit_P);
+			single_BMX280_P / 100.0f, last_value_BMX280_P / 100.0f, avg_n_BMX280, 2, -0.01f, unit_P, true);
 		add_table_value(FPSTR(sensor_name), FPSTR(INTL_PRESSURE_AT_SEALEVEL), last_value_BMX280_P != -1.0f ? String(pressure_at_sealevel(last_value_BMX280_T, last_value_BMX280_P / 100.0f), 2) : "-", unit_P);
 		if (bmx280.sensorID() == BME280_SENSOR_ID)
 		{
@@ -7661,6 +7683,16 @@ static unsigned long sendDataToOptionalApis(const String &data)
 			debug_log_status(F("Senden"), F("opensensemap Bodenfeuchte"), String(mean, 2) + F(" %"));
 		}
 		addVal(cfg::sensemap_id_pump_state,        String(pump_active_since_last_report[0] || PUMP_STATE[0] ? 1 : 0));
+		{
+			// Berechneter Wert, deshalb nicht ueber addMeasured: Er traegt keinen
+			// Fehlwert, sondern ist entweder vorhanden oder gar nicht gebildet.
+			bool korrigiert;
+			const float rh_aussen = aussenfeuchte(korrigiert);
+			if (rh_aussen >= 0.0f)
+			{
+				addVal(cfg::sensemap_id_outdoor_humidity, String(rh_aussen, 2));
+			}
+		}
 
 		sensemap_data += "]";
 		if (first)
@@ -8076,6 +8108,22 @@ void loop(void)
 		if (cfg::dht_read)
 		{
 			fetchSensorDHT();
+		}
+		// Erst nach beiden Sensoren, denn der Wert braucht den Dampfdruck des BME280
+		// und die Temperatur des DHT22 aus derselben Runde.
+		if (cfg::bmx280_read && (!bmx280_init_failed))
+		{
+			bool korrigiert;
+			const float rh_aussen = aussenfeuchte(korrigiert);
+			if (rh_aussen >= 0.0f)
+			{
+				debug_log_value(String(F("Außenluft")),
+					korrigiert ? String(F("Luftfeuchte (Mittel berechnet)")) : String(F("Luftfeuchte (Mittel BME280)")),
+					String(rh_aussen, 2), F("%"));
+				// Trenner wie hinter den Sensorbloecken, damit der berechnete Wert nicht
+				// an den Beginn der naechsten Messrunde rutscht.
+				debug_outln_info(FPSTR(DBG_TXT_SEP));
+			}
 		}
 	}
 
