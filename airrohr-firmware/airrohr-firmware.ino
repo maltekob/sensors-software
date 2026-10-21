@@ -312,6 +312,12 @@ long int sample_count = 0;
 bool htu21d_init_failed = false;
 bool bmp_init_failed = false;
 bool bmx280_init_failed = false;
+// Rueckholungen des BMx280 seit dem Start und der letzte Befund dazu, fuer die
+// Statusseite (siehe bmx280_wiederherstellen()).
+unsigned long bmx280_rueckholungen = 0;
+String bmx280_letzter_befund;
+// Adresse, unter der der BMx280 zuletzt gefunden wurde, 0 = noch nie.
+uint8_t bmx280_adresse = 0;
 bool sht3x_init_failed = false;
 bool scd30_init_failed = false;
 bool dnms_init_failed = false;
@@ -3654,6 +3660,19 @@ static void webserver_status()
 	wifiStatus += '/';
 	wifiStatus += String(last_disconnect_reason);
 	add_table_row_from_value(page_content, F("WiFi"), wifiStatus);
+	if (cfg::bmx280_read && (bmx280_rueckholungen || bmx280_init_failed))
+	{
+		String bmx(bmx280_init_failed ? F("nicht gefunden") : F("in Betrieb"));
+		bmx += F(", ");
+		bmx += String(bmx280_rueckholungen);
+		bmx += (bmx280_rueckholungen == 1) ? F(" Rückholung") : F(" Rückholungen");
+		if (bmx280_letzter_befund.length())
+		{
+			bmx += F(", zuletzt ");
+			bmx += bmx280_letzter_befund;
+		}
+		add_table_row_from_value(page_content, F("BMx280"), bmx);
+	}
 
 	if (last_update_returncode != 0)
 	{
@@ -5071,11 +5090,11 @@ static void fetchSensorSCD30(String &s)
 }
 
 // Messbereich des BMP280/BME280 laut Datenblatt: -40...85 °C, 300...1100 hPa,
-// 0...100 %. Ein unterversorgter Sensor liefert eingefrorene Registerinhalte, die
-// als gueltige Zahlen durchgehen - am 17./18.10.2026 einen Tag lang -141,86 °C,
-// 100 % und 591,5 hPa (siehe BME280-AUSFALL.md). Solche Werte werden wie eine
-// fehlgeschlagene Messung behandelt und gehen weder in den Mittelwert noch an
-// einen Server.
+// 0...100 %. Werte ausserhalb werden wie eine fehlgeschlagene Messung behandelt
+// und gehen weder in den Mittelwert noch an einen Server. Die eingefrorenen
+// Werte vom 17./18. und 20.10.2026 (-141,86 °C, 591,5 hPa, 100 %) stammten aus
+// Uebertragungen ohne Daten; die erkennt seit dem 21.10.2026 schon der Treiber
+// (siehe BME280-AUSFALL.md). Diese Pruefung bleibt als zweite Sicherung.
 static void bmx280_verwerfe_unplausible(float &t, float &p, float &h)
 {
 	// Die Feuchte zuerst und fuer sich: Sie stammt aus eigenen Registern, ein
@@ -5117,23 +5136,17 @@ static void fetchSensorBMX280()
 	bmx280_verwerfe_unplausible(t, p, h);
 	if (isnan(t) || isnan(p))
 	{
-		// Haeufigste Ursache ist ein haengender I2C-Bus. Einmal entsperren,
-		// neu konfigurieren und erneut messen, bevor aufgegeben wird.
-		debug_outln_verbose(F("BMx280: Messung fehlgeschlagen, entsperre I2C-Bus"));
-		i2c_bus_entsperren();
-		delay(5);
-		bmx280.setSampling(
-			BMX280::MODE_FORCED,
-			BMX280::SAMPLING_X1,
-			BMX280::SAMPLING_X1,
-			BMX280::SAMPLING_X1);
-		delay(20);
-		bmx280.takeForcedMeasurement();
-		delay(10);
-		t = bmx280.readTemperature();
-		p = bmx280.readPressure();
-		h = bmx280.readHumidity();
-		bmx280_verwerfe_unplausible(t, p, h);
+		// Messung gescheitert oder unplausibel: Bus freigeben, Sensor neu
+		// aufsetzen und einmal neu messen.
+		if (bmx280_wiederherstellen(F("Messung gescheitert")))
+		{
+			bmx280.takeForcedMeasurement();
+			delay(10);
+			t = bmx280.readTemperature();
+			p = bmx280.readPressure();
+			h = bmx280.readHumidity();
+			bmx280_verwerfe_unplausible(t, p, h);
+		}
 	}
 	if (isnan(t) || isnan(p))
 	{
@@ -7195,40 +7208,173 @@ static void init_display()
  * Init BMP280/BME280                                            *
  *****************************************************************/
 /*****************************************************************
- * I2C-Bus entsperren                                            *
- * Ein Slave, der eine Uebertragung nicht abschliessen konnte,   *
- * haelt SDA fest und blockiert damit den gesamten Bus. Das      *
- * normierte Verfahren dagegen: SCL neunmal takten, damit der    *
- * Slave sein angefangenes Byte beenden kann, dann eine saubere  *
- * STOP-Bedingung erzeugen. Dauert unter einer Millisekunde.     *
- *                                                               *
- * Bewusst KEIN Durchlauf durch den Adressraum: Bei einer Clock- *
- * Stretch-Grenze von 150 ms koennte das den loop() bis zu 19 s  *
- * blockieren, womit Webserver und OTA unerreichbar werden.      *
+ * I2C-Bus freigeben                                             *
  *****************************************************************/
-static void i2c_bus_entsperren()
+// Befund von i2c_bus_entsperren(), als Bitmaske.
+static constexpr uint8_t I2C_SDA_WAR_LOW = 0x01;
+static constexpr uint8_t I2C_SCL_WAR_LOW = 0x02;
+static constexpr uint8_t I2C_BLEIBT_BLOCKIERT = 0x80;
+
+// Eine I2C-Leitung so bedienen wie der Wire-Treiber des ESP8266-Kerns:
+// High heisst loslassen (Eingang mit Pull-up), Low heisst Ausgang einschalten.
+// Das Ausgangsregister des Pins muss dabei Low enthalten - siehe unten.
+static void i2c_leitung(const uint8_t pin, const bool high)
 {
-	pinMode(I2C_PIN_SCL, OUTPUT_OPEN_DRAIN);
+	pinMode(pin, high ? INPUT_PULLUP : OUTPUT_OPEN_DRAIN);
+	delayMicroseconds(5);
+}
+
+/*****************************************************************
+ * Haelt ein Slave SDA fest, weil er eine Uebertragung nicht      *
+ * abschliessen konnte, blockiert er den ganzen Bus. Der Wire-    *
+ * Treiber des ESP8266 taktet dann nicht von selbst: er bricht    *
+ * jede Uebertragung mit "Bus belegt" ab.                         *
+ *                                                               *
+ * Verfahren wie in der I2C-Spezifikation (UM10204, 3.1.16) und   *
+ * in Linux (i2c_generic_scl_recovery): bis zu zehn Takte, jeder  *
+ * mit anschliessendem STOP-Versuch. Laesst der Slave SDA los,    *
+ * steigt SDA bei hohem SCL - das ist die STOP-Bedingung, und er  *
+ * kehrt in den Ruhezustand zurueck. Haelt er SDA noch, bekommt   *
+ * er den naechsten Takt. Dauert unter einer Millisekunde.        *
+ *                                                               *
+ * Die Fassung vom 11.10.2026 hatte zwei Fehler, die den Sensor   *
+ * bis zum naechsten Abschalten der Versorgung lahmlegten:        *
+ *                                                               *
+ * 1. Sie endete mit digitalWrite(SDA/SCL, HIGH). Damit stand das *
+ *    Ausgangsregister beider Pins auf High. Der Wire-Treiber     *
+ *    zieht eine Leitung aber auf Low, indem er nur den Ausgang   *
+ *    einschaltet (GPES), und verlaesst sich darauf, dass das      *
+ *    Register Low enthaelt; pinMode() und Wire.begin() setzen es *
+ *    nicht zurueck. Danach konnte der ESP8266 keinen einzigen    *
+ *    Takt mehr erzeugen - jede Messung lieferte -141,86 Grad,    *
+ *    jede weitere Entsperrung endete genauso.                    *
+ * 2. Die STOP-Bedingung wurde ohne vorheriges SCL-Low erzeugt.   *
+ *    Ein Slave, der gerade ein Byte quittiert, haelt SDA dann     *
+ *    weiter fest, und neun Takte bringen ihn genau wieder in     *
+ *    diese Quittung.                                             *
+ *                                                               *
+ * Rueckgabe: Befund als Bitmaske, 0 = Bus war und ist frei.      *
+ *****************************************************************/
+static uint8_t i2c_bus_entsperren()
+{
+	uint8_t befund = 0;
 	pinMode(I2C_PIN_SDA, INPUT_PULLUP);
-	for (uint8_t i = 0; i < 9; i++)
-	{
-		digitalWrite(I2C_PIN_SCL, LOW);
-		delayMicroseconds(10);
-		digitalWrite(I2C_PIN_SCL, HIGH);
-		delayMicroseconds(10);
-	}
-	// STOP-Bedingung: SDA steigt, waehrend SCL hoch ist
-	pinMode(I2C_PIN_SDA, OUTPUT_OPEN_DRAIN);
+	pinMode(I2C_PIN_SCL, INPUT_PULLUP);
+	// Ausgangsregister auf Low. Die Pins sind Eingaenge, auf dem Bus aendert
+	// sich dadurch nichts.
 	digitalWrite(I2C_PIN_SDA, LOW);
+	digitalWrite(I2C_PIN_SCL, LOW);
 	delayMicroseconds(10);
-	digitalWrite(I2C_PIN_SCL, HIGH);
-	delayMicroseconds(10);
-	digitalWrite(I2C_PIN_SDA, HIGH);
-	delayMicroseconds(10);
+	if (digitalRead(I2C_PIN_SDA) == LOW)
+	{
+		befund |= I2C_SDA_WAR_LOW;
+	}
+	if (digitalRead(I2C_PIN_SCL) == LOW)
+	{
+		befund |= I2C_SCL_WAR_LOW;
+	}
+
+	for (uint8_t takt = 0; takt < 10; takt++)
+	{
+		i2c_leitung(I2C_PIN_SCL, false);
+		i2c_leitung(I2C_PIN_SDA, false);
+		i2c_leitung(I2C_PIN_SCL, true);
+		i2c_leitung(I2C_PIN_SDA, true); // STOP, sofern der Slave SDA loslaesst
+		if (digitalRead(I2C_PIN_SDA) == HIGH && digitalRead(I2C_PIN_SCL) == HIGH)
+		{
+			break;
+		}
+	}
+	if (digitalRead(I2C_PIN_SDA) == LOW || digitalRead(I2C_PIN_SCL) == LOW)
+	{
+		befund |= I2C_BLEIBT_BLOCKIERT;
+	}
 
 	Wire.begin(I2C_PIN_SDA, I2C_PIN_SCL);
 	Wire.setClock(100000);
 	Wire.setClockStretchLimit(150000);
+	return befund;
+}
+
+// Klartext zum Fehlercode des BMx280-Treibers (siehe BMX280::i2cFehler()).
+static String i2c_fehlertext(const uint8_t code)
+{
+	switch (code)
+	{
+	case 0:
+		return F("kein Übertragungsfehler");
+	case 2:
+		return F("Sensor quittiert seine Adresse nicht");
+	case 3:
+		return F("Sensor quittiert Daten nicht");
+	case 4:
+		return F("Bus belegt, SDA bei Übertragungsbeginn Low");
+	case 5:
+		return F("zu wenige Bytes empfangen");
+	default:
+		return String(F("Übertragungsfehler ")) + String(code);
+	}
+}
+
+/*****************************************************************
+ * BMx280 zurueckholen: Bus freigeben, dann vollstaendig neu      *
+ * initialisieren (Kennung, Soft-Reset, Kalibrierdaten, Mess-     *
+ * modus). Ein blosses setSampling() wie bisher genuegt nicht:    *
+ * Bei gestoertem Bus scheitert jeder Schreibzugriff, und eine    *
+ * beim Start falsch gelesene Kennung bliebe bis zum Neustart.    *
+ * Der Befund steht im Protokoll und auf der Statusseite.         *
+ *****************************************************************/
+static bool bmx280_wiederherstellen(const __FlashStringHelper *anlass)
+{
+	const uint8_t fehler = bmx280.i2cFehler();
+	const uint8_t bus = i2c_bus_entsperren();
+	bool ok = false;
+	if (bmx280_adresse != 0)
+	{
+		ok = initBMX280(bmx280_adresse);
+	}
+	if (!ok)
+	{
+		ok = initBMX280(bmx280_default_i2c_address) || initBMX280(bmx280_alternate_i2c_address);
+	}
+	bmx280_init_failed = !ok;
+	++bmx280_rueckholungen;
+
+	String befund(anlass);
+	befund += F(": ");
+	befund += i2c_fehlertext(fehler);
+	if (bus & I2C_SDA_WAR_LOW)
+	{
+		befund += F(", SDA war Low");
+	}
+	if (bus & I2C_SCL_WAR_LOW)
+	{
+		befund += F(", SCL war Low");
+	}
+	if (bus & I2C_BLEIBT_BLOCKIERT)
+	{
+		befund += F(", Bus bleibt blockiert");
+	}
+	befund += ok ? F(" - Sensor wieder bereit") : F(" - Sensor antwortet nicht");
+	debug_log_status(F("Messung"), String(F("BMP/BME280")), befund);
+	bmx280_letzter_befund = timeStampString() + F(" ") + befund;
+	return ok;
+}
+
+// Sucht einen nicht gefundenen BMx280 im Betrieb erneut, hoechstens einmal je
+// Minute. Bisher blieb ein Fehlschlag beim Start bis zum naechsten Neustart
+// bestehen, auch wenn der Sensor laengst wieder antwortete.
+static void bmx280_erneut_suchen()
+{
+	static unsigned long letzte_suche = 0;
+	static bool schon_gesucht = false;
+	if (schon_gesucht && (millis() - letzte_suche) < 60000UL)
+	{
+		return;
+	}
+	schon_gesucht = true;
+	letzte_suche = millis();
+	bmx280_wiederherstellen(F("Erneute Suche"));
 }
 
 
@@ -7238,6 +7384,7 @@ static bool initBMX280(char addr)
 
 	if (bmx280.begin(addr))
 	{
+		bmx280_adresse = addr;
 		debug_outln_info(FPSTR(DBG_TXT_FOUND));
 		bmx280.setSampling(
 			BMX280::MODE_FORCED,
@@ -7498,9 +7645,22 @@ static void powerOnTestSensors()
 		// fehl, obwohl der Sensor kurz darauf sauber antwortet. Da ein
 		// Fehlschlag hier bis zum naechsten Neustart latcht, mehrfach versuchen.
 		bool bmx280_gefunden = false;
+		// Den Bus vor der Suche freigeben: Ein Software-Neustart schaltet den
+		// Sensor nicht ab, ein angefangenes Byte haelt er also ueber den Neustart
+		// hinweg fest.
+		const uint8_t bus = i2c_bus_entsperren();
+		if (bus != 0)
+		{
+			debug_log_status(F("Start"), String(F("I2C-Bus")),
+				String(F("war blockiert, freigegeben (Befund ")) + String(bus, HEX) + F(")"));
+		}
 		for (uint8_t versuch = 0; versuch < 10 && !bmx280_gefunden; versuch++)
 		{
-			if (versuch) delay(100);
+			if (versuch)
+			{
+				delay(100);
+				i2c_bus_entsperren();
+			}
 			bmx280_gefunden = initBMX280(bmx280_default_i2c_address) || initBMX280(bmx280_alternate_i2c_address);
 		}
 		if (!bmx280_gefunden) {
@@ -7808,6 +7968,13 @@ void setup(void)
 
 	init_config(); 
 
+	// Ausgangsregister der I2C-Pins auf Low, bevor der Wire-Treiber sie
+	// uebernimmt (Begruendung bei i2c_bus_entsperren()). Ein Software-Neustart
+	// setzt sie nicht zuverlaessig zurueck.
+	pinMode(I2C_PIN_SDA, INPUT_PULLUP);
+	pinMode(I2C_PIN_SCL, INPUT_PULLUP);
+	digitalWrite(I2C_PIN_SDA, LOW);
+	digitalWrite(I2C_PIN_SCL, LOW);
 	Wire.begin(I2C_PIN_SDA, I2C_PIN_SCL);
 
 if (cfg::npm_read)
@@ -8101,9 +8268,16 @@ void loop(void)
 		{
 			fetchSensorSoil();
 		}
-		if (cfg::bmx280_read && (!bmx280_init_failed))
+		if (cfg::bmx280_read)
 		{
-			fetchSensorBMX280();
+			if (bmx280_init_failed)
+			{
+				bmx280_erneut_suchen();
+			}
+			if (!bmx280_init_failed)
+			{
+				fetchSensorBMX280();
+			}
 		}
 		if (cfg::dht_read)
 		{
