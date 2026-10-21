@@ -91,12 +91,19 @@ public:
 
   uint32_t sensorID(void) { return _sensorID; }
 
+  // Erster I2C-Fehler seit Beginn der laufenden Messung (takeForcedMeasurement)
+  // bzw. Initialisierung: 0 = keiner, 2 = Adresse nicht quittiert, 3 = Daten
+  // nicht quittiert, 4 = Bus belegt (SDA bei Uebertragungsbeginn Low) - jeweils
+  // die Rueckgabe von Wire.endTransmission() -, 5 = zu wenige Bytes empfangen.
+  uint8_t i2cFehler(void) const { return _ersterFehler; }
+
 protected:
   TwoWire *_wire; //!< pointer to a TwoWire object
   void readCoefficients(void);
   bool isReadingCalibration(void);
 
   void write8(uint8_t reg, uint8_t value);
+  bool requestRegister(uint8_t reg, uint8_t n);
   uint8_t read8(uint8_t reg);
   uint32_t read24(uint8_t reg);
   uint16_t read16_LE(uint8_t reg); // little endian
@@ -129,6 +136,9 @@ protected:
   int8_t dig_H6;  ///< humidity compensation value
 
   uint8_t _i2caddr;  //!< I2C addr for the TwoWire interface
+  uint8_t _i2cFehler = 0;    //!< Fehler des laufenden Lesevorgangs
+  uint8_t _ersterFehler = 0; //!< erster Fehler der Messung, siehe i2cFehler()
+  void fehler(uint8_t code) { _i2cFehler = code; if (!_ersterFehler) _ersterFehler = code; }
   /**************************************************************************/
   /*!
       @brief  config register
