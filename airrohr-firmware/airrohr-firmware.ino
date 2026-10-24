@@ -3686,7 +3686,13 @@ static void webserver_status()
 			const __FlashStringHelper *logger = loggerDescription(i);
 			if (logger)
 			{
-				add_table_row_from_value(page_content, logger, String(loggerConfigs[i].errors));
+				String fehler(loggerConfigs[i].errors);
+				if (ziel_ausgesetzt(i))
+				{
+					fehler += F(", ausgesetzt ");
+					fehler += ziel_pause_text(i);
+				}
+				add_table_row_from_value(page_content, logger, fehler);
 			}
 		}
 	}
@@ -4362,6 +4368,113 @@ static WiFiClient *getNewLoggerWiFiClient(const LoggerEntry logger)
 }
 
 /*****************************************************************
+ * Aussetzen bei Serverausfall                                   *
+ *****************************************************************/
+// Antwortet ein Ziel gar nicht, wartet sendData() bei jedem Versuch die volle
+// Zeitgrenze von 20 s ab, und so lange stehen Messung und Weboberflaeche still.
+// Ein Ziel, das zweimal in Folge nicht antwortet, wird deshalb ausgesetzt: zuerst
+// fuer 5 Minuten, nach jedem weiteren vergeblichen Versuch doppelt so lange,
+// hoechstens 60 Minuten. Die eigene InfluxDB pausiert hoechstens 5 Minuten, damit
+// Grafana nach einer Stoerung schnell wieder Daten bekommt. Antwortet der Server,
+// auch mit einer Fehlermeldung wie HTTP 500, endet die Pause sofort - eine Antwort
+// kostet keine Wartezeit. Fehlschlaege bei getrenntem WLAN zaehlen nicht, das ist
+// kein Ausfall des Servers. Waehrend einer Pause gehen die Messwerte fuer dieses
+// Ziel verloren; zwischenspeichern kann das Geraet sie nicht.
+constexpr uint8_t ZIEL_VERSUCHE_BIS_PAUSE = 2;
+constexpr unsigned long ZIEL_PAUSE_ERSTE_MS = 5UL * 60UL * 1000UL;
+constexpr unsigned long ZIEL_PAUSE_HOECHSTENS_MS = 60UL * 60UL * 1000UL;
+constexpr unsigned long ZIEL_PAUSE_HOECHSTENS_INFLUX_MS = 5UL * 60UL * 1000UL;
+
+struct ZielPause
+{
+	uint8_t ohne_antwort;    // Versuche ohne Antwort in Folge, solange keine Pause lief
+	unsigned long beginn_ms; // Beginn der laufenden oder letzten Pause
+	unsigned long dauer_ms;  // Laenge der laufenden oder letzten Pause, 0 = keine
+	unsigned long zyklus;    // count_sends + 1 beim letzten Versuch ohne Antwort, 0 = keiner
+};
+static ZielPause ziel_pause[LoggerCount];
+
+static bool ziel_ausgesetzt(const unsigned i)
+{
+	return ziel_pause[i].dauer_ms && (millis() - ziel_pause[i].beginn_ms) < ziel_pause[i].dauer_ms;
+}
+
+// "bis 15:42 Uhr", solange die Uhr nicht gestellt ist "für 37 min"
+static String ziel_pause_text(const unsigned i)
+{
+	const unsigned long vergangen = millis() - ziel_pause[i].beginn_ms;
+	const unsigned long rest_s = vergangen < ziel_pause[i].dauer_ms ? (ziel_pause[i].dauer_ms - vergangen + 999UL) / 1000UL : 0UL;
+	String text;
+	if (timeIsSynced())
+	{
+		text = F("bis ");
+		text += timeOfDayStringIn(rest_s);
+		text += F(" Uhr");
+	}
+	else
+	{
+		text = F("für ");
+		text += String((rest_s + 59UL) / 60UL);
+		text += F(" min");
+	}
+	return text;
+}
+
+// true, wenn das Ziel jetzt nicht angesprochen wird
+static bool ziel_ueberspringen(const LoggerEntry logger)
+{
+	if (ziel_ausgesetzt(logger))
+	{
+		debug_log_status(F("Senden"), String(loggerDescription(logger)), String(F("ausgesetzt ")) + ziel_pause_text(logger));
+		return true;
+	}
+	// sensor.community bekommt je Sensor eine eigene Sendung. Blieb in diesem
+	// Messzyklus schon eine ohne Antwort, die uebrigen nicht auch noch abwarten.
+	if (ziel_pause[logger].zyklus == count_sends + 1)
+	{
+		debug_log_status(F("Senden"), String(loggerDescription(logger)), F("übersprungen, in diesem Messzyklus schon ohne Antwort"));
+		return true;
+	}
+	return false;
+}
+
+// Ergebnis eines Versuchs auswerten; result wie von http.POST(), kleiner 0 = keine Antwort
+static void ziel_ergebnis(const LoggerEntry logger, const int result)
+{
+	ZielPause &p = ziel_pause[logger];
+	if (result > 0)
+	{
+		if (p.dauer_ms)
+		{
+			debug_log_status(F("Senden"), String(loggerDescription(logger)), F("antwortet wieder, Pause beendet"));
+		}
+		p.ohne_antwort = 0;
+		p.dauer_ms = 0;
+		p.zyklus = 0;
+		return;
+	}
+	if (result == 0 || WiFi.status() != WL_CONNECTED)
+	{
+		return;
+	}
+	p.zyklus = count_sends + 1;
+	// Nach einer Pause genuegt ein vergeblicher Versuch fuer die naechste, laengere Pause.
+	if (!p.dauer_ms && ++p.ohne_antwort < ZIEL_VERSUCHE_BIS_PAUSE)
+	{
+		return;
+	}
+	const unsigned long hoechstens = (logger == LoggerInflux) ? ZIEL_PAUSE_HOECHSTENS_INFLUX_MS : ZIEL_PAUSE_HOECHSTENS_MS;
+	p.dauer_ms = p.dauer_ms ? p.dauer_ms * 2UL : ZIEL_PAUSE_ERSTE_MS;
+	if (p.dauer_ms > hoechstens)
+	{
+		p.dauer_ms = hoechstens;
+	}
+	p.beginn_ms = millis();
+	p.ohne_antwort = 0;
+	debug_log_status(F("Senden"), String(loggerDescription(logger)), String(F("keine Antwort, ausgesetzt ")) + ziel_pause_text(logger));
+}
+
+/*****************************************************************
  * send data to rest api                                         *
  *****************************************************************/
 static unsigned long sendData(const LoggerEntry logger, const String &data, const int pin, const char *host, const char *url)
@@ -4370,6 +4483,11 @@ static unsigned long sendData(const LoggerEntry logger, const String &data, cons
 	unsigned long start_send = millis();
 	const __FlashStringHelper *contentType;
 	int result = 0;
+
+	if (ziel_ueberspringen(logger))
+	{
+		return millis() - start_send;
+	}
 
 	String s_Host(FPSTR(host));
 	String s_url(FPSTR(url));
@@ -4439,6 +4557,7 @@ static unsigned long sendData(const LoggerEntry logger, const String &data, cons
 		loggerConfigs[logger].errors++;
 		last_sendData_returncode = result;
 	}
+	ziel_ergebnis(logger, result);
 
 	return millis() - start_send;
 }

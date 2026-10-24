@@ -483,6 +483,24 @@ String timeOfDayString() {
 	return String(buf);
 }
 
+// Ortszeit in seconds Sekunden als "HH:MM", etwa fuer das Ende einer Sendepause. Die
+// Sommerzeitregel gilt fuer den Zielzeitpunkt, damit die Angabe auch stimmt, wenn
+// dazwischen die Uhr umgestellt wird.
+String timeOfDayStringIn(uint32_t seconds) {
+	if (!timeIsSynced()) {
+		return String(F("--:--"));
+	}
+	const time_t then = time(nullptr) + (time_t)seconds;
+	struct tm utc;
+	gmtime_r(&then, &utc);
+	const time_t shifted = then + (isCentralEuropeanSummerTime(utc) ? 7200 : 3600);
+	struct tm local;
+	gmtime_r(&shifted, &local);
+	char buf[8];
+	snprintf_P(buf, sizeof(buf), PSTR("%02d:%02d"), local.tm_hour, local.tm_min);
+	return String(buf);
+}
+
 void debug_log_value(const __FlashStringHelper* sensor, const __FlashStringHelper* param, const String& value, const __FlashStringHelper* unit) {
 	debug_level_check(DEBUG_MIN_INFO);
 	// Uhrzeit vorweg, damit sich eine Protokollzeile einem Vorgang zuordnen laesst -

@@ -186,6 +186,7 @@ extern void debug_log_status(const __FlashStringHelper* category, const String& 
 extern bool timeIsSynced();
 extern String timeStampString();   // "19.10.2026 13:05:42 MESZ"
 extern String timeOfDayString();   // "13:05:42"
+extern String timeOfDayStringIn(uint32_t seconds);   // Ortszeit in seconds Sekunden, "13:42"
 
 
 extern bool SDS_checksum_valid(const uint8_t (&data)[8]);
