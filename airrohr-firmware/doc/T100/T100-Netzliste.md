@@ -1,7 +1,20 @@
-# T100 — Netzliste und Kabelsatz (Stand 24.10.2026 — `-X7` in der 230-V-Kammer, Abgleich aller Pläne)
+# T100 — Netzliste und Kabelsatz (Stand 24.10.2026 abends — LAN-Farben neu, Abgleich mit dem Foto)
 
-> **Geändert am 24.10.:** Der Mini-Wago `-X7` (+3,3 V der Bodensensoren) sitzt
-> in der **230-V-Kammer** auf den Hebeln von Wago L und N, nicht mehr im Feld
+> **Geändert am 24.10., abends** (Malte, mit Foto der gebauten T100):
+> * **LAN-Kabel:** GND **braun**, +3,3 V **orange**, Signal Sensor A **blau**,
+>   Signal Sensor B **grün**; alle weiß-gestreiften Adern sind Reserve.
+> * **In der T100 sind die 3,3-V-Adern zu `-X7` rot:** `W16` und die neuen
+>   Zuleitungen `W17`/`W18`, die kurz hinter `CLMP_3K` an die orangen
+>   LAN-Adern anschließen.
+> * **`-X7` ist ein Wago 221, 5-polig**, rechts neben dem 12-V-Netzteil; Pol 1 frei.
+> * **Am Relais** liegt die Einspeisung `W2` mit der Brücke `W3` an `COM2`
+>   (Zwillingshülse), die Brücke geht nach `COM1`. Ausgänge wie bisher: `NO1`
+>   rot, `NO2` schwarz.
+> Nicht alle Farben folgen der Regel „3,3 V rot, GND schwarz" — Relais, BME280
+> und Kanalwahl bleiben, wie sie gebaut sind.
+
+> **Geändert am 24.10.:** Der Wago `-X7` (+3,3 V der Bodensensoren) sitzt
+> in der **230-V-Kammer** (laut Foto rechts neben dem 12-V-Netzteil, nicht auf den Hebeln von Wago L und N), nicht mehr im Feld
 > `WAGO_M` auf der Etage. Die Schnittlängen der drei Adern zu ihm (155 / 145 /
 > 125 mm) standen schon richtig, nur der Zielort nicht. Ältere Abschnitte sind
 > Verlauf; gültig ist der Nachtrag 24.10. am Ende.
@@ -24,23 +37,25 @@ können nicht auseinanderlaufen.
 | **12-V-Einspeisung** | `W2` | 12-V-Netzteil → Relais COM1, nur noch die Plusader | 1 | 120 mm | 0,5 mm² flexibel |
 | **Drahtbrücke am Relais** | `W3` | Relais COM1 → Relais COM2 | 1 | nachmessen | 0,5 mm² flexibel |
 | **Strang E — 5-V-Einspeisung** | `W4` | 5-V-Netzteil → NodeMCU VIN und GND | 2 | 100…105 mm | AWG28 Rainbow-Flachband |
-| **Stichleitung Sensorversorgung** | `W16` | NodeMCU D-Leiste Pos 15 (3V3) → Mini-Wago 3,3 V der Bodensensoren | 1 | 125 mm | AWG28 Rainbow-Flachband |
+| **Stichleitung Sensorversorgung** | `W16` | NodeMCU D-Leiste Pos 15 (3V3) → `-X7`, 3,3 V der Bodensensoren | 1 | 125 mm | AWG28 Rainbow-Flachband |
+| **3,3-V-Zuleitung LAN 1. OG** | `W17` | Übergang an der LAN-Ader 1. OG → `-X7` in der 230-V-Kammer | 1 | 155 mm | Litze rot |
+| **3,3-V-Zuleitung LAN 2. OG** | `W18` | Übergang an der LAN-Ader 2. OG → `-X7` in der 230-V-Kammer | 1 | 145 mm | Litze rot |
 | **Strang A1 — Analogader** | `W10` | NodeMCU A0 und GND → Multiplexer Z und VEE | 3 | 60…75 mm | AWG28 Rainbow-Flachband |
 | **Strang A2 — Kanalwahl** | `W11` | NodeMCU D0 / D6 / D8 / 3V3 / GND → Multiplexer S0 / S1 / S2 / VCC / GND | 5 | 60 mm | AWG28 Rainbow-Flachband |
 | **Strang B — Relaissteuerung** | `W12` | NodeMCU D5 / D7 / 3V3 / GND → Relais-Steuerleiste | 4 | 100…115 mm | AWG28 Rainbow-Flachband |
 | **Strang C — I²C zum BME280** | `W13` | NodeMCU D3 / D4 / 3V3 / GND → BME280 im Zuluftkanal | 4 | 245…255 mm | AWG28 Rainbow-Flachband |
 | **Strang D — Feinstaubsensor** | `W14` | SDS011 → NodeMCU, beide Leisten | 4 | 120…125 mm | Originalkabel des SDS011, gekürzt |
 | **Ventilkabel zur Ventil-Dose** | `W6` | Relais-Schraubklemmen und 12-V-Netzteil → Ventil-Dose, rund 1,5 m | 3 | innen 60…135 mm + 1,5 m im Schlauch | 3 × 0,5 mm², ohne grüngelb, flexibel, Außen-ø ≤ 5,5 — im Schutzschlauch NW17 |
-| **LAN 1. OG** | `W7` | Verteilerdose 1. OG → Multiplexer Y0/Y1/GND und Mini-Wago `-X7` in der 230-V-Kammer | 8 | innen 60…155 mm, Mantel messen | CAT, im Schutzschlauch bis zur Ventil-Dose |
-| **LAN 2. OG** | `W8` | Verteilerdose 2. OG → Multiplexer Y2/Y3/VEE und Mini-Wago `-X7` in der 230-V-Kammer | 8 | innen 60…145 mm, Mantel messen | CAT, im Schutzschlauch bis zur Ventil-Dose |
+| **LAN 1. OG** | `W7` | Verteilerdose 1. OG → Multiplexer Y0/Y1/GND und über `W17` an `-X7` | 8 | innen 60…70 mm, Mantel messen | CAT, im Schutzschlauch bis zur Ventil-Dose |
+| **LAN 2. OG** | `W8` | Verteilerdose 2. OG → Multiplexer Y2/Y3/VEE und über `W18` an `-X7` | 8 | innen 60…75 mm, Mantel messen | CAT, im Schutzschlauch bis zur Ventil-Dose |
 | **Sensorleitung** | `W20` | Verteilerdose 1. OG → Bodenfeuchtesensor 1 | 3 | nachmessen | 3-adrig flexibel, ≤ 2 m |
 | **Sensorleitung** | `W21` | Verteilerdose 1. OG → Bodenfeuchtesensor 2 | 3 | nachmessen | 3-adrig flexibel, ≤ 2 m |
 | **Sensorleitung** | `W22` | Verteilerdose 2. OG → Bodenfeuchtesensor 3 | 3 | nachmessen | 3-adrig flexibel, ≤ 2 m |
 | **Sensorleitung** | `W23` | Verteilerdose 2. OG → Bodenfeuchtesensor 4 | 3 | nachmessen | 3-adrig flexibel, ≤ 2 m |
 
-**62 Adern, davon 39 selbst gecrimpte Dupont-Kontakte** — mit Verschnitt 50 Stück
-einplanen. `W9` ist neu vergeben (Primärleitungen der Netzteile); `W15` und `W17`…`W19`
-bleiben als Lücke frei.
+**64 Adern, davon 39 selbst gecrimpte Dupont-Kontakte** — mit Verschnitt 50 Stück
+einplanen. `W9` ist neu vergeben (Primärleitungen der Netzteile); `W17`/`W18` sind seit
+dem 24.10. die roten 3,3-V-Zuleitungen; `W15` und `W19` bleiben als Lücke frei.
 
 ## 2. Netzliste
 
@@ -52,11 +67,13 @@ bleiben als Lücke frei.
 | Primärleitungen der Netzteile | `W9` | N | blau | — | 65 mm | Wago N (230 V), 3-polig, Pol 2 — *11 mm abisoliert* | 12-V-Netzteil — Klemme L/N, Pin 2 (N) — *Aderendhülse 0,75/8* |
 | Primärleitungen der Netzteile | `W9` | L | braun | — | 85 mm | Wago L (230 V), 3-polig, Pol 3 — *11 mm abisoliert* | 5-V-Netzteil — Eingang 230 V, L — *gelötet* |
 | Primärleitungen der Netzteile | `W9` | N | blau | — | 105 mm | Wago N (230 V), 3-polig, Pol 3 — *11 mm abisoliert* | 5-V-Netzteil — Eingang 230 V, N — *gelötet* |
-| 12-V-Einspeisung | `W2` | +12V | gelb | — | 120 mm | 12-V-Netzteil — Klemme −/+, Pin 1 (+12 V) — *Aderendhülse 0,5/8* | Doppelrelais — Schraubklemmen, Pin 2 (COM1) — *Aderendhülse 0,5/8* |
-| Drahtbrücke am Relais | `W3` | +12V | gelb | — | messen | Doppelrelais — Schraubklemmen, Pin 2 (COM1) — *Aderendhülse 0,5/8* | Doppelrelais — Schraubklemmen, Pin 5 (COM2) — *Aderendhülse 0,5/8* |
+| 12-V-Einspeisung | `W2` | +12V | gelb | — | 120 mm | 12-V-Netzteil — Klemme −/+, Pin 1 (+12 V) — *Aderendhülse 0,5/8* | Doppelrelais — Schraubklemmen, Pin 5 (COM2) — *Zwillings-Aderendhülse mit W3* |
+| Drahtbrücke am Relais | `W3` | +12V | gelb | — | messen | Doppelrelais — Schraubklemmen, Pin 5 (COM2) — *Zwillings-Aderendhülse mit W2* | Doppelrelais — Schraubklemmen, Pin 2 (COM1) — *Aderendhülse 0,5/8* |
 | Strang E — 5-V-Einspeisung | `W4` | +5V | rot | — | 105 mm | 5-V-Netzteil — Ausgang 5 V, +5 V — *gelötet* | NodeMCU V3 — A0-Leiste (Südseite), Pos 14/15, Pin 2 (VIN) — *gecrimpt* |
 | Strang E — 5-V-Einspeisung | `W4` | GND | schwarz | — | 100 mm | 5-V-Netzteil — Ausgang 5 V, GND — *gelötet* | NodeMCU V3 — A0-Leiste (Südseite), Pos 14/15, Pin 1 (GND) — *gecrimpt* |
-| Stichleitung Sensorversorgung | `W16` | +3V3 | orange | — | 125 mm | NodeMCU V3 — D-Leiste (Nordseite), Pos 14/15, Pin 2 (3V3) — *gecrimpt* | Mini-Wago 3,3 V der Bodensensoren, 230-V-Kammer, Pol 3 — *10 mm abisoliert* |
+| Stichleitung Sensorversorgung | `W16` | +3V3 | rot | — | 125 mm | NodeMCU V3 — D-Leiste (Nordseite), Pos 14/15, Pin 2 (3V3) — *gecrimpt* | `-X7` Wago 221, 5-polig, 230-V-Kammer, Pol 5 — *10 mm abisoliert* |
+| 3,3-V-Zuleitung LAN 1. OG | `W17` | +3V3 | rot | — | 155 mm | Übergang an der LAN-Ader 1. OG, `+3V3` orange — *Übergang, Art nachtragen* | `-X7` Wago 221, 5-polig, 230-V-Kammer, Pol 2 — *10 mm abisoliert* |
+| 3,3-V-Zuleitung LAN 2. OG | `W18` | +3V3 | rot | — | 145 mm | Übergang an der LAN-Ader 2. OG, `+3V3` orange — *Übergang, Art nachtragen* | `-X7` Wago 221, 5-polig, 230-V-Kammer, Pol 3 — *10 mm abisoliert* |
 | Strang A1 — Analogader | `W10` | SOIL-AN | gelb | — | 75 mm | NodeMCU V3 — A0-Leiste (Südseite), Pos 1/2, Pin 1 (A0) — *gecrimpt* | Multiplexer 74HC4051 — obere Reihe, Pin 5 (Z) — *gecrimpt* |
 | Strang A1 — Analogader | `W10` | GND | schwarz | — | 70 mm | NodeMCU V3 — A0-Leiste (Südseite), Pos 1/2, Pin 2 (GND) — *gecrimpt* | Multiplexer 74HC4051 — obere Reihe, Pin 8 (VEE) — *gecrimpt* |
 | Strang A1 — Analogader | `W10` | Brücke E an GD | schwarz | — | 60 mm | Multiplexer 74HC4051 — obere Reihe, Pin 1 (E) — *gecrimpt* | Multiplexer 74HC4051 — obere Reihe, Pin 6 (GD) — *gecrimpt* |
@@ -80,21 +97,21 @@ bleiben als Lücke frei.
 | Ventilkabel zur Ventil-Dose | `W6` | VALVE-1 | rot | — | innen 60 mm | Doppelrelais — Schraubklemmen, Pin 1 (NO1) — *Aderendhülse 0,5/8* | Ventil-Dose — Wago Bereich 1, Pol 1 — *Wago in der Ventil-Dose* |
 | Ventilkabel zur Ventil-Dose | `W6` | VALVE-2 | schwarz | — | innen 65 mm | Doppelrelais — Schraubklemmen, Pin 4 (NO2) — *Aderendhülse 0,5/8* | Ventil-Dose — Wago Bereich 2, Pol 1 — *Wago in der Ventil-Dose* |
 | Ventilkabel zur Ventil-Dose | `W6` | -12V | blau | — | innen 135 mm | 12-V-Netzteil — Klemme −/+, Pin 2 (−12 V) — *Aderendhülse 0,5/8* | Ventil-Dose — Wago Rückleiter, Pol 1 — *Wago in der Ventil-Dose* |
-| LAN 1. OG | `W7` | SOIL-1 | ws-orange | — | innen 70 mm | Wago Signal — Sensor 1, Pin 1 (LAN) — *10 mm abisoliert* | Multiplexer 74HC4051 — untere Reihe, Pin 8 (Y0) — *gecrimpt (massive Ader)* |
-| LAN 1. OG | `W7` | SOIL-2 | ws-gruen | — | innen 65 mm | Wago Signal — Sensor 2, Pin 1 (LAN) — *10 mm abisoliert* | Multiplexer 74HC4051 — untere Reihe, Pin 7 (Y1) — *gecrimpt (massive Ader)* |
-| LAN 1. OG | `W7` | GND | orange | — | innen 70 mm | Wago GND — Verteilerdose 1. OG, Pol 1 — *10 mm abisoliert* | Multiplexer 74HC4051 — untere Reihe, Pin 9 (GND) — *gecrimpt (massive Ader)* |
-| LAN 1. OG | `W7` | +3V3 | braun | — | innen 155 mm | Wago 3,3 V — Verteilerdose 1. OG, Pol 1 — *10 mm abisoliert* | Mini-Wago 3,3 V der Bodensensoren, 230-V-Kammer, Pol 1 — *10 mm abisoliert* |
-| LAN 1. OG | `W7` | Reserve | gruen | — | innen 60 mm | Reserveadern, nicht aufgelegt, frei — *zurückgeschnitten* | Reserveadern, nicht aufgelegt, frei — *zurückgeschnitten* |
+| LAN 1. OG | `W7` | SOIL-1 | blau | — | innen 70 mm | Wago Signal — Sensor 1, Pin 1 (LAN) — *10 mm abisoliert* | Multiplexer 74HC4051 — untere Reihe, Pin 8 (Y0) — *gecrimpt (massive Ader)* |
+| LAN 1. OG | `W7` | SOIL-2 | gruen | — | innen 65 mm | Wago Signal — Sensor 2, Pin 1 (LAN) — *10 mm abisoliert* | Multiplexer 74HC4051 — untere Reihe, Pin 7 (Y1) — *gecrimpt (massive Ader)* |
+| LAN 1. OG | `W7` | GND | braun | — | innen 70 mm | Wago GND — Verteilerdose 1. OG, Pol 1 — *10 mm abisoliert* | Multiplexer 74HC4051 — untere Reihe, Pin 9 (GND) — *gecrimpt (massive Ader)* |
+| LAN 1. OG | `W7` | +3V3 | orange | — | innen 60 mm | Wago 3,3 V — Verteilerdose 1. OG, Pol 1 — *10 mm abisoliert* | Übergang auf `W17` (rot), kurz hinter `CLMP_3K` — *Übergang, Art nachtragen* |
+| LAN 1. OG | `W7` | Reserve | ws-orange | — | innen 60 mm | Reserveadern, nicht aufgelegt, frei — *zurückgeschnitten* | Reserveadern, nicht aufgelegt, frei — *zurückgeschnitten* |
+| LAN 1. OG | `W7` | Reserve | ws-gruen | — | innen 60 mm | Reserveadern, nicht aufgelegt, frei — *zurückgeschnitten* | Reserveadern, nicht aufgelegt, frei — *zurückgeschnitten* |
 | LAN 1. OG | `W7` | Reserve | ws-braun | — | innen 60 mm | Reserveadern, nicht aufgelegt, frei — *zurückgeschnitten* | Reserveadern, nicht aufgelegt, frei — *zurückgeschnitten* |
-| LAN 1. OG | `W7` | Reserve | blau | — | innen 60 mm | Reserveadern, nicht aufgelegt, frei — *zurückgeschnitten* | Reserveadern, nicht aufgelegt, frei — *zurückgeschnitten* |
 | LAN 1. OG | `W7` | Reserve | ws-blau | — | innen 60 mm | Reserveadern, nicht aufgelegt, frei — *zurückgeschnitten* | Reserveadern, nicht aufgelegt, frei — *zurückgeschnitten* |
-| LAN 2. OG | `W8` | SOIL-3 | ws-orange | — | innen 65 mm | Wago Signal — Sensor 3, Pin 1 (LAN) — *10 mm abisoliert* | Multiplexer 74HC4051 — untere Reihe, Pin 6 (Y2) — *gecrimpt (massive Ader)* |
-| LAN 2. OG | `W8` | SOIL-4 | ws-gruen | — | innen 60 mm | Wago Signal — Sensor 4, Pin 1 (LAN) — *10 mm abisoliert* | Multiplexer 74HC4051 — untere Reihe, Pin 5 (Y3) — *gecrimpt (massive Ader)* |
-| LAN 2. OG | `W8` | GND | orange | — | innen 75 mm | Wago GND — Verteilerdose 2. OG, Pol 1 — *10 mm abisoliert* | Multiplexer 74HC4051 — untere Reihe, Pin 11 (VEE) — *gecrimpt (massive Ader)* |
-| LAN 2. OG | `W8` | +3V3 | braun | — | innen 145 mm | Wago 3,3 V — Verteilerdose 2. OG, Pol 1 — *10 mm abisoliert* | Mini-Wago 3,3 V der Bodensensoren, 230-V-Kammer, Pol 2 — *10 mm abisoliert* |
-| LAN 2. OG | `W8` | Reserve | gruen | — | innen 60 mm | Reserveadern, nicht aufgelegt, frei — *zurückgeschnitten* | Reserveadern, nicht aufgelegt, frei — *zurückgeschnitten* |
+| LAN 2. OG | `W8` | SOIL-3 | blau | — | innen 65 mm | Wago Signal — Sensor 3, Pin 1 (LAN) — *10 mm abisoliert* | Multiplexer 74HC4051 — untere Reihe, Pin 6 (Y2) — *gecrimpt (massive Ader)* |
+| LAN 2. OG | `W8` | SOIL-4 | gruen | — | innen 60 mm | Wago Signal — Sensor 4, Pin 1 (LAN) — *10 mm abisoliert* | Multiplexer 74HC4051 — untere Reihe, Pin 5 (Y3) — *gecrimpt (massive Ader)* |
+| LAN 2. OG | `W8` | GND | braun | — | innen 75 mm | Wago GND — Verteilerdose 2. OG, Pol 1 — *10 mm abisoliert* | Multiplexer 74HC4051 — untere Reihe, Pin 11 (VEE) — *gecrimpt (massive Ader)* |
+| LAN 2. OG | `W8` | +3V3 | orange | — | innen 60 mm | Wago 3,3 V — Verteilerdose 2. OG, Pol 1 — *10 mm abisoliert* | Übergang auf `W18` (rot), kurz hinter `CLMP_3K` — *Übergang, Art nachtragen* |
+| LAN 2. OG | `W8` | Reserve | ws-orange | — | innen 60 mm | Reserveadern, nicht aufgelegt, frei — *zurückgeschnitten* | Reserveadern, nicht aufgelegt, frei — *zurückgeschnitten* |
+| LAN 2. OG | `W8` | Reserve | ws-gruen | — | innen 60 mm | Reserveadern, nicht aufgelegt, frei — *zurückgeschnitten* | Reserveadern, nicht aufgelegt, frei — *zurückgeschnitten* |
 | LAN 2. OG | `W8` | Reserve | ws-braun | — | innen 60 mm | Reserveadern, nicht aufgelegt, frei — *zurückgeschnitten* | Reserveadern, nicht aufgelegt, frei — *zurückgeschnitten* |
-| LAN 2. OG | `W8` | Reserve | blau | — | innen 60 mm | Reserveadern, nicht aufgelegt, frei — *zurückgeschnitten* | Reserveadern, nicht aufgelegt, frei — *zurückgeschnitten* |
 | LAN 2. OG | `W8` | Reserve | ws-blau | — | innen 60 mm | Reserveadern, nicht aufgelegt, frei — *zurückgeschnitten* | Reserveadern, nicht aufgelegt, frei — *zurückgeschnitten* |
 | Sensorleitung | `W20` | +3V3 | braun | — | messen | Wago 3,3 V — Verteilerdose 1. OG, Pol 2 — *10 mm abisoliert* | Bodenfeuchtesensor HW-390 Nr. 1, VCC — *Steckkontakt am Sensor* |
 | Sensorleitung | `W20` | GND | blau | — | messen | Wago GND — Verteilerdose 1. OG, Pol 2 — *10 mm abisoliert* | Bodenfeuchtesensor HW-390 Nr. 1, GND — *Steckkontakt am Sensor* |
@@ -125,6 +142,7 @@ bleiben als Lücke frei.
 | Steckkontakt am Sensor | Steckkontakt des HW-390 · Übergang in Schrumpfschlauch mit Innenkleber |
 | bauseits | bauseits, 11 mm abisolieren |
 | zurückgeschnitten | Ader zurückschneiden und isolieren |
+| Übergang, Art nachtragen | Übergang von der orangen LAN-Ader (massiv) auf die rote Zuleitung — Ausführung am Teil ablesen und hier eintragen |
 
 **Nicht verzinnen, was unter eine Schraube kommt.** Verzinnte Litze fließt unter
 Druck nach (Kaltfluss) — die Klemme wird nach Wochen locker. In Schraubklemmen
@@ -150,12 +168,12 @@ Höchstens zwei Adern je Kontakt.
 | NodeMCU V3 — D-Leiste (Nordseite), Pos 1…11, Pin 7 | W11 GND + W13 GND |
 | NodeMCU V3 — D-Leiste (Nordseite), Pos 14/15, Pin 2 | W12 +3V3 + W16 +3V3 |
 | Multiplexer 74HC4051 — obere Reihe, Pin 6 | W10 Brücke E an GD + W11 GND |
-| Doppelrelais — Schraubklemmen, Pin 2 | W2 +12V + W3 +12V |
+| Doppelrelais — Schraubklemmen, Pin 5 (COM2) | W2 +12V + W3 +12V |
 
-> **An `COM1` ist es eine Schraube, kein Crimpkontakt.** Dort liegen zwei Adern
-> 0,5 mm² (`W2` und `W3`) unter einer Schraube — eine Aderendhülse 0,5/8 nimmt nur
+> **An `COM2` ist es eine Schraube, kein Crimpkontakt.** Dort liegen zwei Adern
+> 0,5 mm² (`W2` und `W3`, Foto 24.10.) unter einer Schraube — eine Aderendhülse 0,5/8 nimmt nur
 > eine davon auf. Dafür eine **Zwillings-Aderendhülse 2 × 0,5** verwenden, nicht zwei
-> einzelne übereinander. `COM2` führt seit dem 08.10. nur `W3`; eine zweite
+> einzelne übereinander. `COM1` führt nur `W3`; eine zweite
 > Zwillingshülse braucht es dort erst, wenn der Puffer-Elko nachgerüstet wird (dann
 > auch an der Minusschraube von `-T1`).
 
@@ -315,7 +333,8 @@ Maschinell gegen die Netzliste geprüft:
 | `-A1` Südleiste | `RX`, `TX` | sonst lässt sich nicht mehr flashen |
 | `-K1` | `NC1`, `NC2` | die Öffner werden nicht gebraucht |
 | `-A2` | `Y4`…`Y7` | frei für die Erweiterung |
-| LAN-Reserveadern | je 4 je Kabel | grün, weiß-braun und das blaue Paar — zurückschneiden und isolieren |
+| LAN-Reserveadern | je 4 je Kabel | weiß-orange, weiß-grün, weiß-braun, weiß-blau — zurückschneiden und isolieren |
+| `-X7` | Pol 1 | frei (Foto 24.10.) |
 
 ### Was die Prüfung geändert hat
 
@@ -572,7 +591,8 @@ Adern.
 
 > **Teilweise überholt:** `-X3` ist am 09.10. entfallen. Falls der Elko doch
 > kommt: Minus als zweite Ader unter die Minusschraube von `-T1`
-> (Zwillings-Aderendhülse), Plus an `COM2` (ebenfalls Zwillingshülse).
+> (Zwillings-Aderendhülse), Plus an `COM1` (ebenfalls Zwillingshülse; seit
+> 24.10. liegt die Einspeisung an `COM2`).
 
 **`-C1` und `W5` entfallen.** Begründung steht schon in § 10 des
 Verdrahtungsplans: eine Gleichstromspule hat keinen Einschaltstoß, der Strom
@@ -646,33 +666,36 @@ kein Bauteil steht im Weg.
 1. **Multiplexer vorbereiten:** Lötklecks auf die Pad-Brücke `GND`–`VEE`, beide Stiftleisten einlöten (oben 8-polig abgewinkelt, unten 11-polig gerade), `VEE` gegen `GND` durchklingeln.
 2. `W13` und `W14` zuerst legen — beide laufen unter der Etage, danach kommt man dort nicht mehr hin.
 3. `W6`, `W7`, `W8` **durch den Schutzschlauch schieben**, dann gemeinsam durch die obere linke Gummitülle und senkrecht gestapelt in `CLMP_3K` einlegen, Kabelbinder setzen. Unter der Etage bleibt nur die untere Mux-Reihe zu stecken.
-4. Die **sechs LAN-Adern an der unteren Mux-Reihe** stecken (vier Signal, zwei Masse auf `GND` und `VEE`) und die beiden braunen Versorgungsadern am Ostende des Multiplexers in `MCU_FREI` nach oben führen. Dann die Etage einsetzen.
+4. Die **sechs LAN-Adern an der unteren Mux-Reihe** stecken (vier Signal, zwei Masse auf `GND` und `VEE`); die beiden orangen Versorgungsadern kurz hinter `CLMP_3K` auf `W17`/`W18` (rot) übergehen lassen und diese am Ostende des Multiplexers in `MCU_FREI` nach oben führen. Dann die Etage einsetzen.
 5. NodeMCU, Multiplexer und Relais bestücken: `W10`, `W11`, `W12`, `W4`.
 6. `W2` und `W3` am Relais auflegen.
-7. 230-V-Kammer zuletzt: `W1` und `W9` in Wago L und N klemmen, **dann** `-X7` auf deren Hebel legen und die drei 3,3-V-Adern (zwei LAN braun, `W16` orange) durch den oberen Giebelschlitz auflegen. Dann Kammerdeckel, dann Gehäusedeckel.
+7. 230-V-Kammer zuletzt: `W1` und `W9` in Wago L und N klemmen, **dann** `-X7` rechts neben dem 12-V-Netzteil setzen und die roten 3,3-V-Adern (`W16`, `W17`, `W18`) durch den oberen Giebelschlitz auflegen. Dann Kammerdeckel, dann Gehäusedeckel.
 8. **Ventil-Dose** bestücken: Schlauch von rechts, Wasser von unten, Abgang nach oben, Ablaufbohrung offen; drei Wagos, beide Spulen, beide Freilaufdioden — Elektrik oben, Wasserführung darunter.
 9. Vor dem ersten Einschalten jede Ader beidseitig durchklingeln und die sieben
    Doppelkontakte einzeln ziehen.
 
 
-### Nachtrag 24.10. — `-X7` in der 230-V-Kammer
+### Nachtrag 24.10. — `-X7` in der 230-V-Kammer (Stand abends, nach dem Foto)
 
-Der Mini-Wago für die 3,3 V der Bodensensoren liegt in der **230-V-Kammer**,
-über der Fuge zwischen Wago L und Wago N, auf deren geschlossenen Hebeln
-(x 18,0…34,6 / y 22,0…35,0 / z 43,5…54,3, Klemmenmund nach −x). Entschieden
-von Malte am 11.10., gedreht am 13.10. Das Feld `WAGO_M` auf der Etage ist leer.
+`-X7` ist ein **Wago 221, 5-polig**, in der **230-V-Kammer rechts neben dem
+12-V-Netzteil** (Foto vom 24.10.). Alle 3,3-V-Adern daran sind in der T100
+**rot**. Das Feld `WAGO_M` auf der Etage ist leer. Lage und Maße im 3D-Modell
+(dort noch der 3-polige Mini-Wago auf den Hebeln von `-X1`/`-X2`) sind noch nicht
+nachgezogen.
 
 | `-X7` Pol | Ader | Schnitt | von |
 |---|---|---|---|
-| 1 | `W7` `+3V3` braun | innen 155 mm | Mantelende LAN 1. OG |
-| 2 | `W8` `+3V3` braun | innen 145 mm | Mantelende LAN 2. OG |
-| 3 | `W16` `+3V3` orange | 125 mm | NodeMCU `D`-Leiste Pos 15 (`3V3 b`), Doppelkontakt mit `W12` |
+| 1 | — | — | frei |
+| 2 | `W17` `+3V3` rot | 155 mm | Übergang an der orangen LAN-Ader 1. OG |
+| 3 | `W18` `+3V3` rot | 145 mm | Übergang an der orangen LAN-Ader 2. OG |
+| 4 | rote Ader | — | **auf dem Foto vorhanden, im Plan nicht geführt — Ziel nachtragen** |
+| 5 | `W16` `+3V3` rot | 125 mm | NodeMCU `D`-Leiste Pos 15 (`3V3 b`), Doppelkontakt mit `W12` |
 
-Alle drei laufen durch den **oberen Giebelschlitz der Trennwand**. Erst
-`-X1`/`-X2` fertig klemmen, dann `-X7` auflegen; 10 mm abisolieren, kein
-blankes Leiterende außerhalb der Klemme, die drei Adern von den Netzadern weg
-fixieren. Einzelheiten und Wege im Kabelplan, Nachträge 11.10., 13.10. und
-24.10. (zweitens).
+Welche Ader auf welchem Pol liegt, ist elektrisch gleich — alle Pole sind
+verbunden. Die Zuordnung oben ist die der Zeichnung. Die Zuleitungen laufen
+durch den **oberen Giebelschlitz der Trennwand**. Erst `-X1`/`-X2` fertig
+klemmen, dann `-X7` auflegen; 10 mm abisolieren, kein blankes Leiterende
+außerhalb der Klemme, die roten Adern von den Netzadern weg fixieren.
 
-Die Zeichnung `T100-Kabelsatz.html` ist am 24.10. von Hand nachgezogen (Ziel
-und Länge dieser drei Adern), nicht neu erzeugt.
+Die Zeichnung `T100-Kabelsatz.html` ist von Hand nachgezogen, nicht neu
+erzeugt.

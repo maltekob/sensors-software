@@ -1,4 +1,9 @@
-# T100 — Verdrahtungsplan (Stand 24.10.2026 — Eingangsfilter gestrichen, `-X7` in der 230-V-Kammer, Tabellen mit der Netzliste abgeglichen; geprüft gegen v13.7i)
+# T100 — Verdrahtungsplan (Stand 24.10.2026 abends — LAN-Farben neu, `-X7` 5-polig mit roten 3,3-V-Adern, Abgleich mit dem Foto; geprüft gegen v13.7i)
+
+> **Geändert am 24.10., abends:** LAN-Kabel GND braun, +3,3 V orange, Signale
+> blau und grün, weiß-gestreift = Reserve (§ 6). In der T100 sind die 3,3-V-Adern
+> zu `-X7` rot; `-X7` ist ein Wago 221, 5-polig (§ 8). Die Einspeisung am Relais
+> liegt an `COM2` (§ 7). Kabelplan, Nachtrag 24.10., viertens.
 
 > **Geändert am 24.10.:** Kein Filter mehr an `Y0`…`Y3` und kein eigener
 > Pull-down an `D8` — im T100 ist kein Platz (Kabelplan, Nachtrag 24.10.).
@@ -6,8 +11,8 @@
 > der Rohwerte bei offenem Ventil (§ 11, Schritt 8b).
 >
 > **Ebenfalls 24.10.:** `-X7` (+3,3 V der Bodensensoren) liegt in der
-> **230-V-Kammer** auf den Hebeln von Wago L und N — so seit dem 11.10. im
-> Modell. § 8, § 11 und § 12 sind nachgezogen.
+> **230-V-Kammer** — so seit dem 11.10. im Modell. § 8, § 11 und § 12 sind
+> nachgezogen.
 >
 > **Abgleich 24.10.:** Strangtabelle, Farbregel, Doppelkontakte und Kodierung
 > in § 4, die Relaisklemmen in § 7 und die Wege in § 8 stehen jetzt auf dem
@@ -226,7 +231,8 @@ Strangtabelle gehen, nicht nach der Farbe:
 | **C** BME280 `W13` | 4, `D`-Leiste Pos 4…7 | NodeMCU, `D`-Leiste | BME280 | orange `D3`→`SDA` · gelb `D4`→`SCL` · rot `3V3 a`→`VIN` · braun `GND a`→`GND` |
 | **D** SDS011 `W14` | `D`-Leiste 1…3 + `A0`-Leiste 14/15 | SDS011, Originalkabel | NodeMCU | alle weiß mit Markierung: `TXD`→`D1` · `RXD`→`D2` · `GND`→`G` · `5 V`→`VIN` |
 | **E** 5-V-Einspeisung `W4` | `A0`-Leiste 14/15 | Netzteil 5 V (gelötet) | NodeMCU `VIN`/`G` | rot · schwarz |
-| **G** Sensorversorgung `W16` | `D`-Leiste 14/15 | NodeMCU `3V3 b` | `-X7` Pol 3, 230-V-Kammer | orange |
+| **G** Sensorversorgung `W16` | `D`-Leiste 14/15 | NodeMCU `3V3 b` | `-X7` Pol 5, 230-V-Kammer | **rot** |
+| Zuleitungen `W17` / `W18` | — | Übergang an der orangen LAN-Ader | `-X7` Pol 2 / 3 | **rot** |
 | **F** Feldklemmen | — | LAN-Kabel | Wagos, dann A1/A2 | keine Steckverbindung, siehe § 6 |
 
 > **Warum A in zwei Stecker zerfällt.** Der NodeMCU hat zwei Stiftleisten
@@ -270,7 +276,7 @@ Doppelkontakte, davon einer als Zwillings-Aderendhülse an der Relaisklemme:
 | `D`-Leiste Pos 14 `GND b` | **einzeln** — Relaismasse `W12`, Schaltstrom bleibt allein |
 | `D`-Leiste Pos 15 `3V3 b` | 2 Adern — `W12` (Relais-`Vcc`) + `W16` (Bodensensoren, `-X7`) |
 | Mux oben Pos 6 `GD` | 2 Adern — `W11` `GND` + Brücke `E`→`GD` aus `W10` |
-| Relais `COM1` (Schraube) | 2 Adern — `W2` + `W3`, Zwillings-Aderendhülse |
+| Relais `COM2` (Schraube) | 2 Adern — `W2` + `W3`, Zwillings-Aderendhülse (Foto 24.10.) |
 
 > **Stand 03.10., überholt:** Bis zum 09.10. lag die Sensorversorgung `W16`
 > auf Pos 10/11 der `A0`-Leiste, und es waren vier Doppelkontakte.
@@ -428,19 +434,22 @@ nutzen, damit jede Signalader ihren Rückweg in der eigenen Verdrillung hat.
 
 | Paar | Ader | Funktion | Kanal Kabel 1 | Kanal Kabel 2 |
 |---|---|---|---|---|
-| orange | weiß-orange | Signal Sensor A | `Y0` | `Y2` |
-| orange | orange | **GND**, einzige Masseader des Kabels | `GND` Pos 9 | `VEE` Pos 11 |
-| grün | weiß-grün | Signal Sensor B | `Y1` | `Y3` |
-| grün | grün | Reserve (seit 07.10.) | — | — |
-| braun | braun | **+3,3 V**, einzige Versorgungsader | — | — |
-| braun | weiß-braun | Reserve (seit 07.10.) | — | — |
-| blau | blau + weiß-blau | Reserve — bei Erweiterung Signal | — | — |
+| blau | **blau** | Signal Sensor A | `Y0` | `Y2` |
+| grün | **grün** | Signal Sensor B | `Y1` | `Y3` |
+| braun | **braun** | **GND**, einzige Masseader des Kabels | `GND` Pos 9 | `VEE` Pos 11 |
+| orange | **orange** | **+3,3 V**, einzige Versorgungsader — in der T100 weiter als `W17` / `W18` (rot) | `-X7` | `-X7` |
+| alle vier | weiß-blau, weiß-grün, weiß-braun, weiß-orange | Reserve — bei Erweiterung Signal | — | — |
+
+**Farben seit dem 24.10. (Malte):** die einfarbigen Adern tragen Funktion,
+die weiß-gestreiften sind Reserve. braun ist GND und orange 3,3 V — angelehnt an
+schwarz und rot in der T100. Jede Signalader liegt damit mit einer
+Reserveader im Paar, nicht mehr mit ihrem Rückleiter; bei einem
+Gleichspannungssignal, alle 10 s gelesen, ist das zweitrangig.
 
 Seit dem 07.10. führt jedes Kabel **eine** Versorgungs- und **eine** Masseader;
 in der Verteilerdose werden die beiden Sensoren dort zusammengelegt. Vier Adern
-je Kabel bleiben damit Reserve, nicht
-als dritte Masse — so werden an der T100-Seite aus den vier Kabelenden genau
-**zwei Wagos mit je fünf Polen** (§ 8), beide voll belegt.
+je Kabel bleiben damit Reserve. In der T100 gehen die Masseadern direkt auf den
+Multiplexer, die Versorgungsadern über die roten Zuleitungen `W17`/`W18` auf `-X7`.
 
 **Nicht 5 V, sondern 3,3 V.** Der HW-390 gibt eine Spannung nahe seiner
 Versorgung aus; bei 5 V kämen bis 4,5 V an `A0` an, der verträgt 3,2 V. Mit
@@ -460,9 +469,10 @@ wird 16-fach gemittelt oder der Median aus 5 genommen. Gegen eine Spitze aus
 dem Kabel schützt nichts mehr den Multiplexer — dafür liegt ein vorbereitetes
 Ersatzboard bereit (Kabelliste § 5).
 
-Erweiterung auf drei oder vier Sensoren je Etage: dann werden `blau` und
-`weiß-blau` zu Signaladern (`Y4`…`Y7`); Versorgung und Masse bleiben, wo sie
-sind. Nur Umklemmen in den Wagos, kein neues Kabel.
+Erweiterung auf drei oder vier Sensoren je Etage: dann werden weiß-gestreifte
+Reserveadern (zuerst `weiß-blau` und `weiß-grün`) zu Signaladern (`Y4`…`Y7`);
+Versorgung und Masse bleiben, wo sie sind. Nur Umklemmen in den Wagos, kein
+neues Kabel.
 
 ### Verteilerdosen — eine je Balkon
 
@@ -472,6 +482,7 @@ sind. Nur Umklemmen in den Wagos, kein neues Kabel.
 | Klemmen | 1 × Wago 221-2415 für +3,3 V (**1 Kabelader** + 2 Sensoren), 1 × 221-2415 für GND, je Sensor 1 × 221-2411 für das Signal — je zwei Pole bleiben Reserve |
 | Sensorleitungen | je 3-adrig, kurz halten (≤ 2 m) |
 | Sensoren | HW-390 sind oben **nicht dicht**: Platinenkopf und Stecker in Schrumpfschlauch mit Innenkleber, Übergang zusätzlich mit Silikon |
+| Farben | **LAN und Sensorleitung bedeuten Verschiedenes:** LAN orange + Sensor braun auf +3,3 V, LAN braun + Sensor blau auf GND, LAN blau bzw. grün + Sensor schwarz auf das Signal |
 | LAN-Kabel | UV-fest wählen; die Steigstrecke an der Fassade nach Möglichkeit innen führen oder ins Leerrohr, und vor jeder Dose eine Tropfschlaufe |
 
 Das **dreipolige Ventilkabel** geht **durch dieselbe obere linke Gummitülle
@@ -548,12 +559,13 @@ kurz öffnen.
 ### Lastseite — beide Kontakte direkt an +12 V
 
 Klemmenreihenfolge je Block (am Teil abgelesen, 11.10.): **oben `NO`, Mitte
-`COM`, unten `NC`**.
+`COM`, unten `NC`**. Die Einspeisung liegt jeweils am mittleren Anschluss; die
+Zwillingshülse mit `W2` und `W3` steckt an `COM2` (Foto 24.10.).
 
 | Kontakt | Beschaltung | Ader |
 |---|---|---|
-| `COM1` | +12 V vom Netzteil | `W2` **gelb** + `W3` — Zwillings-Aderendhülse |
-| `COM2` | Drahtbrücke von `COM1` | `W3` **gelb** |
+| `COM1` | Drahtbrücke von `COM2` | `W3` **gelb** |
+| `COM2` | +12 V vom Netzteil | `W2` **gelb** + `W3` — Zwillings-Aderendhülse (Foto 24.10.) |
 | `NO1` | Ventilspule 1 | `W6` `VALVE-1` **rot** |
 | `NO2` | Ventilspule 2 | `W6` `VALVE-2` schwarz |
 | `NC1`, `NC2` | frei | — |
@@ -613,16 +625,16 @@ zusammenziehen.
 |---|---|---|---|
 | `DURCH` links | x −63,3…−49,0 / y 13,4…20,6 | 14,3 × 7,2 | **SDS011-Kabel**; liegt direkt über `CLMP_3K`. Die 3,3-V-Versorgung der Bodensensoren geht seit 11.10. nicht mehr hier, sondern durch `MCU_FREI` und den oberen Giebelschlitz in die Kammer |
 | `DURCH` unten links | x −62,0…−44,0 / y −38,0…−30,0 | 18,0 × 8,0 | **Ventiladern** nach oben; der BME280-Strang steigt seit 11.10. in `MCU_FREI` auf |
-| `MCU_FREI` | x −58,0…−8,5 / y 34,0…46,7 | 49,5 × 12,7 | der Multiplexer, dazu seit 11./13.10. der BME280-Strang (Westende), die SDS011-Adern und die beiden braunen LAN-Adern (+3,3 V, Ostende); die LAN-Signal- und Masseadern bleiben unten |
+| `MCU_FREI` | x −58,0…−8,5 / y 34,0…46,7 | 49,5 × 12,7 | der Multiplexer, dazu seit 11./13.10. der BME280-Strang (Westende), die SDS011-Adern und die roten 3,3-V-Zuleitungen `W17`/`W18` (Ostende); die LAN-Signal- und Masseadern bleiben unten |
 | `NET_SLOT` | x 56,0…61,4 / y −18,5…−11,0 | 5,4 × 7,5 | die zwei 230-V-Adern in die Kammer |
-| DC durch die Trennwand | oberer Giebelschlitz y 8…24, unterer y −38…−22 | Giebel 16 × 14 | **oben:** die drei 3,3-V-Adern zu `-X7` · **unten:** 5 V (`W4`) und 12 V (`W2`) |
+| DC durch die Trennwand | oberer Giebelschlitz y 8…24, unterer y −38…−22 | Giebel 16 × 14 | **oben:** die roten 3,3-V-Adern zu `-X7` · **unten:** 5 V (`W4`) und 12 V (`W2`) |
 
 Die Öffnung „oben, 20,5 × 8,5" aus der alten Fassung gibt es nicht mehr —
 seit v13.5c ist daraus das große Feld `MCU_FREI` geworden.
 
 Die beiden DC-Schlitze: der **untere** (y −30) liegt neben den Sekundärklemmen
 beider Netzteile und führt seit dem 11.10. 5 V und 12 V nach links; der
-**obere** (y 16) gehört seither allein den drei 3,3-V-Adern zu `-X7` in der
+**obere** (y 16) gehört seither allein den roten 3,3-V-Adern zu `-X7` in der
 Kammer. Je Klemme zwei Kabelbinder.
 
 ### Die vier Wege, in Reihenfolge des Einbaus
@@ -635,7 +647,7 @@ Kammer. Je Klemme zwei Kabelbinder.
 | Ventil (3-adrig) | Wandöffnung (−64,3 / +17) → `CLMP_3K` → **unter der Etage nach −y** entlang des linken Rahmens, dabei **unter dem Abluftrohr hindurch**: zwischen y −8 und −24 muss die Mantelachse auf **z ≤ 7,7** bleiben, das Kabel liegt dort praktisch auf dem Rost → `DURCH` unten links → `NO1`, `NO2`; der Rückleiter an die Minusschraube von `-T1` |
 | SDS011 | XH-Buchse oben auf der Platine (x −34,2 / y 14,5…34,6 / z 9,5…15,5) → unter der Etage → **Aufstieg in `MCU_FREI`** (seit 13.10.) → Strang D |
 | BME280 | Stecker nach −y → an der **+y-Kante** nach Westen, Korridor x 31…36,4 auf z 27 → **Aufstieg am Westende von `MCU_FREI`** (seit 11.10.) → Strang C (§ 5a) |
-| LAN 1 + 2 | `CLMP_3K` → **sechs Adern unter der Etage nach +y** an der Blechdose vorbei zur **unteren Mux-Reihe**: `Y0`…`Y3` (Signal) sowie `GND` (Pos 9) und `VEE` (Pos 11) für die beiden Masseadern. Die zwei **Versorgungsadern** (braun) gehen am Ostende des Multiplexers in `MCU_FREI` nach oben, schräg über das Ostende des NodeMCU zum **oberen Giebelschlitz** der Trennwand und in der 230-V-Kammer zu `-X7` Pol 1 / Pol 2 (seit 11.10., Weg vom 13.10.) |
+| LAN 1 + 2 | `CLMP_3K` → **sechs Adern unter der Etage nach +y** an der Blechdose vorbei zur **unteren Mux-Reihe**: `Y0`…`Y3` (Signal) sowie `GND` (Pos 9) und `VEE` (Pos 11) für die beiden Masseadern. Die zwei **Versorgungsadern** (orange) gehen kurz hinter `CLMP_3K` auf die roten Zuleitungen `W17`/`W18` über; diese steigen am Ostende des Multiplexers in `MCU_FREI` auf, laufen schräg über das Ostende des NodeMCU zum **oberen Giebelschlitz** der Trennwand und in der 230-V-Kammer zu `-X7` (Weg vom 13.10., Farben vom 24.10.) |
 
 > **Korrigiert am 03.10.** Hier stand, die sechs Adern müssten nach oben
 > durch `MCU_FREI`. Das gilt nur für die Stränge A1/A2, die **vom NodeMCU**
@@ -665,11 +677,11 @@ Schraubklemmen auf dem Modul. Übrig bleibt der Minus-Sternpunkt.
 | **L** | 3-polig | Netz L · 12-V-Trafo · 5-V-Netzteil | 230-V-Kammer, Halter vorhanden (`PW` x 14,8 / y 28,25) |
 | **N** | 3-polig | Netz N · 12-V-Trafo · 5-V-Netzteil | zweiter Halter (x 35,0 / y 28,25) |
 | ~~**12 V −**~~ | — | **entfallen 09.10.** | der Ventil-Rückleiter geht direkt unter die Minusschraube von `-T1` |
-| **+3,3 V** | **221-2413** (mini, 3-polig) | braun beider LAN-Kabel · Stichleitung `W16` von Pos 15 der `D`-Leiste | **230-V-Kammer**, auf den Hebeln von Wago L und N, Klemmenmund nach −x (seit 11.10., gedreht 13.10.) |
+| **+3,3 V** `-X7` | **Wago 221, 5-polig** (Foto 24.10.) | `W17`, `W18` (Zuleitungen der LAN-Kabel) · `W16` von Pos 15 der `D`-Leiste · eine vierte rote Ader (Ziel offen) — alle rot; Pol 1 frei | **230-V-Kammer, rechts neben dem 12-V-Netzteil (Foto 24.10.)** |
 | ~~GND~~ | — | **entfallen 07.10.** | die beiden orangen Adern gehen direkt auf `-A2` Pos 9 und Pos 11 |
 
 **Der Puffer-Elko entfällt vorerst** (Entscheidung 08.10., § 10). Falls er
-kommt: Minus als zweite Ader unter die Minusschraube von `-T1`, Plus an `COM2`,
+kommt: Minus als zweite Ader unter die Minusschraube von `-T1`, Plus an `COM1` (seit 24.10.; `COM2` trägt die Einspeisung),
 beide mit Zwillings-Aderendhülse. *Der Rest dieses Absatzes ist Stand 08.10.:*
 `-X3` bleibt trotzdem 3-polig: Pol 3 ist die Reserve für sein Minus, das Plus käme an
 `COM 2`. Im Feld `WAGO_M` (18,4 × 18,1 mm) ist Platz für **zwei 3-polige Wagos
@@ -687,10 +699,10 @@ Die 230-V-Kammer ist voll: das Wago-Feld reicht nach `KI` nur von x 4 bis
 14.09.) liegen bei x 5,5…24,1 und 25,7…44,3. Dort kommt nichts mehr hinein
 — und 12 V hat in der Netzkammer ohnehin nichts verloren.
 
-> **Seit 11.10. gilt das nur für die Grundfläche.** `-X7` (3,3 V) liegt
-> **auf** den geschlossenen Hebeln von Wago L und N, 0,25 mm darüber, und
-> reicht bis 0,2 mm unter den Kammerdeckel — Kabelplan, Nachtrag 11.10.,
-> erstens. Erst `-X1`/`-X2` klemmen, dann `-X7` auflegen; die drei
+> **Seit 11.10. gilt das nur für die Grundfläche.** `-X7` (3,3 V) sitzt in der
+> Kammer — nach dem Plan vom 11.10. als 3-poliger Mini-Wago auf den Hebeln von
+> Wago L und N; **gebaut ist ein 5-poliger Wago 221 rechts neben dem
+> 12-V-Netzteil** (Foto 24.10.). Lage und Maße am Teil nachmessen. Erst `-X1`/`-X2` klemmen, dann `-X7` setzen; die roten
 > 3,3-V-Adern von den Netzadern weg fixieren.
 
 **Das Feld links neben dem Relais steht seit v13.5k im Modell:**
@@ -1003,7 +1015,8 @@ die **Freilaufdiode beim Abschalten**.
 > Dose noch einmal zu öffnen.
 >
 > Nachgerüstet wird er so (seit 09.10., `-X3` ist entfallen): **Minus** als
-> zweite Ader unter die Minusschraube von `-T1`, **Plus** an `COM2` — an beiden
+> zweite Ader unter die Minusschraube von `-T1`, **Plus** an `COM1` (`COM2` trägt
+> seit dem 24.10. die Einspeisung) — an beiden
 > Stellen eine Zwillings-Aderendhülse.
 >
 > Der **100-µF-Elko am Relaismodul** ist davon nicht betroffen — er sitzt am
@@ -1019,9 +1032,10 @@ die **Freilaufdiode beim Abschalten**.
    nicht. Vertauscht man `COM` und `NO`, liegt das Ventil dauerhaft an
    12 V.
 2. 230 V an, beide Netzteile im Leerlauf messen (5,0 V / 12,0 V), wieder aus.
-3. Leitungen von BME280 und SDS011 unter der Etage legen, die beiden braunen
-   LAN-Adern am Ostende des Multiplexers in `MCU_FREI` nach oben führen, dann
-   erst die Etage aufschrauben (§ 9.7).
+3. Leitungen von BME280 und SDS011 unter der Etage legen, die beiden orangen
+   LAN-Adern kurz hinter `CLMP_3K` auf `W17`/`W18` (rot) übergehen lassen, diese
+   am Ostende des Multiplexers in `MCU_FREI` nach oben führen, dann erst die Etage
+   aufschrauben (§ 9.7).
 3a. **Zwei Messungen, ohne Spannung, Stränge noch nicht gesteckt** (seit dem
    24.10. gibt es keinen eigenen Pull-down an `D8`):
    * NodeMCU `D8` gegen `GND` (`D`-Leiste Pos 11 gegen Pos 7, rote Spitze an
@@ -1070,9 +1084,9 @@ die **Freilaufdiode beim Abschalten**.
    speichert `pump_manual`; steht ein Bereich auf `1`, legt `setup()` den Pin
    nach dem Neustart wieder auf LOW und das Ventil öffnet erneut — der Test
    beweist dann nichts.
-10. Erst danach Kammerdeckel und Gehäusedeckel. Vorher nachsehen: `-X7` liegt
-   auf den Hebeln von `-X1`/`-X2`, kein blankes Leiterende steht außerhalb
-   einer Klemme, die drei 3,3-V-Adern sind von den Netzadern weg fixiert.
+10. Erst danach Kammerdeckel und Gehäusedeckel. Vorher nachsehen: `-X7` sitzt
+   rechts neben dem 12-V-Netzteil, kein blankes Leiterende steht außerhalb
+   einer Klemme, die roten 3,3-V-Adern sind von den Netzadern weg fixiert.
 
 ---
 

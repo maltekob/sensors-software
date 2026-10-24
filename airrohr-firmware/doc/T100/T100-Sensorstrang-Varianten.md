@@ -54,7 +54,7 @@ versorgt sind und der Multiplexer nur das Signal umschaltet. Selbst die
 
 * **Die Ausbaugrenze sinkt von acht auf sechs Sensoren** (B) bzw. auf **vier**
   (C, alle Adern belegt). Der Verdrahtungsplan sieht die Erweiterung auf vier
-  Sensoren je Etage ausdrücklich vor: „blau und weiß-blau werden Signaladern,
+  Sensoren je Etage ausdrücklich vor: „blau und weiß-blau werden Signaladern [seit 24.10.: die weiß-gestreiften Reserveadern],
   Versorgung und Masse bleiben — nur Umklemmen, kein neues Kabel." Das wäre
   dahin.
 * **Zwei zusätzliche Klemmstellen** im Signalweg von Sensor 3 und 4, in der
@@ -157,7 +157,8 @@ dieser Entscheidung nichts, weil die Reserve den Ausschlag gibt und nicht die
 Länge.
 
 **Was beim Nachrüsten eines Regensensors zu tun ist**, damit es später
-nachlesbar ist: im betreffenden LAN-Kabel wird `blau` oder `weiß-blau` zur
+nachlesbar ist: im betreffenden LAN-Kabel wird eine weiß-gestreifte Reserveader
+(seit 24.10. sind alle gestreiften Adern Reserve, zuerst `weiß-blau`) zur
 Signalader und geht auf einen freien Mux-Kanal (`Y4`…`Y7`); Versorgung und
 Masse kommen aus den vorhandenen Wagos der Verteilerdose. Ein Eingangsfilter
 am Mux ist seit dem 24.10. nicht mehr vorgesehen (kein Platz im T100) — die

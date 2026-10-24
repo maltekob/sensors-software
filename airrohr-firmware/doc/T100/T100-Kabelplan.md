@@ -1,4 +1,10 @@
-# T100 — Kabelplan (Stand 24.10.2026 — Eingangsfilter und `-R3` gestrichen, `-X7` in der 230-V-Kammer, alle Tabellen mit der Netzliste abgeglichen)
+# T100 — Kabelplan (Stand 24.10.2026 abends — LAN-Farben neu, `-X7` 5-polig mit roten 3,3-V-Adern, Abgleich mit dem Foto)
+
+> **Geändert am 24.10., abends:** LAN-Farben nach Malte (GND braun, 3,3 V
+> orange, Signale blau und grün, weiß-gestreift = Reserve); nach dem Foto der
+> gebauten T100: `-X7` ist ein Wago 221, 5-polig, die 3,3-V-Adern daran sind rot
+> (`W16`, neu `W17`/`W18`), die Einspeisung am Relais liegt an `COM2`.
+> Nachtrag 24.10., viertens, ganz am Ende.
 
 > **Geändert am 24.10.:** `-R3` (Pull-down an `D8`) und die Eingangsfilter
 > `-R4`…`-R7` / `-C2`…`-C5` sind **gestrichen** — im T100 ist kein Platz.
@@ -6,8 +12,8 @@
 > ganz am Ende.
 >
 > **Ebenfalls 24.10.:** `-X7` (+3,3 V der Bodensensoren) sitzt in der
-> **230-V-Kammer** auf den Hebeln von `-X1`/`-X2`, wie seit dem 11.10. im
-> Modell. Alle Stellen, die ihn noch auf oder unter der Etage zeigten, sind
+> **230-V-Kammer** — laut Foto vom Abend rechts neben dem 12-V-Netzteil, im
+> Modell noch auf den Hebeln von `-X1`/`-X2` wie seit dem 11.10. Alle Stellen, die ihn noch auf oder unter der Etage zeigten, sind
 > nachgezogen — Nachtrag 24.10., zweitens, ganz am Ende.
 
 > **Welches Kabel ist welches.** Ab dem 10.10. steht in allen Übersichten und im
@@ -22,15 +28,17 @@
 > | **Drahtbrücke am Relais** | `W3` | Relais COM1 → Relais COM2 |
 > | **Strang E — 5-V-Einspeisung** | `W4` | 5-V-Netzteil → NodeMCU VIN und GND |
 > | **Ventilkabel zur Ventil-Dose** | `W6` | Relais-Schraubklemmen und 12-V-Netzteil → Ventil-Dose, rund 1,5 m |
-> | **LAN 1. OG** | `W7` | Verteilerdose 1. OG → Multiplexer Y0/Y1/GND und Mini-Wago `-X7` in der 230-V-Kammer |
-> | **LAN 2. OG** | `W8` | Verteilerdose 2. OG → Multiplexer Y2/Y3/VEE und Mini-Wago `-X7` in der 230-V-Kammer |
+> | **LAN 1. OG** | `W7` | Verteilerdose 1. OG → Multiplexer Y0/Y1/GND und über `W17` an `-X7` |
+> | **LAN 2. OG** | `W8` | Verteilerdose 2. OG → Multiplexer Y2/Y3/VEE und über `W18` an `-X7` |
 > | **Primärleitungen der Netzteile** | `W9` | Wago L und Wago N → 12-V- und 5-V-Netzteil |
 > | **Strang A1 — Analogader** | `W10` | NodeMCU A0 und GND → Multiplexer Z und VEE |
 > | **Strang A2 — Kanalwahl** | `W11` | NodeMCU D0 / D6 / D8 / 3V3 / GND → Multiplexer S0 / S1 / S2 / VCC / GND |
 > | **Strang B — Relaissteuerung** | `W12` | NodeMCU D5 / D7 / 3V3 / GND → Relais-Steuerleiste |
 > | **Strang C — I²C zum BME280** | `W13` | NodeMCU D3 / D4 / 3V3 / GND → BME280 im Zuluftkanal |
 > | **Strang D — Feinstaubsensor** | `W14` | SDS011 → NodeMCU, beide Leisten |
-> | **Stichleitung Sensorversorgung** | `W16` | NodeMCU D-Leiste Pos 15 (3V3) → Mini-Wago 3,3 V der Bodensensoren |
+> | **Stichleitung Sensorversorgung** | `W16` | NodeMCU D-Leiste Pos 15 (3V3) → `-X7`, 3,3 V der Bodensensoren |
+> | **3,3-V-Zuleitung LAN 1. OG** | `W17` | Übergang an der LAN-Ader → `-X7` |
+> | **3,3-V-Zuleitung LAN 2. OG** | `W18` | Übergang an der LAN-Ader → `-X7` |
 > | **Sensorleitung** | `W20` | Verteilerdose 1. OG → Bodenfeuchtesensor 1 |
 > | **Sensorleitung** | `W21` | Verteilerdose 1. OG → Bodenfeuchtesensor 2 |
 > | **Sensorleitung** | `W22` | Verteilerdose 2. OG → Bodenfeuchtesensor 3 |
@@ -39,7 +47,7 @@
 > Und die Betriebsmittel: `-A1` NodeMCU V3 · `-A2` Multiplexer 74HC4051 ·
 > `-A3` BME280 · `-A4` Feinstaubsensor SDS011 · `-K1` Doppelrelais ·
 > `-T1` 12-V-Netzteil · `-T2` 5-V-Netzteil · `-X1` Wago L (230 V) ·
-> `-X2` Wago N (230 V) · `-X7` Mini-Wago 3,3 V (230-V-Kammer, auf `-X1`/`-X2`).
+> `-X2` Wago N (230 V) · `-X7` Wago 3,3 V (5-polig, 230-V-Kammer).
 
 > **Lesehilfe zu „Nordleiste" und „Südleiste".** Beide Wörter bezeichnen in
 > diesem Dokument durchgehend **dieselbe Leiste wie am 03.10. festgelegt**:
@@ -67,7 +75,7 @@ Begleitdokumente: `claude/T100-Verdrahtungsplan.md` (warum),
 | `-K1` | Doppelrelais 2-Kanal 3 V, Low-Level-Trigger | Etage, Platine x −45,5…−1,5 / y −44,5…−1,5; **seit 09.10. um 180° gedreht**: Schraubklemmen nach −x, Steuerleiste nach +x | `IN1`, `IN2`, `VCC`, `GND` · `COM1`/`NO1`, `COM2`/`NO2` |
 | `-T1` | Netzteil 230 V → 12 V, 12 W | 230-V-Kammer, Tasche (31 / −4,55) | L, N · +12 V, −12 V (blanke Litzen) |
 | `-T2` | Netzteil 230 V → 5 V, 3 W | 230-V-Kammer, Tasche (22 / −34,1) | L, N · +5 V, GND |
-| ~~`-C1`~~ | Elko 470 µF / 25 V | **entfällt vorerst (08.10.)** | nur falls Schritt 8 es verlangt: + an `COM2`, − als zweite Ader unter die Minusschraube von `-T1` (Zwillingshülse) |
+| ~~`-C1`~~ | Elko 470 µF / 25 V | **entfällt vorerst (08.10.)** | nur falls Schritt 8 es verlangt: + an `COM1` (seit 24.10.; `COM2` trägt die Einspeisung), − als zweite Ader unter die Minusschraube von `-T1` (Zwillingshülse) |
 | `-W0` | **Schutzschlauch NW17** (innen 17,0 / außen 21,2) | T100 obere linke Tülle → Ventil-Dose rechts | führt `W6`, `W7`, `W8` auf rund 1,5 m |
 | `-X17`…`-X19` | Wago 221-2413 in der **Ventil-Dose** | ca. 1,5 m von der T100-Dose | `-X17` Bereich 1 · `-X18` Bereich 2 · `-X19` gemeinsamer Rückleiter |
 | `-V1`, `-V2` | Freilaufdiode 1N4007 | **in der Ventil-Dose**, an `-X17` bzw. `-X18` | Kathode an die geschaltete Klemme |
@@ -83,23 +91,25 @@ Begleitdokumente: `claude/T100-Verdrahtungsplan.md` (warum),
 |---|---|---|---|---|
 | `W1` | Zuleitung, Klemme `CLMP_NET` | `-X1` / `-X2`, je Pol 1 | `L` braun, `N` blau | vorhanden, 125 / 95 |
 | `W9` | `-X1` / `-X2`, Pol 2 und 3 | `-T1` und `-T2`, primär | 2 × `L` braun, 2 × `N` blau | **0,75 mm² H05V-K**, 60 / 65 / 85 / 105; am `-T1` Aderendhülse 0,75/8 |
-| `W2` | `-T1` sekundär `+` | `-K1:COM1` | `+12V` **gelb** — **einadrig** | 0,5 mm², 120, unterer Giebelschlitz, südlich am Relais vorbei |
-| `W3` | `-K1:COM1` | `-K1:COM2` | `+12V` **gelb** | 0,5 mm², messen |
+| `W2` | `-T1` sekundär `+` | `-K1:COM2` (Zwillingshülse mit `W3`) | `+12V` **gelb** — **einadrig** | 0,5 mm², 120, unterer Giebelschlitz, südlich am Relais vorbei |
+| `W3` | `-K1:COM2` | `-K1:COM1` | `+12V` **gelb** | 0,5 mm², messen |
 | `W4` | `-T2` sekundär (gelötet) | `-A1` **`A0`-Leiste** Pos 15 `VIN`, Pos 14 `GND` | `+5V` rot, `GND` schwarz | **AWG28**, 105 / 100, unterer Giebelschlitz |
 | ~~`W5`~~ | `-C1` | — | — | **entfällt mit `-C1`** |
 | `W6` | `-K1:NO1`, `-K1:NO2`, **`-T1` Minusschraube** | `-X17`, `-X18`, `-X19` (Ventil-Dose) | `VALVE-1` **rot**, `VALVE-2` schwarz, `−12V` blau | 3 × 0,5, ø ≤ 5,5, **im Schlauch `-W0`** — rund 1,5 m + innen 60 / 65 / 135 |
-| `W7` | `-X9` / `-X10` (1. OG) | `-A2` unten Pos 8 `Y0`, 7 `Y1`, 9 `GND` · `-X7` Pol 1 | `SOIL-1` weiß-orange, `SOIL-2` weiß-grün, `GND` orange, `+3V3` braun; grün, weiß-braun und das blaue Paar bleiben Reserve | CAT, im Schlauch — messen; innen 70 / 65 / 70 / 155 |
-| `W8` | `-X11` / `-X12` (2. OG) | `-A2` unten Pos 6 `Y2`, 5 `Y3`, 11 `VEE` · `-X7` Pol 2 | `SOIL-3`, `SOIL-4`, `GND`, `+3V3` — Belegung wie `W7` | CAT, im Schlauch — messen; innen 65 / 60 / 75 / 145 |
+| `W7` | `-X9` / `-X10` (1. OG) | `-A2` unten Pos 8 `Y0`, 7 `Y1`, 9 `GND` · `+3V3` über `W17` an `-X7` | `SOIL-1` **blau**, `SOIL-2` **grün**, `GND` **braun**, `+3V3` **orange**; die vier weiß-gestreiften Adern bleiben Reserve | CAT, im Schlauch — messen; innen 70 / 65 / 70 / 60 |
+| `W8` | `-X11` / `-X12` (2. OG) | `-A2` unten Pos 6 `Y2`, 5 `Y3`, 11 `VEE` · `+3V3` über `W18` an `-X7` | `SOIL-3` blau, `SOIL-4` grün, `GND` braun, `+3V3` orange — Belegung wie `W7` | CAT, im Schlauch — messen; innen 65 / 60 / 75 / 60 |
 | `W10` | `-A1` **`A0`-Leiste** (Süd) Pos 1 `A0`, Pos 2 `G` | `-A2` oben Pos 5 `Z`, Pos 8 `VEE`; Brücke Pos 1 `E` → Pos 6 `GD` | `SOIL-AN` gelb, `GND` schwarz, Brücke schwarz | AWG28, 2-pol, 75 / 70 / 60 |
 | `W11` | `-A1` **`D`-Leiste** (Nord) Pos 1 `D0`, 9 `D6`, 11 `D8`, 6 `3V3 a`, 7 `GND a` | `-A2` oben Pos 4 `S0`, 3 `S1`, 2 `S2`, 7 `VCC`, 6 `GD` | `MUX-S0` grün, `MUX-S1` blau, `MUX-S2` violett, `+3V3` orange, `GND` schwarz | AWG28, je 60 |
 | `W12` | `-A1` `D`-Leiste Pos 8 `D5`, 10 `D7`, 15 `3V3 b`, 14 `GND b` | `-K1`: `In1`, `In2`, `Vcc`, `Gnd` | `PUMP-1` grau, `PUMP-2` violett, `+3V3` weiß, `GND` blau | AWG28, 100 / 100 / 115 / 110 |
 | `W13` | `-A1` `D`-Leiste Pos 4 `D3`, 5 `D4`, 6 `3V3 a`, 7 `GND a` | `-A3`: `SDA`, `SCL`, `VIN`, `GND` | `I2C-SDA` orange, `I2C-SCL` gelb, `+3V3` rot, `GND` braun | AWG28, 4-pol, 255 / 250 / 250 / 245 |
 | `W14` | `-A4`, Originalkabel gekürzt: Buchse Pos 1 `TXD`, 2 `RXD`, 3 `GND`, 5 `5 V` | `-A1` `D`-Leiste Pos 2 `D1`, 3 `D2` · `A0`-Leiste Pos 14 `GND`, 15 `VIN` | `PM-RX`, `PM-TX`, `GND`, `+5V` — alle weiß, mit Markierung | 125 / 125 / 120 / 120 |
-| `W16` | `-A1` **`D`-Leiste** Pos 15 (`3V3 b`), Nordseite | `-X7` Pol 3 (230-V-Kammer) | `+3V3` orange | AWG28, 1-adrig, 125 |
+| `W16` | `-A1` **`D`-Leiste** Pos 15 (`3V3 b`), Nordseite | `-X7` Pol 5 (230-V-Kammer) | `+3V3` **rot** | AWG28, 1-adrig, 125 |
+| `W17` | Übergang an der LAN-Ader `W7` `+3V3`, kurz hinter `CLMP_3K` | `-X7` Pol 2 | `+3V3` **rot** | Litze, 155; durch `MCU_FREI` und den oberen Giebelschlitz |
+| `W18` | Übergang an der LAN-Ader `W8` `+3V3` | `-X7` Pol 3 | `+3V3` **rot** | Litze, 145; wie `W17` |
 | `W20`…`W23` | `-X9`…`-X12` | `-B1`…`-B4` | `+3V3`, `GND`, `SOIL-n` | 3-adrig flexibel, ≤ 2 m |
 
-`W15` und `W17`…`W19` bleiben frei — Lücken für Nachträge, damit bestehende Etiketten
-gültig bleiben. **Die Längen sind die Schnittlängen der Netzliste** (abgeglichen
+`W15` und `W19` bleiben frei — Lücken für Nachträge, damit bestehende Etiketten
+gültig bleiben. `W17`/`W18` sind am 24.10. vergeben worden (rote 3,3-V-Zuleitungen). **Die Längen sind die Schnittlängen der Netzliste** (abgeglichen
 24.10.); bei Abweichungen gilt die Netzliste. **`W9` ist am 03.10. vergeben worden**: die vier Primäradern von den
 Wagos zu den beiden Netzteilen waren bisher in keinem Kabel geführt.
 
@@ -117,7 +127,7 @@ Wagos zu den beiden Netzteilen waren bisher in keinem Kabel geführt.
 | `VALVE-1` / `VALVE-2` | `-K1:NO1` / `NO2` | `-X17` / `-X18` → `-Y1` / `-Y2` | `W6` | geschaltete +12 V, 0,44 A je Spule |
 | `+12V` / `−12V` | `-T1` | `-K1:COM` · Minus direkt an die Ventil-Dose | `W2`, `W6` | eigener Kreis, **nicht** mit `GND` verbinden |
 | `+5V` | `-T2` | `-A1:VIN`, `-A4` | `W4`, `W14` | 310…440 mA; beide Adern teilen sich den `VIN`-Kontakt |
-| `+3V3` | `-A1`, Pins `3V3` der Leiste 2 | `-A2`, `-A3`, `-B1`…`-B4`, ggf. `-K1` | `W11`, `W13`, `W16` | Sensoren nur 3,3 V — `A0` verträgt 3,2 V |
+| `+3V3` | `-A1`, Pins `3V3` der Leiste 2 | `-A2`, `-A3`, `-B1`…`-B4`, ggf. `-K1` | `W11`, `W13`, `W16`, `W17`, `W18`, `W7`, `W8` | Sensoren nur 3,3 V — `A0` verträgt 3,2 V |
 | `GND` | `-A1`, Pins `GND` beider Leisten | alles außer dem 12-V-Kreis | alle | Verteilung durch Doppelkrimpung, Analogrückweg auf eigenem Pin |
 | `L` / `N` | Zuleitung | `-T1`, `-T2` | `W1` | kein PE, Schutzklasse II |
 
@@ -128,7 +138,7 @@ Wagos zu den beiden Netzteilen waren bisher in keinem Kabel geführt.
 | `-X1` | Wago 3-polig | `W1:L` · `-T1:L` · `-T2:L` | 230-V-Kammer, Halter (14,8 / 28,25) |
 | `-X2` | Wago 3-polig | `W1:N` · `-T1:N` · `-T2:N` | Halter (35,0 / 28,25) |
 | ~~`-X3`~~ | — | **entfallen 09.10.** | der `W6`-Rückleiter geht direkt unter die Minusschraube von `-T1` |
-| `-X7` | Wago **221-2413** (3-polig) | Pol 1 `W7`: braun · Pol 2 `W8`: braun · Pol 3 `W16` von der `D`-Leiste Pos 15 | **230-V-Kammer**, auf den Hebeln von `-X1`/`-X2`, x 18,0…34,6 / y 22,0…35,0 / z 43,5…54,3, Klemmenmund nach −x, Pole y 24,17 / 28,50 / 32,83 (seit 11.10., gedreht 13.10.) |
+| `-X7` | Wago **221, 5-polig** (Foto 24.10.) | Pol 1 frei · Pol 2 `W17` · Pol 3 `W18` · Pol 4 vierte rote Ader (Ziel offen) · Pol 5 `W16` — alle rot | **230-V-Kammer, rechts neben dem 12-V-Netzteil (Foto 24.10.)**. Im 3D-Modell noch der 3-polige Mini-Wago auf den Hebeln von `-X1`/`-X2` (11./13.10.) |
 | ~~`-X8`~~ | — | **entfallen 07.10.** | die GND-Adern gehen direkt auf `-A2` Pos 9 und Pos 11 |
 | `-X9` / `-X11` | Wago 221-2415 | `+3V3` aus dem LAN-Kabel + 2 Sensoren | Verteilerdose 1. OG / 2. OG |
 | `-X10` / `-X12` | Wago 221-2415 | `GND` aus dem LAN-Kabel + 2 Sensoren | Verteilerdose 1. OG / 2. OG |
@@ -2200,6 +2210,9 @@ bewertet.
 
 ### Nachtrag 24.10., zweitens — `-X7` sitzt in der 230-V-Kammer, alle Unterlagen nachgezogen
 
+> **Typ, Farben und Pole am Abend nach dem Foto korrigiert** — Nachtrag 24.10.,
+> viertens. Die Tabellen hier sind der Stand vom Nachmittag.
+
 Malte am 24.10.: **+3,3 V in die 230-V-Kammer** — so, wie es seit dem
 Nachtrag 11.10. (erstens) und der Drehung vom 13.10. (zweitens) im Modell
 steht. Netzliste, Kabelliste, Verdrahtungsplan und die Kabelsatz-Zeichnung
@@ -2293,3 +2306,67 @@ erzeugt; das Skript dazu liegt nicht im Projekt.
 **Abgelegt** im Repository `sensors-software`, Ordner
 `airrohr-firmware/doc/T100/`, lokal committet. Die älteren Kopien in
 `Claude outputs/` (von git ignoriert) sind durch die neuen Fassungen ersetzt.
+
+---
+
+### Nachtrag 24.10., viertens — LAN-Farben neu und Abgleich mit dem Foto der gebauten T100
+
+Malte am 24.10., abends, mit einem Foto der verdrahteten T100:
+
+> In der T100 sind 3,3-V-Leitungen rot, GND schwarz und Signale gelb oder
+> anders einfarbig. Bei den LAN-Kabeln sollten daher GND braun und 3,3 V orange
+> und die Signale der Sensoren blau und grün sein. Die gemischten Leitungen
+> können Reserve sein. — Nicht alle Farben können der Konvention folgen.
+
+**LAN-Kabel `W7` / `W8`**
+
+| Ader | bis heute | jetzt |
+|---|---|---|
+| Signal Sensor A (`Y0` / `Y2`) | weiß-orange | **blau** |
+| Signal Sensor B (`Y1` / `Y3`) | weiß-grün | **grün** |
+| GND (`GND` Pos 9 / `VEE` Pos 11) | orange | **braun** |
+| +3,3 V | braun | **orange**, kurz hinter `CLMP_3K` Übergang auf `W17` / `W18` (rot) |
+| Reserve | grün, weiß-braun, blau, weiß-blau | **weiß-orange, weiß-grün, weiß-braun, weiß-blau** |
+
+Die Erweiterung auf mehr Sensoren oder einen Regensensor nimmt künftig die
+weiß-gestreiften Adern. **In der Verteilerdose bedeuten braun und blau jetzt
+Verschiedenes:** im LAN-Kabel GND bzw. Signal, in der Sensorleitung VCC bzw.
+GND. Zusammen kommen orange + braun auf +3,3 V, braun + blau auf GND, blau bzw.
+grün + schwarz auf das Signal.
+
+**Aus dem Foto übernommen**
+
+| | Plan bis heute | Foto |
+|---|---|---|
+| `-X7` | Mini-Wago 221-2413, 3-polig, auf den Hebeln von `-X1`/`-X2` | **Wago 221, 5-polig**, rechts neben dem 12-V-Netzteil, **vier rote Adern**, Pol 1 frei |
+| 3,3-V-Adern an `-X7` | `W16` orange, LAN-Adern braun direkt | **alle rot** → `W16` rot, die LAN-Versorgung über neue rote Zuleitungen `W17` (1. OG) und `W18` (2. OG) |
+| Einspeisung am Relais | `W2` an `COM1`, Brücke nach `COM2` | **`W2` und `W3` in einer Zwillingshülse an `COM2`**, Brücke nach `COM1` — die Einspeisung liegt jeweils am mittleren Anschluss |
+| Ventilausgänge | `NO1` rot, `NO2` schwarz | unverändert |
+| Relaissteuerung `W12` | `Vcc` weiß, `In1` grau, `In2` violett, `Gnd` blau | bestätigt |
+| BME280 `W13` | 3,3 V rot, GND braun, SDA orange, SCL gelb | bestätigt |
+| Kanalwahl `W11` | S0 grün, S1 blau, S2 violett | bestätigt |
+| SDS011 `W14` | weiß mit blauer Markierung | bestätigt |
+| 12 V `W2`/`W3` | gelb | bestätigt |
+| 5 V `W4` | rot / schwarz | bestätigt |
+
+**`-X7`, Belegung in den Unterlagen:** Pol 1 frei, Pol 2 `W17`, Pol 3 `W18`,
+Pol 4 die vierte rote Ader, Pol 5 `W16`. Alle Pole sind verbunden — welche Ader
+auf welchem Pol liegt, ist elektrisch gleich.
+
+**Ein Puffer-Elko**, falls Schritt 8 ihn doch verlangt, käme jetzt mit dem Plus
+an `COM1` (dort liegt nur `W3`) und mit dem Minus unter die Minusschraube von
+`-T1`.
+
+**Offen, am Teil nachzutragen**
+
+1. **Die vierte rote Ader an `-X7`** — der Plan führt drei (`W16`, `W17`,
+   `W18`). Wohin geht sie?
+2. **Der Übergang orange → rot** an den LAN-Adern: Ausführung (Lötverbinder,
+   Mini-Wago …) und genaue Stelle.
+3. **Lage und Maße von `-X7`** für das 3D-Modell; dort steht noch der 3-polige
+   Mini-Wago.
+4. Weiter offen: Isolierschlauch für die 3,3-V-Adern in der 230-V-Kammer.
+
+**Geändert:** Netzliste, Kabelliste, Kabelplan, Verdrahtungsplan,
+Kabelsatz-Zeichnung (neue Karten `W17`, `W18`), Verdrahtungsplan der
+Bodenfeuchte (Grafik und A3-PDF), Regensensor, Sensorstrang-Varianten.

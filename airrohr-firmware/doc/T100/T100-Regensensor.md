@@ -44,13 +44,13 @@ Blumenkästen zusetzt, kein Ausrichten, klein genug für die Dose.
           Verteilerdose (Balkon)                                     T100
                                     3,3 V aus dem Wago
                                          │
- RG-15 OUT ──1 kΩ──┬──► CLK  CD4040B  Q1…Q3 ──► R-2R ──── blau ──────────────────────► Y7
+ RG-15 OUT ──1 kΩ──┬──► CLK  CD4040B  Q1…Q3 ──► R-2R ──── weiß-blau ─────────────────► Y7
                    │
             100 kΩ nach 3,3 V
             100 nF nach GND
 
  RG-15 V+  ◄───────────────────────────────────────── weiß-braun ◄──── +5 V am 5-V-Netzteil
- RG-15 GND ─┬─ Zähler-GND ─ R-2R-GND ──────────────── weiß-blau ─────► Masse-Schiene am Mux
+ RG-15 GND ─┬─ Zähler-GND ─ R-2R-GND ──────────────── weiß-orange ───► Masse-Schiene am Mux
 ```
 
 **Warum ein Zähler in der Dose:** Der RG-15 liefert Impulse, der Multiplexer
@@ -71,18 +71,22 @@ nur die Differenz. Nebenbei:
 
 | Ader | Funktion | Mux / Klemme |
 |---|---|---|
-| weiß-orange | Signal Bodensensor A | `Y0` bzw. `Y2` |
-| orange | GND Bodensensoren | wie bisher |
-| weiß-grün | Signal Bodensensor B | `Y1` bzw. `Y3` |
-| grün | Temperatur Balkon (falls verbaut) | `Y5` bzw. `Y6` |
-| braun | +3,3 V | wie bisher |
+| blau | Signal Bodensensor A | `Y0` bzw. `Y2` |
+| grün | Signal Bodensensor B | `Y1` bzw. `Y3` |
+| braun | GND Bodensensoren | wie bisher |
+| orange | +3,3 V | wie bisher |
+| weiß-grün | Temperatur Balkon (falls verbaut) | `Y5` bzw. `Y6` |
 | **weiß-braun** | **+5 V nur für den RG-15** | J1 `V+` |
-| **blau** | **Zählerpegel** | **`Y7`**, direkt (Eingangsfilter seit 24.10. gestrichen) |
-| **weiß-blau** | **GND des Regenzweigs** | Masse-Schiene am Mux, **nicht** in der Dose mit GND verbinden |
+| **weiß-blau** | **Zählerpegel** | **`Y7`**, direkt (Eingangsfilter seit 24.10. gestrichen) |
+| **weiß-orange** | **GND des Regenzweigs** | Masse-Schiene am Mux, **nicht** in der Dose mit GND verbinden |
+
+> **Farben seit dem 24.10. abends** (Malte): einfarbig = Funktion, weiß-gestreift
+> = Reserve. Die Belegung oben ist darauf umgestellt; vorher lagen die
+> Bodensensoren auf den gestreiften Adern.
 
 **Damit ist dieses Kabel voll**, sobald auch der Temperatursensor kommt.
 Soll an diesem Balkon später ein dritter Bodensensor dazu, gibt zuerst
-`weiß-blau` nach; der Regenzweig hängt dann an der gemeinsamen Masse. Der
+`weiß-orange` nach; der Regenzweig hängt dann an der gemeinsamen Masse. Der
 Preis ist bezifferbar: der RG-15 zieht bei Regen 2…4 mA statt 0,11 mA, auf
 20 m AWG24 (1,7 Ω) sind das rund 7 mV — **gut 2 ADC-Zähler Versatz auf beiden
 Bodensensoren, genau im Takt des Regens**. Klein, aber für eine

@@ -1,4 +1,9 @@
-# T100 — Kabel- und Konfektionierungsliste (Stand 24.10.2026 — mit der Netzliste abgeglichen)
+# T100 — Kabel- und Konfektionierungsliste (Stand 24.10.2026 abends — LAN-Farben neu, Abgleich mit dem Foto)
+
+> **Geändert am 24.10., abends:** LAN-Kabel GND **braun**, +3,3 V **orange**,
+> Signale **blau** (Sensor A) und **grün** (Sensor B), weiß-gestreift = Reserve.
+> In der T100 sind die 3,3-V-Adern zu `-X7` **rot** (`W16`, neu `W17`/`W18`);
+> `-X7` ist ein Wago 221, 5-polig. Am Relais liegt die Einspeisung an `COM2`.
 
 > **Abgeglichen am 24.10.:** Strangtabellen, Farben, Längen, Gehäuse und
 > Material stehen jetzt auf dem Stand der Netzliste (`T100-Netzliste.md`). Bis
@@ -8,9 +13,9 @@
 > und der Pull-down an `D8` sind gestrichen — im T100 ist kein Platz. Neu ist
 > ein vorbereitetes Ersatz-Mux-Board. Siehe Kabelplan, Nachtrag 24.10.
 >
-> **Ebenfalls 24.10.:** Der Mini-Wago `-X7` (+3,3 V der Bodensensoren) liegt in
-> der **230-V-Kammer** auf den Hebeln von Wago L und N. Die beiden braunen
-> LAN-Adern und `W16` gehen durch den oberen Giebelschlitz dorthin. Siehe
+> **Ebenfalls 24.10.:** Der Wago `-X7` (+3,3 V der Bodensensoren) liegt in
+> der **230-V-Kammer**. Die 3,3-V-Adern gehen durch den oberen Giebelschlitz
+> dorthin. Siehe
 > Kabelplan, Nachtrag 24.10., zweitens.
 
 > **Geändert am 09.10.:** Das Doppelrelais ist um 180° gedreht — Schraubklemmen
@@ -114,7 +119,9 @@ Farbe.** Beide Enden beschriften. Dupont rastet nicht — jeden Stecker sichern
 | `W13` | **C** BME280 | `D`-Leiste Pos 4 `D3`, 5 `D4`, 6 `3V3 a`, 7 `GND a` | BME280 `SDA`, `SCL`, `VIN`, `GND` | 4 | orange, gelb, rot, braun | 255 / 250 / 250 / 245 mm |
 | `W14` | **D** SDS011 | Originalkabel, gekürzt: Buchse Pos 1 `TXD`, 2 `RXD`, 3 `GND`, 5 `5 V` | `D`-Leiste Pos 2 `D1`, 3 `D2` · `A0`-Leiste Pos 14 `GND`, 15 `VIN` | 2 + 2 | alle weiß, unterschieden durch die Markierung (Kabelsatz § 4) | 125 / 125 / 120 / 120 mm |
 | ~~`W15`~~ | **E** 5-V-Einspeisung | — | — | — | **entfällt** — das Netzteil geht direkt auf `VIN`, siehe `W4` | — |
-| `W16` | **G** Sensorversorgung | NodeMCU `D`-Leiste Pos 15 (`3V3 b`), Doppelkontakt mit `W12` | Mini-Wago `-X7` Pol 3, **230-V-Kammer** — durch den oberen Giebelschlitz | 1 | orange | **125 mm** |
+| `W16` | **G** Sensorversorgung | NodeMCU `D`-Leiste Pos 15 (`3V3 b`), Doppelkontakt mit `W12` | `-X7` Pol 5, **230-V-Kammer** — durch den oberen Giebelschlitz | 1 | **rot** | **125 mm** |
+| `W17` | 3,3-V-Zuleitung LAN 1. OG | Übergang an der orangen LAN-Ader, kurz hinter `CLMP_3K` | `-X7` Pol 2 — am Ostende des Multiplexers durch `MCU_FREI` und den oberen Giebelschlitz | 1 | **rot** (Litze) | 155 mm |
+| `W18` | 3,3-V-Zuleitung LAN 2. OG | wie `W17`, LAN 2. OG | `-X7` Pol 3 | 1 | **rot** (Litze) | 145 mm |
 
 **Zu den Längen im Einzelnen**
 
@@ -138,9 +145,9 @@ nicht. Aderendhülsen an allen Schraubklemmen.
 
 | Kabel | von | nach | Querschnitt | Länge | Bemerkung |
 |---|---|---|---|---|---|
-| `W2` | 12-V-Netzteil `+` | Relais `COM1` | 0,5 mm² **gelb** | 120 mm | unterer Giebelschlitz (y −30), südlich an den Klemmblöcken vorbei; an `COM1` Zwillingshülse mit `W3` |
+| `W2` | 12-V-Netzteil `+` | Relais `COM2` (mittlerer Anschluss) | 0,5 mm² **gelb** | 120 mm | unterer Giebelschlitz (y −30), südlich an den Klemmblöcken vorbei; an `COM2` Zwillingshülse mit `W3` (Foto 24.10.) |
 | ~~`W2`−~~ | — | — | — | — | **entfällt 09.10.** — der Rückleiter geht als `W6` `−12V` direkt von der Minusschraube von `-T1` zur Ventil-Dose |
-| `W3` | Relais `COM1` | Relais `COM2` | 0,5 mm² **gelb** | messen | Drahtbrücke zwischen zwei Schraubklemmen |
+| `W3` | Relais `COM2` | Relais `COM1` | 0,5 mm² **gelb** | messen | Drahtbrücke zwischen den beiden mittleren Anschlüssen |
 | ~~`W5`~~ | Puffer-Elko | — | — | — | **entfällt vorerst (08.10.)** — erst fertigen, wenn Schritt 8 den Elko verlangt |
 | `W4` | 5-V-Netzteil `+5V` / `GND` (gelötet) | NodeMCU `A0`-Leiste Pos 15 `VIN` / Pos 14 `GND` | **AWG28** rot / schwarz | 105 / 100 mm | unterer Giebelschlitz (seit 11.10.). 0,5 mm² passt nicht in den Dupont-Kontakt; 440 mA über rund 80 mm sind gut 10 mV |
 | `W1` | 230 V `L`, `N` | Wago L, Wago N, je Pol 1 | Adern der Zuleitung, braun / blau | 125 / 95 mm | in der Klemme abmanteln, zwei Adern durch `NET_SLOT`, 11 mm abisoliert |
@@ -170,21 +177,19 @@ keine UV-Festigkeit mehr.
 | Kabel | Bezeichnung | von | nach | Typ | Länge |
 |---|---|---|---|---|---|
 | `W6` | **Ventil** | Relais `NO1` (`VALVE-1` rot), `NO2` (`VALVE-2` schwarz), Minusschraube von `-T1` (`−12V` blau) | **Ventil-Dose** — drei Wagos | 3-adrig **0,5 mm²**, **ohne grüngelb**, flexibel, **ø ≤ 5,5** — läuft im Schutzschlauch, **UV-Festigkeit nicht nötig** | rund **1,5 m** + innen 60 / 65 / 135 mm |
-| `W7` | **LAN 1** | `CLMP_3K` → Multiplexer `Y0`, `Y1`, `GND` + Mini-Wago `-X7` Pol 1 (230-V-Kammer) | Verteilerdose Balkon **1. OG** | CAT 5e/6 massiv; bis zur Ventil-Dose im Schlauch, **ab dort UV-fest oder im Leerrohr** | **nachmessen** |
-| `W8` | **LAN 2** | `CLMP_3K` → Multiplexer `Y2`, `Y3`, `VEE` + Mini-Wago `-X7` Pol 2 (230-V-Kammer) | Verteilerdose Balkon **2. OG** | wie LAN 1 | **nachmessen** |
+| `W7` | **LAN 1** | `CLMP_3K` → Multiplexer `Y0`, `Y1`, `GND` + über `W17` (rot) an `-X7` | Verteilerdose Balkon **1. OG** | CAT 5e/6 massiv; bis zur Ventil-Dose im Schlauch, **ab dort UV-fest oder im Leerrohr** | **nachmessen** |
+| `W8` | **LAN 2** | `CLMP_3K` → Multiplexer `Y2`, `Y3`, `VEE` + über `W18` (rot) an `-X7` | Verteilerdose Balkon **2. OG** | wie LAN 1 | **nachmessen** |
 | `W20`…`W23` | **Sensorleitungen**, 4 × | Verteilerdose (je 2) | je ein HW-390 | 3-adrig, flexibel, ≤ 2 m | ≤ 2 m |
 
 **Aderbelegung je LAN-Kabel** (gilt für beide, Kanäle unterscheiden sich):
 
 | Ader | Funktion | Abschluss in der Dose | Kabel 1 | Kabel 2 |
 |---|---|---|---|---|
-| weiß-orange | Signal Sensor A | Dupont-Kontakt → Multiplexer | `Y0` | `Y2` |
-| orange | **GND**, einzige Masseader | Dupont-Kontakt → Multiplexer | `GND` (Pos 9) | `VEE` (Pos 11) |
-| weiß-grün | Signal Sensor B | Dupont-Kontakt → Multiplexer | `Y1` | `Y3` |
-| grün | Reserve | isoliert zurückschneiden | — | — |
-| braun | **+3,3 V**, einzige Versorgungsader | Mini-Wago `-X7` in der 230-V-Kammer, durch den oberen Giebelschlitz | Pol 1 | Pol 2 |
-| weiß-braun | Reserve | isoliert zurückschneiden | — | — |
-| blau + weiß-blau | Reserve | isoliert zurückschneiden | — | — |
+| **blau** | Signal Sensor A | Dupont-Kontakt → Multiplexer | `Y0` | `Y2` |
+| **grün** | Signal Sensor B | Dupont-Kontakt → Multiplexer | `Y1` | `Y3` |
+| **braun** | **GND**, einzige Masseader | Dupont-Kontakt → Multiplexer | `GND` (Pos 9) | `VEE` (Pos 11) |
+| **orange** | **+3,3 V**, einzige Versorgungsader | Übergang kurz hinter `CLMP_3K` auf die rote Zuleitung | `W17` → `-X7` | `W18` → `-X7` |
+| weiß-orange, weiß-grün, weiß-braun, weiß-blau | Reserve | isoliert zurückschneiden | — | — |
 
 **Entschieden am 03.10.:** die vier Signaladern sind AWG24 massiv und werden
 **ohne Zwischenklemme direkt in die Dupont-Kontakte** der unteren Mux-Reihe
@@ -192,9 +197,14 @@ gecrimpt — für vier weitere Mini-Wagos ist unter der Etage kein Platz. Sie
 dürfen dort nicht als Hebel wirken: Kabelbinder unmittelbar hinter der
 Klemme, je Ader rund 20 mm lose Serviceschleife, Isolationskrimpung
 sorgfältig schließen, jeden Kontakt einzeln ziehen, beim Ausbau am Gehäuse
-ziehen. Die Versorgung beider Kabel wird am Mini-Wago `-X7` in der
-230-V-Kammer zusammengeführt; die Masseadern gehen direkt auf `GND` und `VEE`
-der unteren Mux-Reihe.
+ziehen. Die Versorgung beider Kabel wird über die roten Zuleitungen `W17`/`W18`
+am Wago `-X7` in der 230-V-Kammer zusammengeführt; die Masseadern gehen direkt
+auf `GND` und `VEE` der unteren Mux-Reihe.
+
+**In der Verteilerdose bedeuten die Farben Verschiedenes:** im LAN-Kabel ist
+braun GND und blau ein Signal, in der Sensorleitung braun VCC und blau GND.
+Zusammen kommen orange (LAN) und braun (Sensor) auf +3,3 V, braun (LAN) und blau
+(Sensor) auf GND, blau bzw. grün (LAN) und schwarz (Sensor) auf das Signal.
 
 **Kanalreihenfolge ist zwingend:** Kabel 1. OG auf `Y0`/`Y1`, Kabel 2. OG
 auf `Y2`/`Y3`. Vertauscht gießt Bereich 1 nach der Feuchte von Bereich 2.
@@ -206,7 +216,7 @@ auf `Y2`/`Y3`. Vertauscht gießt Bereich 1 nach der Feuchte von Bereich 2.
 | Stück | Typ | wofür | Ort |
 |---|---|---|---|
 | 2 | Wago 3-polig | L und N | 230-V-Kammer, Halter vorhanden |
-| 1 | Wago **221-2413** | 3,3 V der LAN-Kabel + `W16` | **230-V-Kammer**, auf den Hebeln von Wago L und N (seit 11.10.) |
+| 1 | Wago **221, 5-polig** (`-X7`) | 3,3 V: `W16`, `W17`, `W18`, alle rot; Pol 1 frei | **230-V-Kammer, rechts neben dem 12-V-Netzteil (Foto 24.10.)** |
 | 2 | Wago 221-2415 | 3,3 V und GND je Verteilerdose | Balkon 1. OG und 2. OG |
 | 4 | Wago 221-2411 | Signalader je Sensor — jetzt `-X13`…`-X16` | Verteilerdosen |
 
@@ -238,9 +248,9 @@ auf `Y2`/`Y3`. Vertauscht gießt Bereich 1 nach der Feuchte von Bereich 2.
 | 0,5 m | H05V-K **0,75 mm²** braun und blau — `W9` |
 | (1) | Elko 470 µF / 25 V (`-C1`, 12-V-Kreis) — **erst bei Bedarf**, siehe Kabelplan, Nachtrag 08.10. |
 | 1 | Elko 100 µF / 16 V — direkt an `Vcc`/`Gnd` des Relaismoduls |
-| 8 | Aderendhülsen **0,5/8** — `NO1`, `NO2`, `COM2`, `+`/`−` am 12-V-Netzteil (5 gebraucht) |
+| 8 | Aderendhülsen **0,5/8** — `NO1`, `NO2`, `COM1`, `+`/`−` am 12-V-Netzteil (5 gebraucht) |
 | 4 | Aderendhülsen **0,75/8** — `L`/`N` am 12-V-Netzteil (`W9`, 2 gebraucht) |
-| 1 (+2) | **Zwillings-Aderendhülse 2 × 0,5** — `COM1` (`W2` + `W3`); zwei weitere nur, falls der Elko kommt (`COM2` und Minusschraube von `-T1`) |
+| 1 (+2) | **Zwillings-Aderendhülse 2 × 0,5** — `COM2` (`W2` + `W3`); zwei weitere nur, falls der Elko kommt (`COM1` und Minusschraube von `-T1`) |
 | 2 | 1N4007 — **in der Ventil-Dose**, je Spule eine, Kathode an die geschaltete Klemme |
 | ~~4~~ | ~~Widerstand 1 kΩ + 4 × 10 nF (Mux-Eingänge)~~ — **entfällt (24.10.)**, kein Platz im T100 |
 | 2 | Widerstand 10 kΩ (Pull-up `IN1`, `IN2`) — der Pull-down an `D8` entfällt (24.10.), das NodeMCU hat ihn auf der Platine; vor dem Einbau messen |
@@ -249,7 +259,8 @@ auf `Y2`/`Y3`. Vertauscht gießt Bereich 1 nach der Feuchte von Bereich 2.
 | — | Gummistopfen der Dose: **alle zehn bleiben drin**, gebohrt ø 21 / ø 8,6 / 2 × ø 20, Nase innen bündig abgeschnitten — siehe Verdrahtungsplan § 8 |
 | — | Schrumpfschlauch mit Innenkleber, Kabelbinder, Etiketten, Heißkleber |
 | 3 | Wago 221-2413 für die **Ventil-Dose** (Bereich 1, Bereich 2, gemeinsamer Rückleiter) |
-| 1 | Wago 221-2413 für `-X7` — in der **230-V-Kammer**, auf den Hebeln von Wago L und N |
+| 1 | Wago 221, **5-polig**, für `-X7` — in der **230-V-Kammer** |
+| 0,5 m | Litze **rot** — `W17`, `W18` |
 | 1 | **Ventil-Dose**, IP66 — Schlauch rechts, Wasser unten, Abgang oben, Ablaufbohrung ø 3…4 im Boden |
 | 2 m | **Schutzschlauch NW17**, innen 17,0 / außen 21,2 (1,5 m gebraucht) |
 | 2 | Verschraubung an der Ventil-Dose — eine für den Schlauch, eine für `W7` + `W8` nach oben |
@@ -263,13 +274,14 @@ auf `Y2`/`Y3`. Vertauscht gießt Bereich 1 nach der Feuchte von Bereich 2.
    mehr zugänglich. Erst stecken, dann die Etage aufschrauben.
 2. LAN-Kabel ablängen, in `CLMP_3K` einlegen, Signaladern
    auf Länge zum Multiplexer lassen und an dessen **untere Reihe stecken** —
-   das geht nur, solange die Etage ab ist (Kabelplan § 9). Die beiden braunen
-   Versorgungsadern am Ostende des Multiplexers in `MCU_FREI` nach oben führen.
+   das geht nur, solange die Etage ab ist (Kabelplan § 9). Die beiden orangen
+   Versorgungsadern kurz hinter `CLMP_3K` auf `W17`/`W18` (rot) übergehen lassen,
+   diese am Ostende des Multiplexers in `MCU_FREI` nach oben führen.
 3. Ventilkabel in denselben Stapel, Kabelbinder.
 4. Etage auflegen, verschrauben.
 5. `W10` und `W11` von oben auf die Winkelleiste des Multiplexers, dann
    `W12`, `W16` und `W4` stecken und sichern — die Doppelkontakte zuletzt, jeden mit Zugtest.
 6. 230-V-Kammer zuletzt bestücken: erst Wago L und N fertig klemmen, **dann**
-   `-X7` auf deren Hebel legen und die drei 3,3-V-Adern durch den oberen
+   `-X7` setzen und die roten 3,3-V-Adern (`W16`, `W17`, `W18`) durch den oberen
    Giebelschlitz auflegen (10 mm abisoliert, kein blankes Ende außerhalb der
    Klemme, von den Netzadern weg fixiert). Kammerdeckel, Gehäusedeckel.
