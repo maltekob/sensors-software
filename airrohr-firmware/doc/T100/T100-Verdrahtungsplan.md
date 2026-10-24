@@ -2,7 +2,7 @@
 
 > **Geändert am 24.10., abends:** LAN-Kabel GND braun, +3,3 V orange, Signale
 > blau und grün, weiß-gestreift = Reserve (§ 6). In der T100 sind die Zuleitungen
-> `W17`/`W18` zu `-X7` rot, `W16` grün; `-X7` ist im Endausbau ein Wago 221, 3-polig (§ 8; das Foto zeigt einen 5-poligen Testaufbau). Die Einspeisung am Relais
+> `W17`/`W18` zu `-X7` rot, `W16` grün; `-X7` ist ein Wago 221, 3-polig, in der 230-V-Kammer (§ 8). Die Einspeisung am Relais
 > liegt an `COM2` (§ 7). Kabelplan, Nachtrag 24.10., viertens.
 
 > **Geändert am 24.10.:** Kein Filter mehr an `Y0`…`Y3` und kein eigener
@@ -677,7 +677,7 @@ Schraubklemmen auf dem Modul. Übrig bleibt der Minus-Sternpunkt.
 | **L** | 3-polig | Netz L · 12-V-Trafo · 5-V-Netzteil | 230-V-Kammer, Halter vorhanden (`PW` x 14,8 / y 28,25) |
 | **N** | 3-polig | Netz N · 12-V-Trafo · 5-V-Netzteil | zweiter Halter (x 35,0 / y 28,25) |
 | ~~**12 V −**~~ | — | **entfallen 09.10.** | der Ventil-Rückleiter geht direkt unter die Minusschraube von `-T1` |
-| **+3,3 V** `-X7` | **Wago 221, 3-polig** | Pol 1 `W16` von Pos 15 der `D`-Leiste (**grün**, wie gebaut) · Pol 2 `W17`, Pol 3 `W18` (rote Zuleitungen der LAN-Kabel). Kein Isolierschlauch. Testaufbau (Foto 24.10.): 5-polig, Pol 1 `W16`, Pol 2…5 vier rote Adern einzeln von den Sensoren | **230-V-Kammer**; der Testaufbau sitzt rechts neben dem 12-V-Netzteil |
+| **+3,3 V** `-X7` | **Wago 221, 3-polig** | Pol 1 `W16` von Pos 15 der `D`-Leiste (**grün**, wie gebaut) · Pol 2 `W17`, Pol 3 `W18` (rote Zuleitungen der LAN-Kabel). Kein Isolierschlauch | **230-V-Kammer**, wie im 3D-Modell |
 | ~~GND~~ | — | **entfallen 07.10.** | die beiden orangen Adern gehen direkt auf `-A2` Pos 9 und Pos 11 |
 
 **Der Puffer-Elko entfällt vorerst** (Entscheidung 08.10., § 10). Falls er
@@ -700,9 +700,7 @@ Die 230-V-Kammer ist voll: das Wago-Feld reicht nach `KI` nur von x 4 bis
 — und 12 V hat in der Netzkammer ohnehin nichts verloren.
 
 > **Seit 11.10. gilt das nur für die Grundfläche.** `-X7` (3,3 V) sitzt in der
-> Kammer — nach dem Plan vom 11.10. als 3-poliger Mini-Wago auf den Hebeln von
-> Wago L und N; **im Testaufbau sitzt ein 5-poliger Wago 221 rechts neben dem
-> 12-V-Netzteil** (Foto 24.10.), im Endausbau wird es ein 3-poliger. Lage und Maße am Teil nachmessen. Erst `-X1`/`-X2` klemmen, dann `-X7` setzen; die roten
+> Kammer — ein **3-poliger Wago 221**, wie im 3D-Modell. Erst `-X1`/`-X2` klemmen, dann `-X7` setzen; die
 > 3,3-V-Adern von den Netzadern weg fixieren.
 
 **Das Feld links neben dem Relais steht seit v13.5k im Modell:**

@@ -3,10 +3,9 @@
 > **Geändert am 24.10., abends:** LAN-Kabel GND **braun**, +3,3 V **orange**,
 > Signale **blau** (Sensor A) und **grün** (Sensor B), weiß-gestreift = Reserve.
 > In der T100 sind die Zuleitungen zu `-X7` **rot** (neu `W17`/`W18`), die
-> Speisung `W16` ist **grün** (wie gebaut); `-X7` ist im Endausbau ein Wago 221,
-> 3-polig (Pol 1 `W16`, Pol 2 `W17`, Pol 3 `W18`), ohne Isolierschlauch; das Foto
-> zeigt den Testaufbau mit 5-poligem Wago und vier roten Adern direkt von den
-> Sensoren. Am Relais liegt die Einspeisung an `COM2`.
+> Speisung `W16` ist **grün** (wie gebaut). `-X7` ist ein Wago 221, **3-polig**,
+> in der **230-V-Kammer** (Pol 1 `W16`, Pol 2 `W17`, Pol 3 `W18`), ohne
+> Isolierschlauch. Am Relais liegt die Einspeisung an `COM2`.
 
 > **Abgeglichen am 24.10.:** Strangtabellen, Farben, Längen, Gehäuse und
 > Material stehen jetzt auf dem Stand der Netzliste (`T100-Netzliste.md`). Bis
@@ -219,7 +218,7 @@ auf `Y2`/`Y3`. Vertauscht gießt Bereich 1 nach der Feuchte von Bereich 2.
 | Stück | Typ | wofür | Ort |
 |---|---|---|---|
 | 2 | Wago 3-polig | L und N | 230-V-Kammer, Halter vorhanden |
-| 1 | Wago **221, 3-polig** (`-X7`) | 3,3 V: `W16` Pol 1 (grün), `W17` Pol 2, `W18` Pol 3 (rot); kein Isolierschlauch | **230-V-Kammer** — der Testaufbau ist 5-polig, rechts neben dem 12-V-Netzteil (Foto 24.10.) |
+| 1 | Wago **221, 3-polig** (`-X7`) | 3,3 V: `W16` Pol 1 (grün), `W17` Pol 2, `W18` Pol 3 (rot); kein Isolierschlauch | **230-V-Kammer**, wie im 3D-Modell |
 | 2 | Wago 221-2415 | 3,3 V und GND je Verteilerdose | Balkon 1. OG und 2. OG |
 | 4 | Wago 221-2411 | Signalader je Sensor — jetzt `-X13`…`-X16` | Verteilerdosen |
 

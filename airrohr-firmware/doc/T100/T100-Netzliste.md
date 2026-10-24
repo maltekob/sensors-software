@@ -6,11 +6,8 @@
 > * **In der T100 sind die Zuleitungen zu `-X7` rot:** die neuen `W17`/`W18`,
 >   die kurz hinter `CLMP_3K` an die orangen LAN-Adern anschließen. Die
 >   Speisung `W16` vom NodeMCU ist **grün** (wie gebaut).
-> * **`-X7` im Endausbau: Wago 221, 3-polig**, in der 230-V-Kammer — Pol 1
->   `W16` (grün), Pol 2 `W17`, Pol 3 `W18`. Kein Schrumpf- oder Isolierschlauch — nicht nötig und passt nicht mehr in die Kammer (Malte, 24.10.).
->   Das Foto zeigt den **Testaufbau**: 5-polig, rechts neben dem 12-V-Netzteil,
->   Pol 1 `W16`, an Pol 2…5 vier rote Adern einzeln von den 3,3-V-Anschlüssen
->   der Feuchtesensoren.
+> * **`-X7` ist ein Wago 221, 3-polig, in der 230-V-Kammer** — wie im
+>   3D-Modell. Pol 1 `W16` (grün), Pol 2 `W17`, Pol 3 `W18`. Kein Schrumpf- oder Isolierschlauch — nicht nötig und passt nicht in die Kammer (Malte, 24.10.).
 > * **Am Relais** liegt die Einspeisung `W2` mit der Brücke `W3` an `COM2`
 >   (Zwillingshülse), die Brücke geht nach `COM1`. Ausgänge wie bisher: `NO1`
 >   rot, `NO2` schwarz.
@@ -18,7 +15,7 @@
 > Kanalwahl und die grüne Speisung `W16` bleiben, wie sie gebaut sind.
 
 > **Geändert am 24.10.:** Der Wago `-X7` (+3,3 V der Bodensensoren) sitzt
-> in der **230-V-Kammer** (laut Foto rechts neben dem 12-V-Netzteil, nicht auf den Hebeln von Wago L und N), nicht mehr im Feld
+> in der **230-V-Kammer**, nicht mehr im Feld
 > `WAGO_M` auf der Etage. Die Schnittlängen der drei Adern zu ihm (155 / 145 /
 > 125 mm) standen schon richtig, nur der Zielort nicht. Ältere Abschnitte sind
 > Verlauf; gültig ist der Nachtrag 24.10. am Ende.
@@ -678,13 +675,11 @@ kein Bauteil steht im Weg.
    Doppelkontakte einzeln ziehen.
 
 
-### Nachtrag 24.10. — `-X7` in der 230-V-Kammer (Stand abends, nach dem Foto)
+### Nachtrag 24.10. — `-X7` in der 230-V-Kammer (Stand abends)
 
-`-X7` ist im Endausbau ein **Wago 221, 3-polig**, in der **230-V-Kammer**.
-Die Zuleitungen `W17`/`W18` sind **rot**, die Speisung `W16` ist **grün** (wie
-gebaut). Das Feld `WAGO_M` auf der
-Etage ist leer. Im 3D-Modell steht der 3-polige Wago noch auf den Hebeln von
-`-X1`/`-X2`; die Lage im Endausbau ist am Teil festzulegen.
+`-X7` ist ein **Wago 221, 3-polig**, in der **230-V-Kammer** — so steht er
+auch im 3D-Modell. Die Zuleitungen `W17`/`W18` sind **rot**, die Speisung `W16`
+ist **grün** (wie gebaut). Das Feld `WAGO_M` auf der Etage ist leer.
 
 | `-X7` Pol | Ader | Schnitt | von |
 |---|---|---|---|
@@ -692,16 +687,12 @@ Etage ist leer. Im 3D-Modell steht der 3-polige Wago noch auf den Hebeln von
 | 2 | `W17` `+3V3` rot | 155 mm | Übergang an der orangen LAN-Ader 1. OG |
 | 3 | `W18` `+3V3` rot | 145 mm | Übergang an der orangen LAN-Ader 2. OG |
 
-**Testaufbau (Foto 24.10.):** ein 5-poliger Wago 221 rechts neben dem
-12-V-Netzteil, an Pol 1 schon `W16` (grün), an Pol 2…5 vier rote Adern — je
-eine vom 3,3-V-Anschluss eines Feuchtesensors, ohne Verteilerdose. Im Endausbau
-kommt je LAN-Kabel nur eine Ader (`W17`, `W18`); `W16` bleibt, wie er ist.
-Kein Schrumpf- oder Isolierschlauch — nicht nötig und passt nicht mehr in die Kammer (Malte, 24.10.). Welche Ader auf welchem
+Kein Schrumpf- oder Isolierschlauch — nicht nötig und passt nicht in die Kammer (Malte, 24.10.). Welche Ader auf welchem
 Pol liegt, ist elektrisch gleich — alle Pole sind verbunden. Die Zuordnung oben
 ist die der Zeichnung. Die Zuleitungen laufen
 durch den **oberen Giebelschlitz der Trennwand**. Erst `-X1`/`-X2` fertig
 klemmen, dann `-X7` auflegen; 10 mm abisolieren, kein blankes Leiterende
-außerhalb der Klemme, die roten Adern von den Netzadern weg fixieren.
+außerhalb der Klemme, die Adern von den Netzadern weg fixieren.
 
 Die Zeichnung `T100-Kabelsatz.html` ist von Hand nachgezogen, nicht neu
 erzeugt.

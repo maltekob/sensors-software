@@ -2,7 +2,7 @@
 
 > **Geändert am 24.10., abends:** LAN-Farben nach Malte (GND braun, 3,3 V
 > orange, Signale blau und grün, weiß-gestreift = Reserve); nach dem Foto der
-> gebauten T100: `-X7` wird ein Wago 221, 3-polig (im Test 5-polig), die Zuleitungen daran sind rot
+> gebauten T100: `-X7` ist ein Wago 221, 3-polig, in der 230-V-Kammer, die Zuleitungen daran sind rot
 > (neu `W17`/`W18`), `W16` ist grün, die Einspeisung am Relais liegt an `COM2`.
 > Nachtrag 24.10., viertens, ganz am Ende.
 
@@ -12,8 +12,7 @@
 > ganz am Ende.
 >
 > **Ebenfalls 24.10.:** `-X7` (+3,3 V der Bodensensoren) sitzt in der
-> **230-V-Kammer** — laut Foto vom Abend rechts neben dem 12-V-Netzteil, im
-> Modell noch auf den Hebeln von `-X1`/`-X2` wie seit dem 11.10. Alle Stellen, die ihn noch auf oder unter der Etage zeigten, sind
+> **230-V-Kammer**, 3-polig, wie seit dem 11.10. im Modell. Alle Stellen, die ihn noch auf oder unter der Etage zeigten, sind
 > nachgezogen — Nachtrag 24.10., zweitens, ganz am Ende.
 
 > **Welches Kabel ist welches.** Ab dem 10.10. steht in allen Übersichten und im
@@ -138,7 +137,7 @@ Wagos zu den beiden Netzteilen waren bisher in keinem Kabel geführt.
 | `-X1` | Wago 3-polig | `W1:L` · `-T1:L` · `-T2:L` | 230-V-Kammer, Halter (14,8 / 28,25) |
 | `-X2` | Wago 3-polig | `W1:N` · `-T1:N` · `-T2:N` | Halter (35,0 / 28,25) |
 | ~~`-X3`~~ | — | **entfallen 09.10.** | der `W6`-Rückleiter geht direkt unter die Minusschraube von `-T1` |
-| `-X7` | Wago **221, 3-polig** (Endausbau) | Pol 1 `W16` **grün** · Pol 2 `W17` · Pol 3 `W18` rot. Foto 24.10. = Testaufbau: 5-polig, Pol 1 `W16`, Pol 2…5 vier Sensoradern | **230-V-Kammer**, ohne Isolierschlauch; der Testaufbau sitzt rechts neben dem 12-V-Netzteil. Im 3D-Modell der 3-polige Wago auf den Hebeln von `-X1`/`-X2` (11./13.10.) — Lage im Endausbau festlegen |
+| `-X7` | Wago **221, 3-polig** | Pol 1 `W16` **grün** · Pol 2 `W17` · Pol 3 `W18` rot | **230-V-Kammer**, wie im 3D-Modell (11./13.10.), ohne Isolierschlauch |
 | ~~`-X8`~~ | — | **entfallen 07.10.** | die GND-Adern gehen direkt auf `-A2` Pos 9 und Pos 11 |
 | `-X9` / `-X11` | Wago 221-2415 | `+3V3` aus dem LAN-Kabel + 2 Sensoren | Verteilerdose 1. OG / 2. OG |
 | `-X10` / `-X12` | Wago 221-2415 | `GND` aus dem LAN-Kabel + 2 Sensoren | Verteilerdose 1. OG / 2. OG |
@@ -2339,7 +2338,7 @@ grün + schwarz auf das Signal.
 
 | | Plan bis heute | Foto |
 |---|---|---|
-| `-X7` | Mini-Wago 221-2413, 3-polig, auf den Hebeln von `-X1`/`-X2` | **Wago 221, 5-polig**, rechts neben dem 12-V-Netzteil, **vier rote Adern**, Pol 1 frei — **Testaufbau**, siehe unten |
+| `-X7` | Mini-Wago 221-2413, 3-polig, auf den Hebeln von `-X1`/`-X2` | **Wago 221, 5-polig**, rechts neben dem 12-V-Netzteil, **vier rote Adern**, Pol 1 frei — **nur Testaufbau**; es bleibt beim 3-poligen in der 230-V-Kammer |
 | 3,3-V-Adern an `-X7` | `W16` orange, LAN-Adern braun direkt | **rot**, nur `W16` **grün** → die LAN-Versorgung über neue rote Zuleitungen `W17` (1. OG) und `W18` (2. OG) |
 | Einspeisung am Relais | `W2` an `COM1`, Brücke nach `COM2` | **`W2` und `W3` in einer Zwillingshülse an `COM2`**, Brücke nach `COM1` — die Einspeisung liegt jeweils am mittleren Anschluss |
 | Ventilausgänge | `NO1` rot, `NO2` schwarz | unverändert |
@@ -2350,18 +2349,19 @@ grün + schwarz auf das Signal.
 | 12 V `W2`/`W3` | gelb | bestätigt |
 | 5 V `W4` | rot / schwarz | bestätigt |
 
-**`-X7`, Belegung in den Unterlagen (Endausbau):** Wago 221, **3-polig** —
+**`-X7`, Belegung in den Unterlagen:** Wago 221, **3-polig**, in der
+230-V-Kammer wie im 3D-Modell —
 Pol 1 `W16` (grün), Pol 2 `W17`, Pol 3 `W18`. Alle Pole sind verbunden — welche Ader
 auf welchem Pol liegt, ist elektrisch gleich.
 
 **Geklärt (Malte, 24.10.):** Die vier roten Adern auf dem Foto sind ein
 **Testaufbau** — sie kommen testweise einzeln von den 3,3-V-Anschlüssen der vier
-Feuchtesensoren. Im Endausbau braucht es je LAN-Kabel nur eine Ader (`W17`,
+Feuchtesensoren. Endgültig braucht es je LAN-Kabel nur eine Ader (`W17`,
 `W18`); die Verteilerdosen fassen je zwei Sensoren zusammen. Gespeist wird `-X7`
 über eine **grüne Ader** an Pol 1, die quer über den NodeMCU zum oberen linken
 3V3-Pin läuft — das ist `W16` an der `D`-Leiste Pos 15 (`3V3 b`, Doppelkontakt
-mit `W12`). **Im Endausbau wird `-X7` ein 3-poliger Wago:** Pol 1 `W16` grün
-(bleibt), Pol 2 `W17`, Pol 3 `W18`.
+mit `W12`). **`-X7` ist ein 3-poliger Wago in der 230-V-Kammer:** Pol 1 `W16` grün,
+Pol 2 `W17`, Pol 3 `W18`. Der 5-polige auf dem Foto war nur für den Test.
 
 **Entschieden (Malte, 24.10.):** kein Schrumpf- oder Isolierschlauch auf den
 3,3-V-Adern in der 230-V-Kammer — nicht nötig und passt nicht mehr in die
@@ -2377,8 +2377,8 @@ an `COM1` (dort liegt nur `W3`) und mit dem Minus unter die Minusschraube von
 1. ~~Die vierte rote Ader an `-X7`~~ — **geklärt:** Testaufbau, siehe oben.
 2. **Der Übergang orange → rot** an den LAN-Adern: Ausführung (Lötverbinder,
    Mini-Wago …) und genaue Stelle.
-3. **Lage von `-X7`** (3-polig) im Endausbau für das 3D-Modell; dort steht er
-   noch auf den Hebeln von `-X1`/`-X2`.
+3. ~~Lage von `-X7`~~ — **geklärt:** 3-polig in der 230-V-Kammer, wie im
+   3D-Modell; dort ist nichts nachzuziehen.
 4. ~~Isolierschlauch für die 3,3-V-Adern in der 230-V-Kammer~~ — **entfällt** (Malte, 24.10.).
 
 **Geändert:** Netzliste, Kabelliste, Kabelplan, Verdrahtungsplan,
