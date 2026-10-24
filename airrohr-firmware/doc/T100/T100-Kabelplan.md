@@ -138,7 +138,7 @@ Wagos zu den beiden Netzteilen waren bisher in keinem Kabel geführt.
 | `-X1` | Wago 3-polig | `W1:L` · `-T1:L` · `-T2:L` | 230-V-Kammer, Halter (14,8 / 28,25) |
 | `-X2` | Wago 3-polig | `W1:N` · `-T1:N` · `-T2:N` | Halter (35,0 / 28,25) |
 | ~~`-X3`~~ | — | **entfallen 09.10.** | der `W6`-Rückleiter geht direkt unter die Minusschraube von `-T1` |
-| `-X7` | Wago **221, 5-polig** (Foto 24.10.) | Pol 1 frei · Pol 2 `W17` · Pol 3 `W18` · Pol 4 vierte rote Ader (Ziel offen) · Pol 5 `W16` — alle rot | **230-V-Kammer, rechts neben dem 12-V-Netzteil (Foto 24.10.)**. Im 3D-Modell noch der 3-polige Mini-Wago auf den Hebeln von `-X1`/`-X2` (11./13.10.) |
+| `-X7` | Wago **221, 5-polig** (Foto 24.10.) | Pol 1 frei · Pol 2 `W17` · Pol 3 `W18` · Pol 4 frei · Pol 5 `W16` — alle rot (Endausbau; Foto = Testaufbau mit vier Sensoradern) | **230-V-Kammer, rechts neben dem 12-V-Netzteil (Foto 24.10.)**. Im 3D-Modell noch der 3-polige Mini-Wago auf den Hebeln von `-X1`/`-X2` (11./13.10.) |
 | ~~`-X8`~~ | — | **entfallen 07.10.** | die GND-Adern gehen direkt auf `-A2` Pos 9 und Pos 11 |
 | `-X9` / `-X11` | Wago 221-2415 | `+3V3` aus dem LAN-Kabel + 2 Sensoren | Verteilerdose 1. OG / 2. OG |
 | `-X10` / `-X12` | Wago 221-2415 | `GND` aus dem LAN-Kabel + 2 Sensoren | Verteilerdose 1. OG / 2. OG |
@@ -2338,7 +2338,7 @@ grün + schwarz auf das Signal.
 
 | | Plan bis heute | Foto |
 |---|---|---|
-| `-X7` | Mini-Wago 221-2413, 3-polig, auf den Hebeln von `-X1`/`-X2` | **Wago 221, 5-polig**, rechts neben dem 12-V-Netzteil, **vier rote Adern**, Pol 1 frei |
+| `-X7` | Mini-Wago 221-2413, 3-polig, auf den Hebeln von `-X1`/`-X2` | **Wago 221, 5-polig**, rechts neben dem 12-V-Netzteil, **vier rote Adern**, Pol 1 frei — **Testaufbau**, siehe unten |
 | 3,3-V-Adern an `-X7` | `W16` orange, LAN-Adern braun direkt | **alle rot** → `W16` rot, die LAN-Versorgung über neue rote Zuleitungen `W17` (1. OG) und `W18` (2. OG) |
 | Einspeisung am Relais | `W2` an `COM1`, Brücke nach `COM2` | **`W2` und `W3` in einer Zwillingshülse an `COM2`**, Brücke nach `COM1` — die Einspeisung liegt jeweils am mittleren Anschluss |
 | Ventilausgänge | `NO1` rot, `NO2` schwarz | unverändert |
@@ -2349,9 +2349,14 @@ grün + schwarz auf das Signal.
 | 12 V `W2`/`W3` | gelb | bestätigt |
 | 5 V `W4` | rot / schwarz | bestätigt |
 
-**`-X7`, Belegung in den Unterlagen:** Pol 1 frei, Pol 2 `W17`, Pol 3 `W18`,
-Pol 4 die vierte rote Ader, Pol 5 `W16`. Alle Pole sind verbunden — welche Ader
+**`-X7`, Belegung in den Unterlagen (Endausbau):** Pol 1 frei, Pol 2 `W17`,
+Pol 3 `W18`, Pol 4 frei, Pol 5 `W16`. Alle Pole sind verbunden — welche Ader
 auf welchem Pol liegt, ist elektrisch gleich.
+
+**Geklärt (Malte, 24.10.):** Die vier roten Adern auf dem Foto sind ein
+**Testaufbau** — sie kommen testweise einzeln von den 3,3-V-Anschlüssen der vier
+Feuchtesensoren. Im Endausbau braucht es je LAN-Kabel nur eine Ader (`W17`,
+`W18`); die Verteilerdosen fassen je zwei Sensoren zusammen.
 
 **Ein Puffer-Elko**, falls Schritt 8 ihn doch verlangt, käme jetzt mit dem Plus
 an `COM1` (dort liegt nur `W3`) und mit dem Minus unter die Minusschraube von
@@ -2359,8 +2364,7 @@ an `COM1` (dort liegt nur `W3`) und mit dem Minus unter die Minusschraube von
 
 **Offen, am Teil nachzutragen**
 
-1. **Die vierte rote Ader an `-X7`** — der Plan führt drei (`W16`, `W17`,
-   `W18`). Wohin geht sie?
+1. ~~Die vierte rote Ader an `-X7`~~ — **geklärt:** Testaufbau, siehe oben.
 2. **Der Übergang orange → rot** an den LAN-Adern: Ausführung (Lötverbinder,
    Mini-Wago …) und genaue Stelle.
 3. **Lage und Maße von `-X7`** für das 3D-Modell; dort steht noch der 3-polige

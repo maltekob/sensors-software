@@ -6,7 +6,10 @@
 > * **In der T100 sind die 3,3-V-Adern zu `-X7` rot:** `W16` und die neuen
 >   Zuleitungen `W17`/`W18`, die kurz hinter `CLMP_3K` an die orangen
 >   LAN-Adern anschließen.
-> * **`-X7` ist ein Wago 221, 5-polig**, rechts neben dem 12-V-Netzteil; Pol 1 frei.
+> * **`-X7` ist ein Wago 221, 5-polig**, rechts neben dem 12-V-Netzteil. Belegt
+>   im Endausbau: `W17`, `W18`, `W16`; Pol 1 und Pol 4 bleiben Reserve. Das Foto
+>   zeigt den Testaufbau mit vier roten Adern, einzeln von den 3,3-V-Anschlüssen
+>   der Feuchtesensoren.
 > * **Am Relais** liegt die Einspeisung `W2` mit der Brücke `W3` an `COM2`
 >   (Zwillingshülse), die Brücke geht nach `COM1`. Ausgänge wie bisher: `NO1`
 >   rot, `NO2` schwarz.
@@ -334,7 +337,7 @@ Maschinell gegen die Netzliste geprüft:
 | `-K1` | `NC1`, `NC2` | die Öffner werden nicht gebraucht |
 | `-A2` | `Y4`…`Y7` | frei für die Erweiterung |
 | LAN-Reserveadern | je 4 je Kabel | weiß-orange, weiß-grün, weiß-braun, weiß-blau — zurückschneiden und isolieren |
-| `-X7` | Pol 1 | frei (Foto 24.10.) |
+| `-X7` | Pol 1, Pol 4 | frei (Reserve) |
 
 ### Was die Prüfung geändert hat
 
@@ -685,13 +688,13 @@ nachgezogen.
 
 | `-X7` Pol | Ader | Schnitt | von |
 |---|---|---|---|
-| 1 | — | — | frei |
+| 1 | — | — | frei (Reserve) |
 | 2 | `W17` `+3V3` rot | 155 mm | Übergang an der orangen LAN-Ader 1. OG |
 | 3 | `W18` `+3V3` rot | 145 mm | Übergang an der orangen LAN-Ader 2. OG |
-| 4 | rote Ader | — | **auf dem Foto vorhanden, im Plan nicht geführt — Ziel nachtragen** |
+| 4 | — | — | frei (Reserve) |
 | 5 | `W16` `+3V3` rot | 125 mm | NodeMCU `D`-Leiste Pos 15 (`3V3 b`), Doppelkontakt mit `W12` |
 
-Welche Ader auf welchem Pol liegt, ist elektrisch gleich — alle Pole sind
+Die Tabelle ist der **Endausbau**. Das Foto zeigt den **Testaufbau**: dort kommen vier rote Adern einzeln von den 3,3-V-Anschlüssen der vier Feuchtesensoren. Im Endausbau braucht es je LAN-Kabel nur eine Ader (`W17`, `W18`). Welche Ader auf welchem Pol liegt, ist elektrisch gleich — alle Pole sind
 verbunden. Die Zuordnung oben ist die der Zeichnung. Die Zuleitungen laufen
 durch den **oberen Giebelschlitz der Trennwand**. Erst `-X1`/`-X2` fertig
 klemmen, dann `-X7` auflegen; 10 mm abisolieren, kein blankes Leiterende

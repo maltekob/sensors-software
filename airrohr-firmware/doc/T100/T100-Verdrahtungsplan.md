@@ -677,7 +677,7 @@ Schraubklemmen auf dem Modul. Übrig bleibt der Minus-Sternpunkt.
 | **L** | 3-polig | Netz L · 12-V-Trafo · 5-V-Netzteil | 230-V-Kammer, Halter vorhanden (`PW` x 14,8 / y 28,25) |
 | **N** | 3-polig | Netz N · 12-V-Trafo · 5-V-Netzteil | zweiter Halter (x 35,0 / y 28,25) |
 | ~~**12 V −**~~ | — | **entfallen 09.10.** | der Ventil-Rückleiter geht direkt unter die Minusschraube von `-T1` |
-| **+3,3 V** `-X7` | **Wago 221, 5-polig** (Foto 24.10.) | `W17`, `W18` (Zuleitungen der LAN-Kabel) · `W16` von Pos 15 der `D`-Leiste · eine vierte rote Ader (Ziel offen) — alle rot; Pol 1 frei | **230-V-Kammer, rechts neben dem 12-V-Netzteil (Foto 24.10.)** |
+| **+3,3 V** `-X7` | **Wago 221, 5-polig** (Foto 24.10.) | `W17`, `W18` (Zuleitungen der LAN-Kabel) · `W16` von Pos 15 der `D`-Leiste — alle rot; Pol 1 und 4 Reserve. Im Testaufbau (Foto 24.10.) vier rote Adern einzeln von den Sensoren | **230-V-Kammer, rechts neben dem 12-V-Netzteil (Foto 24.10.)** |
 | ~~GND~~ | — | **entfallen 07.10.** | die beiden orangen Adern gehen direkt auf `-A2` Pos 9 und Pos 11 |
 
 **Der Puffer-Elko entfällt vorerst** (Entscheidung 08.10., § 10). Falls er
