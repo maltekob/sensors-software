@@ -6,10 +6,10 @@
 > * **In der T100 sind die 3,3-V-Adern zu `-X7` rot:** `W16` und die neuen
 >   Zuleitungen `W17`/`W18`, die kurz hinter `CLMP_3K` an die orangen
 >   LAN-Adern anschließen.
-> * **`-X7` ist ein Wago 221, 5-polig**, rechts neben dem 12-V-Netzteil. Belegt
->   im Endausbau: `W17`, `W18`, `W16`; Pol 1 und Pol 4 bleiben Reserve. Das Foto
->   zeigt den Testaufbau mit vier roten Adern, einzeln von den 3,3-V-Anschlüssen
->   der Feuchtesensoren.
+> * **`-X7` im Endausbau: Wago 221, 3-polig**, in der 230-V-Kammer — Pol 1
+>   `W17`, Pol 2 `W18`, Pol 3 `W16`. Das Foto zeigt den **Testaufbau**: einen
+>   5-poligen Wago rechts neben dem 12-V-Netzteil mit vier roten Adern, je eine
+>   vom 3,3-V-Anschluss eines Feuchtesensors, gespeist über eine grüne Ader, die quer über den NodeMCU zum oberen linken 3V3-Pin läuft.
 > * **Am Relais** liegt die Einspeisung `W2` mit der Brücke `W3` an `COM2`
 >   (Zwillingshülse), die Brücke geht nach `COM1`. Ausgänge wie bisher: `NO1`
 >   rot, `NO2` schwarz.
@@ -74,9 +74,9 @@ dem 24.10. die roten 3,3-V-Zuleitungen; `W15` und `W19` bleiben als Lücke frei.
 | Drahtbrücke am Relais | `W3` | +12V | gelb | — | messen | Doppelrelais — Schraubklemmen, Pin 5 (COM2) — *Zwillings-Aderendhülse mit W2* | Doppelrelais — Schraubklemmen, Pin 2 (COM1) — *Aderendhülse 0,5/8* |
 | Strang E — 5-V-Einspeisung | `W4` | +5V | rot | — | 105 mm | 5-V-Netzteil — Ausgang 5 V, +5 V — *gelötet* | NodeMCU V3 — A0-Leiste (Südseite), Pos 14/15, Pin 2 (VIN) — *gecrimpt* |
 | Strang E — 5-V-Einspeisung | `W4` | GND | schwarz | — | 100 mm | 5-V-Netzteil — Ausgang 5 V, GND — *gelötet* | NodeMCU V3 — A0-Leiste (Südseite), Pos 14/15, Pin 1 (GND) — *gecrimpt* |
-| Stichleitung Sensorversorgung | `W16` | +3V3 | rot | — | 125 mm | NodeMCU V3 — D-Leiste (Nordseite), Pos 14/15, Pin 2 (3V3) — *gecrimpt* | `-X7` Wago 221, 5-polig, 230-V-Kammer, Pol 5 — *10 mm abisoliert* |
-| 3,3-V-Zuleitung LAN 1. OG | `W17` | +3V3 | rot | — | 155 mm | Übergang an der LAN-Ader 1. OG, `+3V3` orange — *Übergang, Art nachtragen* | `-X7` Wago 221, 5-polig, 230-V-Kammer, Pol 2 — *10 mm abisoliert* |
-| 3,3-V-Zuleitung LAN 2. OG | `W18` | +3V3 | rot | — | 145 mm | Übergang an der LAN-Ader 2. OG, `+3V3` orange — *Übergang, Art nachtragen* | `-X7` Wago 221, 5-polig, 230-V-Kammer, Pol 3 — *10 mm abisoliert* |
+| Stichleitung Sensorversorgung | `W16` | +3V3 | rot | — | 125 mm | NodeMCU V3 — D-Leiste (Nordseite), Pos 14/15, Pin 2 (3V3) — *gecrimpt* | `-X7` Wago 221, 3-polig, 230-V-Kammer, Pol 3 — *10 mm abisoliert* |
+| 3,3-V-Zuleitung LAN 1. OG | `W17` | +3V3 | rot | — | 155 mm | Übergang an der LAN-Ader 1. OG, `+3V3` orange — *Übergang, Art nachtragen* | `-X7` Wago 221, 3-polig, 230-V-Kammer, Pol 1 — *10 mm abisoliert* |
+| 3,3-V-Zuleitung LAN 2. OG | `W18` | +3V3 | rot | — | 145 mm | Übergang an der LAN-Ader 2. OG, `+3V3` orange — *Übergang, Art nachtragen* | `-X7` Wago 221, 3-polig, 230-V-Kammer, Pol 2 — *10 mm abisoliert* |
 | Strang A1 — Analogader | `W10` | SOIL-AN | gelb | — | 75 mm | NodeMCU V3 — A0-Leiste (Südseite), Pos 1/2, Pin 1 (A0) — *gecrimpt* | Multiplexer 74HC4051 — obere Reihe, Pin 5 (Z) — *gecrimpt* |
 | Strang A1 — Analogader | `W10` | GND | schwarz | — | 70 mm | NodeMCU V3 — A0-Leiste (Südseite), Pos 1/2, Pin 2 (GND) — *gecrimpt* | Multiplexer 74HC4051 — obere Reihe, Pin 8 (VEE) — *gecrimpt* |
 | Strang A1 — Analogader | `W10` | Brücke E an GD | schwarz | — | 60 mm | Multiplexer 74HC4051 — obere Reihe, Pin 1 (E) — *gecrimpt* | Multiplexer 74HC4051 — obere Reihe, Pin 6 (GD) — *gecrimpt* |
@@ -337,7 +337,6 @@ Maschinell gegen die Netzliste geprüft:
 | `-K1` | `NC1`, `NC2` | die Öffner werden nicht gebraucht |
 | `-A2` | `Y4`…`Y7` | frei für die Erweiterung |
 | LAN-Reserveadern | je 4 je Kabel | weiß-orange, weiß-grün, weiß-braun, weiß-blau — zurückschneiden und isolieren |
-| `-X7` | Pol 1, Pol 4 | frei (Reserve) |
 
 ### Was die Prüfung geändert hat
 
@@ -672,7 +671,7 @@ kein Bauteil steht im Weg.
 4. Die **sechs LAN-Adern an der unteren Mux-Reihe** stecken (vier Signal, zwei Masse auf `GND` und `VEE`); die beiden orangen Versorgungsadern kurz hinter `CLMP_3K` auf `W17`/`W18` (rot) übergehen lassen und diese am Ostende des Multiplexers in `MCU_FREI` nach oben führen. Dann die Etage einsetzen.
 5. NodeMCU, Multiplexer und Relais bestücken: `W10`, `W11`, `W12`, `W4`.
 6. `W2` und `W3` am Relais auflegen.
-7. 230-V-Kammer zuletzt: `W1` und `W9` in Wago L und N klemmen, **dann** `-X7` rechts neben dem 12-V-Netzteil setzen und die roten 3,3-V-Adern (`W16`, `W17`, `W18`) durch den oberen Giebelschlitz auflegen. Dann Kammerdeckel, dann Gehäusedeckel.
+7. 230-V-Kammer zuletzt: `W1` und `W9` in Wago L und N klemmen, **dann** `-X7` (3-polig) setzen und die roten 3,3-V-Adern (`W16`, `W17`, `W18`) durch den oberen Giebelschlitz auflegen. Dann Kammerdeckel, dann Gehäusedeckel.
 8. **Ventil-Dose** bestücken: Schlauch von rechts, Wasser von unten, Abgang nach oben, Ablaufbohrung offen; drei Wagos, beide Spulen, beide Freilaufdioden — Elektrik oben, Wasserführung darunter.
 9. Vor dem ersten Einschalten jede Ader beidseitig durchklingeln und die sieben
    Doppelkontakte einzeln ziehen.
@@ -680,22 +679,24 @@ kein Bauteil steht im Weg.
 
 ### Nachtrag 24.10. — `-X7` in der 230-V-Kammer (Stand abends, nach dem Foto)
 
-`-X7` ist ein **Wago 221, 5-polig**, in der **230-V-Kammer rechts neben dem
-12-V-Netzteil** (Foto vom 24.10.). Alle 3,3-V-Adern daran sind in der T100
-**rot**. Das Feld `WAGO_M` auf der Etage ist leer. Lage und Maße im 3D-Modell
-(dort noch der 3-polige Mini-Wago auf den Hebeln von `-X1`/`-X2`) sind noch nicht
-nachgezogen.
+`-X7` ist im Endausbau ein **Wago 221, 3-polig**, in der **230-V-Kammer**.
+Alle 3,3-V-Adern daran sind in der T100 **rot**. Das Feld `WAGO_M` auf der
+Etage ist leer. Im 3D-Modell steht der 3-polige Wago noch auf den Hebeln von
+`-X1`/`-X2`; die Lage im Endausbau ist am Teil festzulegen.
 
 | `-X7` Pol | Ader | Schnitt | von |
 |---|---|---|---|
-| 1 | — | — | frei (Reserve) |
-| 2 | `W17` `+3V3` rot | 155 mm | Übergang an der orangen LAN-Ader 1. OG |
-| 3 | `W18` `+3V3` rot | 145 mm | Übergang an der orangen LAN-Ader 2. OG |
-| 4 | — | — | frei (Reserve) |
-| 5 | `W16` `+3V3` rot | 125 mm | NodeMCU `D`-Leiste Pos 15 (`3V3 b`), Doppelkontakt mit `W12` |
+| 1 | `W17` `+3V3` rot | 155 mm | Übergang an der orangen LAN-Ader 1. OG |
+| 2 | `W18` `+3V3` rot | 145 mm | Übergang an der orangen LAN-Ader 2. OG |
+| 3 | `W16` `+3V3` rot | 125 mm | NodeMCU `D`-Leiste Pos 15 (`3V3 b`), Doppelkontakt mit `W12` |
 
-Die Tabelle ist der **Endausbau**. Das Foto zeigt den **Testaufbau**: dort kommen vier rote Adern einzeln von den 3,3-V-Anschlüssen der vier Feuchtesensoren. Im Endausbau braucht es je LAN-Kabel nur eine Ader (`W17`, `W18`). Welche Ader auf welchem Pol liegt, ist elektrisch gleich — alle Pole sind
-verbunden. Die Zuordnung oben ist die der Zeichnung. Die Zuleitungen laufen
+**Testaufbau (Foto 24.10.):** ein 5-poliger Wago 221 rechts neben dem
+12-V-Netzteil, an Pol 2…5 vier rote Adern — je eine vom 3,3-V-Anschluss eines
+Feuchtesensors, ohne Verteilerdose. Gespeist wird er über eine **grüne Ader**,
+die quer über den NodeMCU zum oberen linken 3V3-Pin läuft. Im Endausbau kommt
+je LAN-Kabel nur eine Ader (`W17`, `W18`), dazu `W16`. Welche Ader auf welchem
+Pol liegt, ist elektrisch gleich — alle Pole sind verbunden. Die Zuordnung oben
+ist die der Zeichnung. Die Zuleitungen laufen
 durch den **oberen Giebelschlitz der Trennwand**. Erst `-X1`/`-X2` fertig
 klemmen, dann `-X7` auflegen; 10 mm abisolieren, kein blankes Leiterende
 außerhalb der Klemme, die roten Adern von den Netzadern weg fixieren.

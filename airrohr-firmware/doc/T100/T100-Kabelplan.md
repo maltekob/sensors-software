@@ -1,8 +1,8 @@
-# T100 — Kabelplan (Stand 24.10.2026 abends — LAN-Farben neu, `-X7` 5-polig mit roten 3,3-V-Adern, Abgleich mit dem Foto)
+# T100 — Kabelplan (Stand 24.10.2026 abends — LAN-Farben neu, `-X7` 3-polig mit roten 3,3-V-Adern, Abgleich mit dem Foto)
 
 > **Geändert am 24.10., abends:** LAN-Farben nach Malte (GND braun, 3,3 V
 > orange, Signale blau und grün, weiß-gestreift = Reserve); nach dem Foto der
-> gebauten T100: `-X7` ist ein Wago 221, 5-polig, die 3,3-V-Adern daran sind rot
+> gebauten T100: `-X7` wird ein Wago 221, 3-polig (im Test 5-polig), die 3,3-V-Adern daran sind rot
 > (`W16`, neu `W17`/`W18`), die Einspeisung am Relais liegt an `COM2`.
 > Nachtrag 24.10., viertens, ganz am Ende.
 
@@ -47,7 +47,7 @@
 > Und die Betriebsmittel: `-A1` NodeMCU V3 · `-A2` Multiplexer 74HC4051 ·
 > `-A3` BME280 · `-A4` Feinstaubsensor SDS011 · `-K1` Doppelrelais ·
 > `-T1` 12-V-Netzteil · `-T2` 5-V-Netzteil · `-X1` Wago L (230 V) ·
-> `-X2` Wago N (230 V) · `-X7` Wago 3,3 V (5-polig, 230-V-Kammer).
+> `-X2` Wago N (230 V) · `-X7` Wago 3,3 V (3-polig, 230-V-Kammer).
 
 > **Lesehilfe zu „Nordleiste" und „Südleiste".** Beide Wörter bezeichnen in
 > diesem Dokument durchgehend **dieselbe Leiste wie am 03.10. festgelegt**:
@@ -103,9 +103,9 @@ Begleitdokumente: `claude/T100-Verdrahtungsplan.md` (warum),
 | `W12` | `-A1` `D`-Leiste Pos 8 `D5`, 10 `D7`, 15 `3V3 b`, 14 `GND b` | `-K1`: `In1`, `In2`, `Vcc`, `Gnd` | `PUMP-1` grau, `PUMP-2` violett, `+3V3` weiß, `GND` blau | AWG28, 100 / 100 / 115 / 110 |
 | `W13` | `-A1` `D`-Leiste Pos 4 `D3`, 5 `D4`, 6 `3V3 a`, 7 `GND a` | `-A3`: `SDA`, `SCL`, `VIN`, `GND` | `I2C-SDA` orange, `I2C-SCL` gelb, `+3V3` rot, `GND` braun | AWG28, 4-pol, 255 / 250 / 250 / 245 |
 | `W14` | `-A4`, Originalkabel gekürzt: Buchse Pos 1 `TXD`, 2 `RXD`, 3 `GND`, 5 `5 V` | `-A1` `D`-Leiste Pos 2 `D1`, 3 `D2` · `A0`-Leiste Pos 14 `GND`, 15 `VIN` | `PM-RX`, `PM-TX`, `GND`, `+5V` — alle weiß, mit Markierung | 125 / 125 / 120 / 120 |
-| `W16` | `-A1` **`D`-Leiste** Pos 15 (`3V3 b`), Nordseite | `-X7` Pol 5 (230-V-Kammer) | `+3V3` **rot** | AWG28, 1-adrig, 125 |
-| `W17` | Übergang an der LAN-Ader `W7` `+3V3`, kurz hinter `CLMP_3K` | `-X7` Pol 2 | `+3V3` **rot** | Litze, 155; durch `MCU_FREI` und den oberen Giebelschlitz |
-| `W18` | Übergang an der LAN-Ader `W8` `+3V3` | `-X7` Pol 3 | `+3V3` **rot** | Litze, 145; wie `W17` |
+| `W16` | `-A1` **`D`-Leiste** Pos 15 (`3V3 b`), Nordseite | `-X7` Pol 3 (230-V-Kammer) | `+3V3` **rot** | AWG28, 1-adrig, 125 |
+| `W17` | Übergang an der LAN-Ader `W7` `+3V3`, kurz hinter `CLMP_3K` | `-X7` Pol 1 | `+3V3` **rot** | Litze, 155; durch `MCU_FREI` und den oberen Giebelschlitz |
+| `W18` | Übergang an der LAN-Ader `W8` `+3V3` | `-X7` Pol 2 | `+3V3` **rot** | Litze, 145; wie `W17` |
 | `W20`…`W23` | `-X9`…`-X12` | `-B1`…`-B4` | `+3V3`, `GND`, `SOIL-n` | 3-adrig flexibel, ≤ 2 m |
 
 `W15` und `W19` bleiben frei — Lücken für Nachträge, damit bestehende Etiketten
@@ -138,7 +138,7 @@ Wagos zu den beiden Netzteilen waren bisher in keinem Kabel geführt.
 | `-X1` | Wago 3-polig | `W1:L` · `-T1:L` · `-T2:L` | 230-V-Kammer, Halter (14,8 / 28,25) |
 | `-X2` | Wago 3-polig | `W1:N` · `-T1:N` · `-T2:N` | Halter (35,0 / 28,25) |
 | ~~`-X3`~~ | — | **entfallen 09.10.** | der `W6`-Rückleiter geht direkt unter die Minusschraube von `-T1` |
-| `-X7` | Wago **221, 5-polig** (Foto 24.10.) | Pol 1 frei · Pol 2 `W17` · Pol 3 `W18` · Pol 4 frei · Pol 5 `W16` — alle rot (Endausbau; Foto = Testaufbau mit vier Sensoradern) | **230-V-Kammer, rechts neben dem 12-V-Netzteil (Foto 24.10.)**. Im 3D-Modell noch der 3-polige Mini-Wago auf den Hebeln von `-X1`/`-X2` (11./13.10.) |
+| `-X7` | Wago **221, 3-polig** (Endausbau) | Pol 1 `W17` · Pol 2 `W18` · Pol 3 `W16` — alle rot. Foto 24.10. = Testaufbau: 5-polig, vier Sensoradern, Speisung über eine grüne Ader zum oberen linken 3V3-Pin | **230-V-Kammer**; der Testaufbau sitzt rechts neben dem 12-V-Netzteil. Im 3D-Modell der 3-polige Wago auf den Hebeln von `-X1`/`-X2` (11./13.10.) — Lage im Endausbau festlegen |
 | ~~`-X8`~~ | — | **entfallen 07.10.** | die GND-Adern gehen direkt auf `-A2` Pos 9 und Pos 11 |
 | `-X9` / `-X11` | Wago 221-2415 | `+3V3` aus dem LAN-Kabel + 2 Sensoren | Verteilerdose 1. OG / 2. OG |
 | `-X10` / `-X12` | Wago 221-2415 | `GND` aus dem LAN-Kabel + 2 Sensoren | Verteilerdose 1. OG / 2. OG |
@@ -2349,14 +2349,17 @@ grün + schwarz auf das Signal.
 | 12 V `W2`/`W3` | gelb | bestätigt |
 | 5 V `W4` | rot / schwarz | bestätigt |
 
-**`-X7`, Belegung in den Unterlagen (Endausbau):** Pol 1 frei, Pol 2 `W17`,
-Pol 3 `W18`, Pol 4 frei, Pol 5 `W16`. Alle Pole sind verbunden — welche Ader
+**`-X7`, Belegung in den Unterlagen (Endausbau):** Wago 221, **3-polig** —
+Pol 1 `W17`, Pol 2 `W18`, Pol 3 `W16`. Alle Pole sind verbunden — welche Ader
 auf welchem Pol liegt, ist elektrisch gleich.
 
 **Geklärt (Malte, 24.10.):** Die vier roten Adern auf dem Foto sind ein
 **Testaufbau** — sie kommen testweise einzeln von den 3,3-V-Anschlüssen der vier
 Feuchtesensoren. Im Endausbau braucht es je LAN-Kabel nur eine Ader (`W17`,
-`W18`); die Verteilerdosen fassen je zwei Sensoren zusammen.
+`W18`); die Verteilerdosen fassen je zwei Sensoren zusammen. Gespeist wird der
+Testaufbau über eine **grüne Ader**, die quer über den NodeMCU zum oberen
+linken 3V3-Pin läuft. **Im Endausbau wird `-X7` ein 3-poliger Wago** mit `W17`,
+`W18` und `W16`.
 
 **Ein Puffer-Elko**, falls Schritt 8 ihn doch verlangt, käme jetzt mit dem Plus
 an `COM1` (dort liegt nur `W3`) und mit dem Minus unter die Minusschraube von
@@ -2367,8 +2370,8 @@ an `COM1` (dort liegt nur `W3`) und mit dem Minus unter die Minusschraube von
 1. ~~Die vierte rote Ader an `-X7`~~ — **geklärt:** Testaufbau, siehe oben.
 2. **Der Übergang orange → rot** an den LAN-Adern: Ausführung (Lötverbinder,
    Mini-Wago …) und genaue Stelle.
-3. **Lage und Maße von `-X7`** für das 3D-Modell; dort steht noch der 3-polige
-   Mini-Wago.
+3. **Lage von `-X7`** (3-polig) im Endausbau für das 3D-Modell; dort steht er
+   noch auf den Hebeln von `-X1`/`-X2`.
 4. Weiter offen: Isolierschlauch für die 3,3-V-Adern in der 230-V-Kammer.
 
 **Geändert:** Netzliste, Kabelliste, Kabelplan, Verdrahtungsplan,
