@@ -1,8 +1,8 @@
-# T100 — Verdrahtungsplan (Stand 24.10.2026 abends — LAN-Farben neu, `-X7` 3-polig mit roten 3,3-V-Adern, Abgleich mit dem Foto; geprüft gegen v13.7i)
+# T100 — Verdrahtungsplan (Stand 24.10.2026 abends — LAN-Farben neu, `-X7` 3-polig, Abgleich mit dem Foto; geprüft gegen v13.7i)
 
 > **Geändert am 24.10., abends:** LAN-Kabel GND braun, +3,3 V orange, Signale
-> blau und grün, weiß-gestreift = Reserve (§ 6). In der T100 sind die 3,3-V-Adern
-> zu `-X7` rot; `-X7` ist im Endausbau ein Wago 221, 3-polig (§ 8; das Foto zeigt einen 5-poligen Testaufbau). Die Einspeisung am Relais
+> blau und grün, weiß-gestreift = Reserve (§ 6). In der T100 sind die Zuleitungen
+> `W17`/`W18` zu `-X7` rot, `W16` grün; `-X7` ist im Endausbau ein Wago 221, 3-polig (§ 8; das Foto zeigt einen 5-poligen Testaufbau). Die Einspeisung am Relais
 > liegt an `COM2` (§ 7). Kabelplan, Nachtrag 24.10., viertens.
 
 > **Geändert am 24.10.:** Kein Filter mehr an `Y0`…`Y3` und kein eigener
@@ -231,8 +231,8 @@ Strangtabelle gehen, nicht nach der Farbe:
 | **C** BME280 `W13` | 4, `D`-Leiste Pos 4…7 | NodeMCU, `D`-Leiste | BME280 | orange `D3`→`SDA` · gelb `D4`→`SCL` · rot `3V3 a`→`VIN` · braun `GND a`→`GND` |
 | **D** SDS011 `W14` | `D`-Leiste 1…3 + `A0`-Leiste 14/15 | SDS011, Originalkabel | NodeMCU | alle weiß mit Markierung: `TXD`→`D1` · `RXD`→`D2` · `GND`→`G` · `5 V`→`VIN` |
 | **E** 5-V-Einspeisung `W4` | `A0`-Leiste 14/15 | Netzteil 5 V (gelötet) | NodeMCU `VIN`/`G` | rot · schwarz |
-| **G** Sensorversorgung `W16` | `D`-Leiste 14/15 | NodeMCU `3V3 b` | `-X7` Pol 3, 230-V-Kammer | **rot** |
-| Zuleitungen `W17` / `W18` | — | Übergang an der orangen LAN-Ader | `-X7` Pol 1 / 2 | **rot** |
+| **G** Sensorversorgung `W16` | `D`-Leiste 14/15 | NodeMCU `3V3 b` | `-X7` Pol 1, 230-V-Kammer — quer über den NodeMCU | **grün** (wie gebaut) |
+| Zuleitungen `W17` / `W18` | — | Übergang an der orangen LAN-Ader | `-X7` Pol 2 / 3 | **rot** |
 | **F** Feldklemmen | — | LAN-Kabel | Wagos, dann A1/A2 | keine Steckverbindung, siehe § 6 |
 
 > **Warum A in zwei Stecker zerfällt.** Der NodeMCU hat zwei Stiftleisten
@@ -627,14 +627,14 @@ zusammenziehen.
 | `DURCH` unten links | x −62,0…−44,0 / y −38,0…−30,0 | 18,0 × 8,0 | **Ventiladern** nach oben; der BME280-Strang steigt seit 11.10. in `MCU_FREI` auf |
 | `MCU_FREI` | x −58,0…−8,5 / y 34,0…46,7 | 49,5 × 12,7 | der Multiplexer, dazu seit 11./13.10. der BME280-Strang (Westende), die SDS011-Adern und die roten 3,3-V-Zuleitungen `W17`/`W18` (Ostende); die LAN-Signal- und Masseadern bleiben unten |
 | `NET_SLOT` | x 56,0…61,4 / y −18,5…−11,0 | 5,4 × 7,5 | die zwei 230-V-Adern in die Kammer |
-| DC durch die Trennwand | oberer Giebelschlitz y 8…24, unterer y −38…−22 | Giebel 16 × 14 | **oben:** die roten 3,3-V-Adern zu `-X7` · **unten:** 5 V (`W4`) und 12 V (`W2`) |
+| DC durch die Trennwand | oberer Giebelschlitz y 8…24, unterer y −38…−22 | Giebel 16 × 14 | **oben:** die 3,3-V-Adern zu `-X7` · **unten:** 5 V (`W4`) und 12 V (`W2`) |
 
 Die Öffnung „oben, 20,5 × 8,5" aus der alten Fassung gibt es nicht mehr —
 seit v13.5c ist daraus das große Feld `MCU_FREI` geworden.
 
 Die beiden DC-Schlitze: der **untere** (y −30) liegt neben den Sekundärklemmen
 beider Netzteile und führt seit dem 11.10. 5 V und 12 V nach links; der
-**obere** (y 16) gehört seither allein den roten 3,3-V-Adern zu `-X7` in der
+**obere** (y 16) gehört seither allein den 3,3-V-Adern zu `-X7` in der
 Kammer. Je Klemme zwei Kabelbinder.
 
 ### Die vier Wege, in Reihenfolge des Einbaus
@@ -658,7 +658,7 @@ Kammer. Je Klemme zwei Kabelbinder.
 >
 > **Überholt:** `W16` ist seit dem 07.10. einadrig und kommt seit dem 09.10.
 > von der `D`-Leiste Pos 15; seit dem 11.10. geht er durch den oberen
-> Giebelschlitz zu `-X7` Pol 3 in der 230-V-Kammer.
+> Giebelschlitz zu `-X7` Pol 1 in der 230-V-Kammer.
 
 Die beiden Wege unter der Etage kreuzen sich nicht: der eine läuft nach −y,
 der andere nach +y, beide am linken Rahmen. Die Ecken sind dort frei — das
@@ -677,7 +677,7 @@ Schraubklemmen auf dem Modul. Übrig bleibt der Minus-Sternpunkt.
 | **L** | 3-polig | Netz L · 12-V-Trafo · 5-V-Netzteil | 230-V-Kammer, Halter vorhanden (`PW` x 14,8 / y 28,25) |
 | **N** | 3-polig | Netz N · 12-V-Trafo · 5-V-Netzteil | zweiter Halter (x 35,0 / y 28,25) |
 | ~~**12 V −**~~ | — | **entfallen 09.10.** | der Ventil-Rückleiter geht direkt unter die Minusschraube von `-T1` |
-| **+3,3 V** `-X7` | **Wago 221, 3-polig** | Pol 1 `W17`, Pol 2 `W18` (Zuleitungen der LAN-Kabel) · Pol 3 `W16` von Pos 15 der `D`-Leiste — alle rot. Testaufbau (Foto 24.10.): 5-polig, vier rote Adern einzeln von den Sensoren, gespeist über eine grüne Ader, die quer über den NodeMCU zum oberen linken 3V3-Pin läuft | **230-V-Kammer**; der Testaufbau sitzt rechts neben dem 12-V-Netzteil |
+| **+3,3 V** `-X7` | **Wago 221, 3-polig** | Pol 1 `W16` von Pos 15 der `D`-Leiste (**grün**, wie gebaut) · Pol 2 `W17`, Pol 3 `W18` (rote Zuleitungen der LAN-Kabel). Kein Isolierschlauch. Testaufbau (Foto 24.10.): 5-polig, Pol 1 `W16`, Pol 2…5 vier rote Adern einzeln von den Sensoren | **230-V-Kammer**; der Testaufbau sitzt rechts neben dem 12-V-Netzteil |
 | ~~GND~~ | — | **entfallen 07.10.** | die beiden orangen Adern gehen direkt auf `-A2` Pos 9 und Pos 11 |
 
 **Der Puffer-Elko entfällt vorerst** (Entscheidung 08.10., § 10). Falls er
@@ -1086,7 +1086,7 @@ die **Freilaufdiode beim Abschalten**.
    beweist dann nichts.
 10. Erst danach Kammerdeckel und Gehäusedeckel. Vorher nachsehen: `-X7` (3-polig) sitzt
    fest in der Kammer, kein blankes Leiterende steht außerhalb
-   einer Klemme, die roten 3,3-V-Adern sind von den Netzadern weg fixiert.
+   einer Klemme, die 3,3-V-Adern sind von den Netzadern weg fixiert.
 
 ---
 

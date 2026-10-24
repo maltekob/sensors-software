@@ -2,8 +2,9 @@
 
 > **Geändert am 24.10., abends:** LAN-Kabel GND **braun**, +3,3 V **orange**,
 > Signale **blau** (Sensor A) und **grün** (Sensor B), weiß-gestreift = Reserve.
-> In der T100 sind die 3,3-V-Adern zu `-X7` **rot** (`W16`, neu `W17`/`W18`);
-> `-X7` ist im Endausbau ein Wago 221, 3-polig (`W17`, `W18`, `W16`); das Foto
+> In der T100 sind die Zuleitungen zu `-X7` **rot** (neu `W17`/`W18`), die
+> Speisung `W16` ist **grün** (wie gebaut); `-X7` ist im Endausbau ein Wago 221,
+> 3-polig (Pol 1 `W16`, Pol 2 `W17`, Pol 3 `W18`), ohne Isolierschlauch; das Foto
 > zeigt den Testaufbau mit 5-poligem Wago und vier roten Adern direkt von den
 > Sensoren. Am Relais liegt die Einspeisung an `COM2`.
 
@@ -121,9 +122,9 @@ Farbe.** Beide Enden beschriften. Dupont rastet nicht — jeden Stecker sichern
 | `W13` | **C** BME280 | `D`-Leiste Pos 4 `D3`, 5 `D4`, 6 `3V3 a`, 7 `GND a` | BME280 `SDA`, `SCL`, `VIN`, `GND` | 4 | orange, gelb, rot, braun | 255 / 250 / 250 / 245 mm |
 | `W14` | **D** SDS011 | Originalkabel, gekürzt: Buchse Pos 1 `TXD`, 2 `RXD`, 3 `GND`, 5 `5 V` | `D`-Leiste Pos 2 `D1`, 3 `D2` · `A0`-Leiste Pos 14 `GND`, 15 `VIN` | 2 + 2 | alle weiß, unterschieden durch die Markierung (Kabelsatz § 4) | 125 / 125 / 120 / 120 mm |
 | ~~`W15`~~ | **E** 5-V-Einspeisung | — | — | — | **entfällt** — das Netzteil geht direkt auf `VIN`, siehe `W4` | — |
-| `W16` | **G** Sensorversorgung | NodeMCU `D`-Leiste Pos 15 (`3V3 b`), Doppelkontakt mit `W12` | `-X7` Pol 3, **230-V-Kammer** — durch den oberen Giebelschlitz | 1 | **rot** | **125 mm** |
-| `W17` | 3,3-V-Zuleitung LAN 1. OG | Übergang an der orangen LAN-Ader, kurz hinter `CLMP_3K` | `-X7` Pol 1 — am Ostende des Multiplexers durch `MCU_FREI` und den oberen Giebelschlitz | 1 | **rot** (Litze) | 155 mm |
-| `W18` | 3,3-V-Zuleitung LAN 2. OG | wie `W17`, LAN 2. OG | `-X7` Pol 2 | 1 | **rot** (Litze) | 145 mm |
+| `W16` | **G** Sensorversorgung | NodeMCU `D`-Leiste Pos 15 (`3V3 b`), Doppelkontakt mit `W12` | `-X7` Pol 1, **230-V-Kammer** — quer über den NodeMCU, durch den oberen Giebelschlitz | 1 | **grün** | **125 mm** |
+| `W17` | 3,3-V-Zuleitung LAN 1. OG | Übergang an der orangen LAN-Ader, kurz hinter `CLMP_3K` | `-X7` Pol 2 — am Ostende des Multiplexers durch `MCU_FREI` und den oberen Giebelschlitz | 1 | **rot** (Litze) | 155 mm |
+| `W18` | 3,3-V-Zuleitung LAN 2. OG | wie `W17`, LAN 2. OG | `-X7` Pol 3 | 1 | **rot** (Litze) | 145 mm |
 
 **Zu den Längen im Einzelnen**
 
@@ -218,7 +219,7 @@ auf `Y2`/`Y3`. Vertauscht gießt Bereich 1 nach der Feuchte von Bereich 2.
 | Stück | Typ | wofür | Ort |
 |---|---|---|---|
 | 2 | Wago 3-polig | L und N | 230-V-Kammer, Halter vorhanden |
-| 1 | Wago **221, 3-polig** (`-X7`) | 3,3 V: `W17` Pol 1, `W18` Pol 2, `W16` Pol 3, alle rot | **230-V-Kammer** — der Testaufbau ist 5-polig, rechts neben dem 12-V-Netzteil (Foto 24.10.) |
+| 1 | Wago **221, 3-polig** (`-X7`) | 3,3 V: `W16` Pol 1 (grün), `W17` Pol 2, `W18` Pol 3 (rot); kein Isolierschlauch | **230-V-Kammer** — der Testaufbau ist 5-polig, rechts neben dem 12-V-Netzteil (Foto 24.10.) |
 | 2 | Wago 221-2415 | 3,3 V und GND je Verteilerdose | Balkon 1. OG und 2. OG |
 | 4 | Wago 221-2411 | Signalader je Sensor — jetzt `-X13`…`-X16` | Verteilerdosen |
 
@@ -284,6 +285,6 @@ auf `Y2`/`Y3`. Vertauscht gießt Bereich 1 nach der Feuchte von Bereich 2.
 5. `W10` und `W11` von oben auf die Winkelleiste des Multiplexers, dann
    `W12`, `W16` und `W4` stecken und sichern — die Doppelkontakte zuletzt, jeden mit Zugtest.
 6. 230-V-Kammer zuletzt bestücken: erst Wago L und N fertig klemmen, **dann**
-   `-X7` setzen und die roten 3,3-V-Adern (`W16`, `W17`, `W18`) durch den oberen
+   `-X7` setzen und die 3,3-V-Adern (`W16` grün, `W17` und `W18` rot) durch den oberen
    Giebelschlitz auflegen (10 mm abisoliert, kein blankes Ende außerhalb der
    Klemme, von den Netzadern weg fixiert). Kammerdeckel, Gehäusedeckel.
