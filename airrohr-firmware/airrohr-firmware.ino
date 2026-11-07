@@ -814,7 +814,7 @@ static String pump_reason_text(const uint8_t pump_index)
 	case PumpAutoReason::ManualOn:
 		return F("an (Handbetrieb)");
 	case PumpAutoReason::NoSensor:
-		return F("aus (kein gültiger Sensor)");
+		return F("aus (Bodenfeuchte ungültig)");
 	case PumpAutoReason::Running:
 		return String(F("an (<Schwelle von ")) + String(low_percentage) + F(" %)");
 	case PumpAutoReason::Soak:
@@ -3448,8 +3448,13 @@ static void webserver_values()
 				// Gerade hier ist der Rohwert die entscheidende Information: Er zeigt, in
 				// welche Richtung der Kalibrierbereich angepasst werden muss. Ohne ihn liesse
 				// sich ein zu eng gesetzter Bereich nicht von einem defekten Sensor trennen.
+				// Die Richtung bezieht sich auf die Bodenfeuchte, um die es in der Zeile
+				// geht: Ueber der Trocken-Grenze ist der Boden trockener als kalibriert,
+				// unter der Nass-Grenze feuchter.
+				const bool zu_trocken = last_value_SOIL_RAW[sensor_index] > int(cfg::soil_dry_raw_value);
 				add_table_row_from_value(page_content, sensor_name, param_name + F(")"),
-					String(F("außerhalb Kalibrierung [roh ")) + String(last_value_SOIL_RAW[sensor_index]) +
+					String(zu_trocken ? F("zu gering [roh ") : F("zu hoch [roh ")) +
+					String(last_value_SOIL_RAW[sensor_index]) +
 					F(" - gültig: ") + String(cfg::soil_wet_raw_value) + F("..") +
 					String(cfg::soil_dry_raw_value) + F("]"), emptyString);
 				continue;
@@ -3527,8 +3532,17 @@ static void webserver_values()
 			{
 				param = F("Abgeschaltet");
 			}
+			// Das Schaltwort am Anfang fett, damit der Zustand auf einen Blick lesbar ist.
+			// Nur hier: Im Protokoll steht derselbe Text ohne HTML.
+			String status = pump_reason_text(pump_index);
+			const int wortende = status.indexOf(' ');
+			const String wort = wortende < 0 ? status : status.substring(0, wortende);
+			if (wort == "aus" || wort == "an")
+			{
+				status = String(F("<b>")) + wort + F("</b>") + status.substring(wort.length());
+			}
 			add_table_row_from_value(page_content, sensor_name, param,
-				pump_reason_text(pump_index) + pump_effect_warnung(pump_index), emptyString);
+				status + pump_effect_warnung(pump_index), emptyString);
 		};
 
 		add_pump_row(1, 0, cfg::pump_manual);
