@@ -3299,12 +3299,17 @@ static bool webserver_config_send_body_post(String &page_content)
 		cfg::soil_zone_2_sensor_count = MAX_SOIL_SENSOR_COUNT - cfg::soil_zone_1_sensor_count;
 		soil_values_adjusted = true;
 	}
-	if (!second_pump_available())
+	// Belegt der DHT22 oder der DS18B20 den Pin D7, gibt es keinen Bereich 2. Gemeldet
+	// wird das nur, wenn die Eingabe tatsaechlich etwas fuer Bereich 2 vorsah - der
+	// dauerhafte Hinweis steht ohnehin auf der Seite. Frueher erschien diese Meldung bei
+	// jedem Speichern, und mit ihr die allgemeine Korrekturmeldung.
+	if (!second_pump_available() && (cfg::soil_zone_2_sensor_count != 0 || cfg::pump_2_manual != 0))
 	{
 		cfg::soil_zone_2_sensor_count = 0;
 		cfg::pump_2_manual = 0;
-		pump_values_adjusted = true;
-		page_content += F("<p><b>Hinweis:</b> DHT22 verwendet D7. Bereich 2 und Pumpe 2 wurden deaktiviert.</p>");
+		page_content += cfg::dht_read
+			? F("<p><b>Hinweis:</b> DHT22 verwendet D7. Bereich 2 und Pumpe 2 wurden deaktiviert.</p>")
+			: F("<p><b>Hinweis:</b> DS18B20 verwendet D7. Bereich 2 und Pumpe 2 wurden deaktiviert.</p>");
 	}
 
 	if (cfg::pump_manual == 0)
@@ -3332,7 +3337,7 @@ static bool webserver_config_send_body_post(String &page_content)
 
 	if (soil_values_adjusted)
 	{
-		page_content += F("<p><b>Hinweis:</b> Die Bodenfeuchte-Rohwerte wurden auf sinnvolle Werte korrigiert.</p>");
+		page_content += F("<p><b>Hinweis:</b> Die Einstellungen der Bodenfeuchte wurden auf gültige Werte korrigiert.</p>");
 	}
 	if (soil_sensor_counts_invalid)
 	{
@@ -3340,7 +3345,7 @@ static bool webserver_config_send_body_post(String &page_content)
 	}
 	if (pump_values_adjusted)
 	{
-		page_content += F("<p><b>Hinweis:</b> Pumpenparameter wurden auf sinnvolle Werte korrigiert.</p>");
+		page_content += F("<p><b>Hinweis:</b> Pumpenparameter wurden auf gültige Werte korrigiert.</p>");
 	}
 
 	// Neu gestartet wird nur, wenn sich eine Einstellung geaendert hat, die erst danach
