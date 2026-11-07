@@ -105,6 +105,7 @@ String SOFTWARE_VERSION(SOFTWARE_VERSION_STR);
 #define ARDUINOJSON_ENABLE_ARDUINO_PRINT 0
 #define ARDUINOJSON_DECODE_UNICODE 0
 #include <ArduinoJson.h>
+#include <vector>
 #include <DNSServer.h>
 #include "./DHT.h"
 #include <Adafruit_HTU21DF.h>
@@ -4496,7 +4497,7 @@ static WiFiClient *getNewLoggerWiFiClient(const LoggerEntry logger)
  * Aussetzen bei Serverausfall                                   *
  *****************************************************************/
 // Antwortet ein Ziel gar nicht, wartet sendData() bei jedem Versuch die volle
-// Zeitgrenze von 20 s ab, und so lange stehen Messung und Weboberflaeche still.
+// Zeitgrenze SENDE_ZEITGRENZE_MS ab, und so lange steht die Schleife still.
 // Ein Ziel, das zweimal in Folge nicht antwortet, wird deshalb ausgesetzt: zuerst
 // fuer 5 Minuten, nach jedem weiteren vergeblichen Versuch doppelt so lange,
 // hoechstens 60 Minuten. Die eigene InfluxDB pausiert hoechstens 5 Minuten, damit
@@ -4506,6 +4507,14 @@ static WiFiClient *getNewLoggerWiFiClient(const LoggerEntry logger)
 // kein Ausfall des Servers. Waehrend einer Pause gehen die Messwerte fuer dieses
 // Ziel verloren; zwischenspeichern kann das Geraet sie nicht.
 constexpr uint8_t ZIEL_VERSUCHE_BIS_PAUSE = 2;
+
+// Zeitgrenze je Sendeversuch. Sie gilt fuer Namensaufloesung, Verbindungsaufbau,
+// TLS-Aushandlung und Antwort gleichermassen. Frueher waren es 20 s - so lange stand
+// das Geraet bei jedem Ziel ohne Antwort still, und es fiel eine Messrunde aus. 5 s
+// liegen sicher unter dem Rundenabstand (knapp 9 s bei 60 s und 6 Runden) und weit
+// ueber der Dauer einer erfolgreichen Sendung: Alle Ziele zusammen brauchten am
+// 07.11.2026 auf beiden Geraeten knapp 3 s.
+constexpr uint16_t SENDE_ZEITGRENZE_MS = 5000;
 constexpr unsigned long ZIEL_PAUSE_ERSTE_MS = 5UL * 60UL * 1000UL;
 constexpr unsigned long ZIEL_PAUSE_HOECHSTENS_MS = 60UL * 60UL * 1000UL;
 constexpr unsigned long ZIEL_PAUSE_HOECHSTENS_INFLUX_MS = 5UL * 60UL * 1000UL;
@@ -4633,7 +4642,7 @@ static unsigned long sendData(const LoggerEntry logger, const String &data, cons
 	std::unique_ptr<WiFiClient> client(getNewLoggerWiFiClient(logger));
 
 	HTTPClient http;
-	http.setTimeout(20 * 1000);
+	http.setTimeout(SENDE_ZEITGRENZE_MS);
 	http.setUserAgent(SOFTWARE_VERSION + '/' + esp_chipid + '/' + esp_mac_id);
 	http.setReuse(false);
 	bool send_success = false;
@@ -4688,26 +4697,113 @@ static unsigned long sendData(const LoggerEntry logger, const String &data, cons
 }
 
 /*****************************************************************
+ * Sendewarteschlange                                            *
+ *****************************************************************/
+// Zum Sendezeitpunkt werden die Datensaetze nur gebildet und hier eingereiht. Hinaus
+// gehen sie danach einzeln, hoechstens einer je Durchlauf von loop(). So beginnt die
+// neue Periode puenktlich, und zwischen zwei Sendungen laufen Messrunden,
+// Pumpensteuerung und Weboberflaeche weiter. Frueher gingen alle Ziele in einem Block
+// hinaus, und ein Ziel ohne Antwort hielt das ganze Geraet auf. Jetzt haelt es
+// hoechstens einen Durchlauf auf, begrenzt durch SENDE_ZEITGRENZE_MS.
+struct SendeAuftrag
+{
+	LoggerEntry logger;
+	int pin;
+	String bezeichnung; // fuer das Protokoll
+	String host;
+	String url;
+	String daten;
+};
+static std::vector<SendeAuftrag> sende_auftraege;
+static size_t sende_naechster = 0;		   // Index der naechsten Sendung
+static unsigned long sende_dauer_summe = 0; // Dauer der Sendungen dieses Zyklus
+
+// host und url wie bei sendData(), sie werden kopiert - der Aufrufer darf also eine
+// temporaere Zeichenkette uebergeben.
+static void sende_einreihen(const LoggerEntry logger, const String &bezeichnung, const String &daten,
+	const int pin, const char *host, const char *url)
+{
+	SendeAuftrag a;
+	a.logger = logger;
+	a.pin = pin;
+	a.bezeichnung = bezeichnung;
+	a.host = String(FPSTR(host));
+	a.url = String(FPSTR(url));
+	a.daten = daten;
+	sende_auftraege.push_back(std::move(a));
+}
+
+static void sende_warteschlange_freigeben()
+{
+	std::vector<SendeAuftrag>().swap(sende_auftraege);
+	sende_naechster = 0;
+	sende_dauer_summe = 0;
+}
+
+// Zu Beginn eines Sendezeitpunkts. Sendungen, die dann noch anstehen, sind eine
+// Periode alt. Sie gehen nicht mehr hinaus, sonst staute sich die Warteschlange auf.
+static void sende_reste_verwerfen()
+{
+	if (sende_naechster < sende_auftraege.size())
+	{
+		debug_log_status(F("Senden"), F("Warteschlange"),
+			String(sende_auftraege.size() - sende_naechster) + F(" Sendung(en) des vorigen Zyklus verworfen"));
+	}
+	sende_warteschlange_freigeben();
+}
+
+// Nach der letzten Sendung eines Zyklus, oder sofort, wenn es nichts zu senden gab.
+static void sende_abschliessen()
+{
+	// https://en.wikipedia.org/wiki/Moving_average#Cumulative_moving_average
+	sending_time = (3 * sending_time + sende_dauer_summe) / 4;
+	if (sende_dauer_summe > 0)
+	{
+		debug_outln_info(F("Time for Sending (ms): "), String(sending_time));
+	}
+	sende_warteschlange_freigeben();
+	// Erst nach der letzten Sendung, sonst gingen die Werte dieses Zyklus verloren.
+	if (msSince(time_point_device_start_ms) > DURATION_BEFORE_FORCED_RESTART_MS)
+	{
+		sensor_restart();
+	}
+}
+
+// Hoechstens eine Sendung je Aufruf, aufgerufen in jedem Durchlauf von loop().
+static void sende_naechsten()
+{
+	if (sende_naechster >= sende_auftraege.size())
+	{
+		return;
+	}
+	const SendeAuftrag &a = sende_auftraege[sende_naechster];
+	debug_log_status(F("Senden"), a.bezeichnung, F("gestartet"));
+	sende_dauer_summe += sendData(a.logger, a.daten, a.pin, a.host.c_str(), a.url.c_str());
+	++sende_naechster;
+	if (sende_naechster >= sende_auftraege.size())
+	{
+		sende_abschliessen();
+	}
+}
+
+/*****************************************************************
  * send single sensor data to sensor.community api                *
  *****************************************************************/
-static unsigned long sendSensorCommunity(const String &data, const int pin, const __FlashStringHelper *sensorname, const char *replace_str)
+// Bildet den Datensatz eines Sensors und reiht ihn ein, siehe sende_einreihen().
+static void sendSensorCommunity(const String &data, const int pin, const __FlashStringHelper *sensorname, const char *replace_str)
 {
-	unsigned long sum_send_time = 0;
-
 	if (cfg::send2dusti && data.length())
 	{
 		RESERVE_STRING(data_sensorcommunity, LARGE_STR);
 		data_sensorcommunity = FPSTR(data_first_part);
 
-		debug_log_status(F("Senden"), String(F("sensor.community/")) + String(sensorname), F("gestartet"));
 		data_sensorcommunity += data;
 		data_sensorcommunity.remove(data_sensorcommunity.length() - 1);
 		data_sensorcommunity.replace(replace_str, emptyString);
 		data_sensorcommunity += "]}";
-		sum_send_time = sendData(LoggerSensorCommunity, data_sensorcommunity, pin, HOST_SENSORCOMMUNITY, URL_SENSORCOMMUNITY);
+		sende_einreihen(LoggerSensorCommunity, String(F("sensor.community/")) + String(sensorname),
+			data_sensorcommunity, pin, HOST_SENSORCOMMUNITY, URL_SENSORCOMMUNITY);
 	}
-
-	return sum_send_time;
 }
 
 /*****************************************************************
@@ -8034,19 +8130,18 @@ static void setupNetworkTime()
 	configTime(0, 0, ntpServer1, ntpServer2);
 }
 
-static unsigned long sendDataToOptionalApis(const String &data)
+// Bildet die Datensaetze der uebrigen Ziele und reiht sie ein, siehe sende_einreihen().
+// Gebildet wird hier, solange die Werte der endenden Periode noch stehen; nur die
+// Uebertragung folgt spaeter.
+static void sendDataToOptionalApis(const String &data)
 {
-	unsigned long sum_send_time = 0;
-
 	if (cfg::send2madavi)
 	{
-		debug_log_status(F("Senden"), F("madavi.de"), F("gestartet"));
-		sum_send_time += sendData(LoggerMadavi, data, 0, HOST_MADAVI, URL_MADAVI);
+		sende_einreihen(LoggerMadavi, F("madavi.de"), data, 0, HOST_MADAVI, URL_MADAVI);
 	}
 
 	if (cfg::send2sensemap && (cfg::senseboxid[0] != '\0'))
 	{
-		debug_log_status(F("Senden"), F("opensensemap"), F("gestartet"));
 		String sensemap_data = "[";
 		bool first = true;
 
@@ -8110,19 +8205,17 @@ static unsigned long sendDataToOptionalApis(const String &data)
 			String sensemap_path(F("/boxes/"));
 			sensemap_path += cfg::senseboxid;
 			sensemap_path += F("/data");
-			sum_send_time += sendData(LoggerSensemap, sensemap_data, 0, HOST_SENSEMAP, sensemap_path.c_str());
+			sende_einreihen(LoggerSensemap, F("opensensemap"), sensemap_data, 0, HOST_SENSEMAP, sensemap_path.c_str());
 		}
 	}
 
 	if (cfg::send2fsapp)
 	{
-		debug_log_status(F("Senden"), F("Server FS App"), F("gestartet"));
-		sum_send_time += sendData(LoggerFSapp, data, 0, HOST_FSAPP, URL_FSAPP);
+		sende_einreihen(LoggerFSapp, F("Server FS App"), data, 0, HOST_FSAPP, URL_FSAPP);
 	}
 
 	if (cfg::send2aircms)
 	{
-		debug_log_status(F("Senden"), F("aircms.online"), F("gestartet"));
 		unsigned long ts = millis() / 1000;
 		String token = WiFi.macAddress();
 		String aircms_data("L=");
@@ -8134,15 +8227,14 @@ static unsigned long sendDataToOptionalApis(const String &data)
 		String aircms_url(FPSTR(URL_AIRCMS));
 		aircms_url += hmac1(sha1Hex(token), aircms_data + token);
 
-		sum_send_time += sendData(Loggeraircms, aircms_data, 0, HOST_AIRCMS, aircms_url.c_str());
+		sende_einreihen(Loggeraircms, F("aircms.online"), aircms_data, 0, HOST_AIRCMS, aircms_url.c_str());
 	}
 
 	if (cfg::send2influx)
 	{
-		debug_log_status(F("Senden"), F("custom influx db"), F("gestartet"));
 		RESERVE_STRING(data_4_influxdb, LARGE_STR);
 		create_influxdb_string_from_data(data_4_influxdb, data);
-		sum_send_time += sendData(LoggerInflux, data_4_influxdb, 0, cfg::host_influx, cfg::url_influx);
+		sende_einreihen(LoggerInflux, F("custom influx db"), data_4_influxdb, 0, cfg::host_influx, cfg::url_influx);
 	}
 
 	if (cfg::send2custom)
@@ -8153,8 +8245,7 @@ static unsigned long sendDataToOptionalApis(const String &data)
 		data_4_custom += esp_chipid;
 		data_4_custom += "\", ";
 		data_4_custom += data_to_send;
-		debug_log_status(F("Senden"), F("custom api"), F("gestartet"));
-		sum_send_time += sendData(LoggerCustom, data_4_custom, 0, cfg::host_custom, cfg::url_custom);
+		sende_einreihen(LoggerCustom, F("custom api"), data_4_custom, 0, cfg::host_custom, cfg::url_custom);
 	}
 
 	if (cfg::send2csv)
@@ -8162,8 +8253,6 @@ static unsigned long sendDataToOptionalApis(const String &data)
 		debug_log_status(F("Senden"), F("CSV"), F("gestartet"));
 		send_csv(data);
 	}
-
-	return sum_send_time;
 }
 
 /*****************************************************************
@@ -8362,8 +8451,6 @@ void loop(void)
 	String result_PPD, result_SDS, result_PMS, result_HPM, result_NPM, result_IPS;
 	String result_GPS, result_DNMS;
 
-	unsigned sum_send_time = 0;
-
 	act_micro = micros();
 	act_milli = millis();
 	update_automatic_pump_limits();
@@ -8561,8 +8648,15 @@ void loop(void)
 	}
 	yield();
 
+	// Hoechstens eine Sendung je Durchlauf, siehe sende_einreihen().
+	if (!send_now)
+	{
+		sende_naechsten();
+	}
+
 	if (send_now)
 	{
+		sende_reste_verwerfen();
 		last_signal_strength = WiFi.RSSI();
 		RESERVE_STRING(data, LARGE_STR);
 		data = FPSTR(data_first_part);
@@ -8571,38 +8665,38 @@ void loop(void)
 		if (cfg::ppd_read)
 		{
 			data += result_PPD;
-			sum_send_time += sendSensorCommunity(result_PPD, PPD_API_PIN, FPSTR(SENSORS_PPD42NS), "PPD_");
+			sendSensorCommunity(result_PPD, PPD_API_PIN, FPSTR(SENSORS_PPD42NS), "PPD_");
 		}
 		if (cfg::sds_read)
 		{
 			data += result_SDS;
-			sum_send_time += sendSensorCommunity(result_SDS, SDS_API_PIN, FPSTR(SENSORS_SDS011), "SDS_");
+			sendSensorCommunity(result_SDS, SDS_API_PIN, FPSTR(SENSORS_SDS011), "SDS_");
 		}
 		if (cfg::pms_read)
 		{
 			data += result_PMS;
-			sum_send_time += sendSensorCommunity(result_PMS, PMS_API_PIN, FPSTR(SENSORS_PMSx003), "PMS_");
+			sendSensorCommunity(result_PMS, PMS_API_PIN, FPSTR(SENSORS_PMSx003), "PMS_");
 		}
 		if (cfg::hpm_read)
 		{
 			data += result_HPM;
-			sum_send_time += sendSensorCommunity(result_HPM, HPM_API_PIN, FPSTR(SENSORS_HPM), "HPM_");
+			sendSensorCommunity(result_HPM, HPM_API_PIN, FPSTR(SENSORS_HPM), "HPM_");
 		}
 		if (cfg::npm_read)
 		{
 			data += result_NPM;
-			sum_send_time += sendSensorCommunity(result_NPM, NPM_API_PIN, FPSTR(SENSORS_NPM), "NPM_");
+			sendSensorCommunity(result_NPM, NPM_API_PIN, FPSTR(SENSORS_NPM), "NPM_");
 		}
 		if (cfg::ips_read)
 		{
 			data += result_IPS;
-			sum_send_time += sendSensorCommunity(result_IPS, IPS_API_PIN, FPSTR(SENSORS_IPS), "IPS_");
+			sendSensorCommunity(result_IPS, IPS_API_PIN, FPSTR(SENSORS_IPS), "IPS_");
 		}
 		if (cfg::sps30_read && (!sps30_init_failed))
 		{
 			fetchSensorSPS30(result);
 			data += result;
-			sum_send_time += sendSensorCommunity(result, SPS30_API_PIN, FPSTR(SENSORS_SPS30), "SPS30_");
+			sendSensorCommunity(result, SPS30_API_PIN, FPSTR(SENSORS_SPS30), "SPS30_");
 			result = emptyString;
 		}
 		if (cfg::dht_read)
@@ -8620,7 +8714,7 @@ void loop(void)
 			// getting temperature and humidity (optional)
 			fetchSensorHTU21D(result);
 			data += result;
-			sum_send_time += sendSensorCommunity(result, HTU21D_API_PIN, FPSTR(SENSORS_HTU21D), "HTU21D_");
+			sendSensorCommunity(result, HTU21D_API_PIN, FPSTR(SENSORS_HTU21D), "HTU21D_");
 			result = emptyString;
 		}
 		if (cfg::bmp_read && (!bmp_init_failed))
@@ -8628,7 +8722,7 @@ void loop(void)
 			// getting temperature and pressure (optional)
 			fetchSensorBMP(result);
 			data += result;
-			sum_send_time += sendSensorCommunity(result, BMP_API_PIN, FPSTR(SENSORS_BMP180), "BMP_");
+			sendSensorCommunity(result, BMP_API_PIN, FPSTR(SENSORS_BMP180), "BMP_");
 			result = emptyString;
 		}
 		if (cfg::bmx280_read && (!bmx280_init_failed))
@@ -8638,11 +8732,11 @@ void loop(void)
 			data += result;
 			if (bmx280.sensorID() == BME280_SENSOR_ID)
 			{
-				sum_send_time += sendSensorCommunity(result, BME280_API_PIN, FPSTR(SENSORS_BME280), "BME280_");
+				sendSensorCommunity(result, BME280_API_PIN, FPSTR(SENSORS_BME280), "BME280_");
 			}
 			else
 			{
-				sum_send_time += sendSensorCommunity(result, BMP280_API_PIN, FPSTR(SENSORS_BMP280), "BMP280_");
+				sendSensorCommunity(result, BMP280_API_PIN, FPSTR(SENSORS_BMP280), "BMP280_");
 			}
 			result = emptyString;
 		}
@@ -8654,7 +8748,7 @@ void loop(void)
 			// getting temperature and humidity (optional)
 			fetchSensorSHT3x(result);
 			data += result;
-			sum_send_time += sendSensorCommunity(result, SHT3X_API_PIN, FPSTR(SENSORS_SHT3X), "SHT3X_");
+			sendSensorCommunity(result, SHT3X_API_PIN, FPSTR(SENSORS_SHT3X), "SHT3X_");
 			result = emptyString;
 		}
 		if (cfg::scd30_read && (!scd30_init_failed))
@@ -8662,7 +8756,7 @@ void loop(void)
 			// getting temperature and humidity (optional)
 			fetchSensorSCD30(result);
 			data += result;
-			sum_send_time += sendSensorCommunity(result, SCD30_API_PIN, FPSTR(SENSORS_SCD30), "SCD30_");
+			sendSensorCommunity(result, SCD30_API_PIN, FPSTR(SENSORS_SCD30), "SCD30_");
 			result = emptyString;
 		}
 		if (cfg::ds18b20_read)
@@ -8670,7 +8764,7 @@ void loop(void)
 			// getting temperature (optional)
 			fetchSensorDS18B20(result);
 			data += result;
-			sum_send_time += sendSensorCommunity(result, DS18B20_API_PIN, FPSTR(SENSORS_DS18B20), "DS18B20_");
+			sendSensorCommunity(result, DS18B20_API_PIN, FPSTR(SENSORS_DS18B20), "DS18B20_");
 			result = emptyString;
 		}
 		if (cfg::dnms_read && (!dnms_init_failed))
@@ -8678,13 +8772,13 @@ void loop(void)
 			// getting noise measurement values from dnms (optional)
 			fetchSensorDNMS(result);
 			data += result;
-			sum_send_time += sendSensorCommunity(result, DNMS_API_PIN, FPSTR(SENSORS_DNMS), "DNMS_");
+			sendSensorCommunity(result, DNMS_API_PIN, FPSTR(SENSORS_DNMS), "DNMS_");
 			result = emptyString;
 		}
 		if (cfg::gps_read)
 		{
 			data += result_GPS;
-			sum_send_time += sendSensorCommunity(result_GPS, GPS_API_PIN, F("GPS"), "GPS_");
+			sendSensorCommunity(result_GPS, GPS_API_PIN, F("GPS"), "GPS_");
 			result = emptyString;
 		}
 		add_Value2Json(data, F("samples"), String(sample_count));
@@ -8701,19 +8795,13 @@ void loop(void)
 		debug_outln_verbose(F("Data to send: "), data);
 		yield();
 
-		sum_send_time += sendDataToOptionalApis(data);
+		sendDataToOptionalApis(data);
 
 		// All consumers for this reporting cycle (sensor.community/madavi/sensemap/etc.) have
-		// now read pump_active_since_last_report - safe to clear until the next pump activation.
+		// now read pump_active_since_last_report while building their payloads - safe to
+		// clear until the next pump activation.
 		pump_active_since_last_report[0] = false;
 		pump_active_since_last_report[1] = false;
-
-		// https://en.wikipedia.org/wiki/Moving_average#Cumulative_moving_average
-		sending_time = (3 * sending_time + sum_send_time) / 4;
-		if (sum_send_time > 0)
-		{
-			debug_outln_info(F("Time for Sending (ms): "), String(sending_time));
-		}
 
 		// reconnect to WiFi if disconnected
 		if (WiFi.status() != WL_CONNECTED)
@@ -8724,10 +8812,11 @@ void loop(void)
 			waitForWifiToConnect(20);
 		}
 
-		// only do a restart after finishing sending
-		if (msSince(time_point_device_start_ms) > DURATION_BEFORE_FORCED_RESTART_MS)
+		// Der turnusmaessige Neustart folgt erst nach der letzten Sendung, siehe
+		// sende_abschliessen(). Gibt es nichts zu senden, sofort.
+		if (sende_auftraege.empty())
 		{
-			sensor_restart();
+			sende_abschliessen();
 		}
 
 		// time for a OTA attempt?
@@ -8745,7 +8834,6 @@ void loop(void)
 		last_micro = 0;
 		min_micro = 1000000000;
 		max_micro = 0;
-		sum_send_time = 0;
 		// Feste Periodenlaenge: Der naechste Beginn wird aus dem bisherigen abgeleitet,
 		// nicht aus der aktuellen Zeit. Frueher stand hier millis(), wodurch die Dauer des
 		// Sendens und der OTA-Pruefung jede Periode verlaengerte - gemessen 64,3 s statt
