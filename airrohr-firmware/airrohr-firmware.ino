@@ -1867,6 +1867,18 @@ static void createLoggerConfigs()
 	auto new_session = []()
 	{ return nullptr; };
 #endif
+	// Laeuft auch nach dem Speichern der Konfiguration, damit geaenderte Sendeziele ohne
+	// Neustart wirken. Deshalb zuerst den bisherigen Stand freigeben; die Fehlerzaehler
+	// bleiben erhalten. Gesendet wird in dieser Zeit nicht - Webserver und Senden laufen
+	// beide in loop(), und jede Sendung legt ihren TLS-Client neu an.
+	for (unsigned i = 0; i < LoggerCount; ++i)
+	{
+#if defined(ESP8266)
+		delete loggerConfigs[i].session;
+#endif
+		loggerConfigs[i].session = nullptr;
+		loggerConfigs[i].destport = 0;
+	}
 	if (cfg::send2dusti)
 	{
 		loggerConfigs[LoggerSensorCommunity].destport = 80;
@@ -2153,13 +2165,6 @@ static String form_checkbox(const ConfigShapeId cfgid, const String &info, const
 	return s;
 }
 
-static String form_submit(const String &value)
-{
-	String s = F("<p><input type='submit' name='submit' value='{v}' /></p>");
-	s.replace("{v}", value);
-	return s;
-}
-
 static String form_select_lang()
 {
 	String s_select = F(" selected='selected'");
@@ -2296,6 +2301,102 @@ static void webserver_root()
 /*****************************************************************
  * Webserver config: show config page                            *
  *****************************************************************/
+// Einstellungen, deren Aenderung ohne Neustart wirkt: Die Firmware liest sie bei jeder
+// Verwendung frisch aus cfg, oder sie gelten ohnehin erst beim naechsten Anlass. Alle
+// uebrigen wertet sie nur beim Start aus - WLAN, Hostname und feste IP, Sensoren und
+// Displays (eingerichtet in setup()), das OTA-Passwort und das Energiesparen des WLAN.
+// Die Sensoren gehoeren auch deshalb dazu, weil ein abgeschalteter Bodensensor die
+// Pumpensteuerung anhielte, waehrend eine Pumpe womoeglich laeuft; der Neustart setzt
+// die Relais sicher zurueck. Eine neue Einstellung gilt als neustartpflichtig, bis sie
+// hier eingetragen ist.
+static bool sofort_wirksam(const __FlashStringHelper *key)
+{
+	auto ist = [key](const char *k)
+	{ return key == FPSTR(k); };
+	return
+		// Bewaesserung, gelesen in fetchSensorSoil() und bei den Pumpengrenzen
+		ist(CFG_KEY_SOIL_DRY_RAW_VALUE) || ist(CFG_KEY_SOIL_WET_RAW_VALUE) ||
+		ist(CFG_KEY_SOIL_LOW_PERCENTAGE) || ist(CFG_KEY_SOIL_HIGH_PERCENTAGE) ||
+		ist(CFG_KEY_SOIL_ZONE_1_SENSOR_COUNT) || ist(CFG_KEY_SOIL_ZONE_2_SENSOR_COUNT) ||
+		ist(CFG_KEY_SOIL_ZONE_2_LOW_PERCENTAGE) || ist(CFG_KEY_SOIL_ZONE_2_HIGH_PERCENTAGE) ||
+		ist(CFG_KEY_PUMP_MANUAL) || ist(CFG_KEY_PUMP_2_MANUAL) ||
+		ist(CFG_KEY_PUMP_AUTO_MAX_MINUTES) || ist(CFG_KEY_PUMP_AUTO_BURST_MINUTES) ||
+		ist(CFG_KEY_PUMP_AUTO_SOAK_MINUTES) || ist(CFG_KEY_PUMP_AUTO_MAX_MINUTES_24H) ||
+		ist(CFG_KEY_PUMP_MANUAL_MAX_MINUTES) || ist(CFG_KEY_PUMP_DRY_RUN_MINUTES) ||
+		ist(CFG_KEY_PUMP_EFFECT_MIN_PERCENT) ||
+		// Messung und Protokoll. Intervall und Mittelungszahl gelten ab sofort; die laufende
+		// Periode kann einmal unregelmaessig ausfallen, ein Neustart wuerde mehr stoeren
+		ist(CFG_KEY_SENDING_INTERVALL_MS) || ist(CFG_KEY_AVERAGING_COUNT) ||
+		ist(CFG_KEY_TEMP_CORRECTION) || ist(CFG_KEY_DNMS_CORRECTION) ||
+		ist(CFG_KEY_HEIGHT_ABOVE_SEALEVEL) || ist(CFG_KEY_DEBUG) ||
+		// Weboberflaeche und Anzeigeinhalt, bei jeder Anfrage bzw. Anzeige gelesen
+		ist(CFG_KEY_WWW_BASICAUTH_ENABLED) || ist(CFG_KEY_WWW_USERNAME) ||
+		ist(CFG_KEY_WWW_PASSWORD) || ist(CFG_KEY_DISPLAY_WIFI_INFO) ||
+		ist(CFG_KEY_DISPLAY_DEVICE_INFO) ||
+		// Gelten erst beim naechsten Anlass: Konfigurationsmodus, Firmware-Update
+		ist(CFG_KEY_FS_PWD) || ist(CFG_KEY_TIME_FOR_WIFI_CONFIG) || ist(CFG_KEY_CURRENT_LANG) ||
+		ist(CFG_KEY_AUTO_UPDATE) || ist(CFG_KEY_USE_BETA) ||
+		// Sendeziele. Ports und TLS richtet createLoggerConfigs() nach dem Speichern neu ein
+		ist(CFG_KEY_SEND2DUSTI) || ist(CFG_KEY_SSL_DUSTI) || ist(CFG_KEY_SEND2MADAVI) ||
+		ist(CFG_KEY_SSL_MADAVI) || ist(CFG_KEY_SEND2SENSEMAP) || ist(CFG_KEY_SEND2FSAPP) ||
+		ist(CFG_KEY_SEND2AIRCMS) || ist(CFG_KEY_SEND2CSV) || ist(CFG_KEY_SENSEBOXID) ||
+		ist(CFG_KEY_SENSEMAP_ID_SDS_P1) || ist(CFG_KEY_SENSEMAP_ID_SDS_P2) ||
+		ist(CFG_KEY_SENSEMAP_ID_TEMPERATURE) || ist(CFG_KEY_SENSEMAP_ID_HUMIDITY) ||
+		ist(CFG_KEY_SENSEMAP_ID_BME280_TEMPERATURE) ||
+		ist(CFG_KEY_SENSEMAP_ID_BME280_HUMIDITY) || ist(CFG_KEY_SENSEMAP_ID_BME280_PRESSURE) ||
+		ist(CFG_KEY_SENSEMAP_ID_SOIL_HUMIDITY) || ist(CFG_KEY_SENSEMAP_ID_PUMP_STATE) ||
+		ist(CFG_KEY_SENSEMAP_ID_OUTDOOR_HUMIDITY) || ist(CFG_KEY_SEND2CUSTOM) ||
+		ist(CFG_KEY_HOST_CUSTOM) || ist(CFG_KEY_URL_CUSTOM) || ist(CFG_KEY_PORT_CUSTOM) ||
+		ist(CFG_KEY_USER_CUSTOM) || ist(CFG_KEY_PWD_CUSTOM) || ist(CFG_KEY_SSL_CUSTOM) ||
+		ist(CFG_KEY_SEND2INFLUX) || ist(CFG_KEY_HOST_INFLUX) || ist(CFG_KEY_URL_INFLUX) ||
+		ist(CFG_KEY_PORT_INFLUX) || ist(CFG_KEY_USER_INFLUX) || ist(CFG_KEY_PWD_INFLUX) ||
+		ist(CFG_KEY_MEASUREMENT_NAME_INFLUX) || ist(CFG_KEY_SSL_INFLUX);
+}
+
+// Pruefsumme (FNV-1a) ueber alle Einstellungen, die erst nach einem Neustart wirken.
+// Vor und nach dem Uebernehmen gebildet, entscheidet ihr Vergleich, ob neu gestartet
+// werden muss. Der Browser schickt immer das ganze Formular; frueher loeste schon das
+// blosse Vorhandensein eines solchen Feldes den Neustart aus, auch bei unveraendertem
+// Wert - und mit ihm fiel ein eingeschaltetes Relais kurz ab.
+static uint32_t neustart_pruefsumme()
+{
+	uint32_t h = 2166136261UL;
+	auto mische = [&h](const void *daten, const size_t laenge)
+	{
+		const uint8_t *p = static_cast<const uint8_t *>(daten);
+		for (size_t i = 0; i < laenge; ++i)
+		{
+			h ^= p[i];
+			h *= 16777619UL;
+		}
+	};
+	for (unsigned e = 0; e < sizeof(configShape) / sizeof(configShape[0]); ++e)
+	{
+		ConfigShapeEntry c;
+		memcpy_P(&c, &configShape[e], sizeof(ConfigShapeEntry));
+		if (sofort_wirksam(c.cfg_key()))
+		{
+			continue;
+		}
+		switch (c.cfg_type)
+		{
+		case Config_Type_Bool:
+			mische(c.cfg_val.as_bool, sizeof(bool));
+			break;
+		case Config_Type_UInt:
+		case Config_Type_Time:
+			mische(c.cfg_val.as_uint, sizeof(unsigned int));
+			break;
+		case Config_Type_String:
+		case Config_Type_Password:
+			// Mit abschliessender Null, sonst waeren "ab"+"c" und "a"+"bc" gleich.
+			mische(c.cfg_val.as_str, strlen(c.cfg_val.as_str) + 1);
+			break;
+		}
+	}
+	return h;
+}
+
 static void webserver_config_send_body_get(String &page_content)
 {
 	auto add_form_checkbox = [&page_content](const ConfigShapeId cfgid, const String &info)
@@ -2327,7 +2428,20 @@ static void webserver_config_send_body_get(String &page_content)
 	page_content += F("</label>"
 					  "<label class='tab' id='tab4' for='r4'>APIs"
 					  "</label></div>");
-	page_content += form_submit(FPSTR(INTL_SAVE_AND_RESTART));
+	// Zwei Knoepfe. "Übernehmen" speichert und wendet an; die Eingabetaste loest ihn aus,
+	// denn er ist der erste Knopf dieses Formulars. "Neu starten" gehoert zum leeren
+	// Formular neustart_form am Seitenende: Er startet neu, ohne Eingaben mitzuschicken,
+	// nicht uebernommene Aenderungen gehen also verloren. Darunter der Hinweis, den das
+	// Skript am Seitenende zeigt, wenn eine Aenderung einen Neustart braucht.
+	page_content += F("<p style='display:flex;gap:8px'>"
+					  "<input type='submit' value='Übernehmen' style='flex:1;width:auto;background:#2a9'/>"
+					  "<input type='submit' form='neustart_form' value='Neu starten' style='flex:1;width:auto'/></p>"
+					  "<div id='neustart_hinweis' hidden style='border:2px solid #b33;border-radius:5px;padding:8px;margin-bottom:8px'>"
+					  "<p style='margin-top:0'>Es ist ein Neustart nötig, um die Änderungen durchzuführen.</p>"
+					  "<p style='display:flex;gap:8px;margin:0'>"
+					  "<input type='button' id='neustart_ok' value='OK' style='flex:1;color:#fff;background:#b33;border:none;border-radius:5px;padding:9px;font-size:medium;cursor:pointer'/>"
+					  "<input type='button' id='neustart_abbruch' value='Abbruch' style='flex:1;color:#fff;background:#777;border:none;border-radius:5px;padding:9px;font-size:medium;cursor:pointer'/>"
+					  "</p></div>");
 	page_content += F("<div class='panels'>"
 					  "<div class='panel' id='panel1'>");
 
@@ -2648,6 +2762,49 @@ static void webserver_config_send_body_get(String &page_content)
 	page_content += FPSTR(TABLE_TAG_CLOSE_BR);
 	page_content += F("</div></div>");
 	page_content += FPSTR(WEB_BR_FORM);
+	page_content += F("<form id='neustart_form' method='POST' action='/reset'></form>");
+	// Vor dem Absenden pruefen, ob eine geaenderte Einstellung erst nach einem Neustart
+	// wirkt; dann fragt der Hinweis nach. Die Liste stammt aus sofort_wirksam(), Seite
+	// und Firmware teilen also dieselbe Einteilung. Ohne Skript entscheidet die Firmware
+	// allein und startet bei Bedarf neu, siehe webserver_config_send_body_post().
+	page_content += F("<script>var NEU=[");
+	bool erster_schluessel = true;
+	for (unsigned e = 0; e < sizeof(configShape) / sizeof(configShape[0]); ++e)
+	{
+		ConfigShapeEntry c;
+		memcpy_P(&c, &configShape[e], sizeof(ConfigShapeEntry));
+		if (sofort_wirksam(c.cfg_key()))
+		{
+			continue;
+		}
+		if (!erster_schluessel)
+		{
+			page_content += ',';
+		}
+		page_content += '\'';
+		page_content += c.cfg_key();
+		page_content += '\'';
+		erster_schluessel = false;
+	}
+	page_content += F("];"
+					  "(function(){"
+					  "var g=function(i){return document.getElementById(i);};"
+					  "var f=document.querySelector(\"form[action='/config']\"),h=g('neustart_hinweis'),bestaetigt=false;"
+					  "if(!f||!h){return;}"
+					  "function geaendert(){"
+					  "for(var i=0;i<f.elements.length;i++){var e=f.elements[i];"
+					  "if(NEU.indexOf(e.name)<0){continue;}"
+					  "if(e.type=='checkbox'||e.type=='radio'){if(e.checked!=e.defaultChecked){return true;}}"
+					  "else if(e.tagName=='SELECT'){for(var j=0;j<e.options.length;j++){if(e.options[j].selected!=e.options[j].defaultSelected){return true;}}}"
+					  "else if(e.type!='hidden'&&e.value!=e.defaultValue){return true;}}"
+					  "return false;}"
+					  "f.addEventListener('submit',function(ev){"
+					  "if(bestaetigt||!geaendert()){return;}"
+					  "ev.preventDefault();h.hidden=false;h.scrollIntoView();});"
+					  "g('neustart_ok').onclick=function(){bestaetigt=true;h.hidden=true;HTMLFormElement.prototype.submit.call(f);};"
+					  "g('neustart_abbruch').onclick=function(){h.hidden=true;};"
+					  "})();"
+					  "</script>");
 	if (wificonfig_loop)
 	{ // scan for wlan ssids
 		page_content += F("<script>window.setTimeout(load_wifi_list,1000);</script>");
@@ -2660,6 +2817,7 @@ static void webserver_config_send_body_get(String &page_content)
 static bool webserver_config_send_body_post(String &page_content)
 {
 	String masked_pwd;
+	const uint32_t neustart_vorher = neustart_pruefsumme();
 	bool restart_required = false;
 	bool soil_values_adjusted = false;
 	bool pump_values_adjusted = false;
@@ -2741,24 +2899,6 @@ static bool webserver_config_send_body_post(String &page_content)
 		if (!server.hasArg(s_param))
 		{
 			continue;
-		}
-		const bool is_immediate_apply_setting =
-			(c.cfg_key() == FPSTR(CFG_KEY_SOIL_DRY_RAW_VALUE)) ||
-			(c.cfg_key() == FPSTR(CFG_KEY_SOIL_WET_RAW_VALUE)) ||
-			(c.cfg_key() == FPSTR(CFG_KEY_SOIL_LOW_PERCENTAGE)) ||
-			(c.cfg_key() == FPSTR(CFG_KEY_SOIL_HIGH_PERCENTAGE)) ||
-			(c.cfg_key() == FPSTR(CFG_KEY_SOIL_ZONE_1_SENSOR_COUNT)) ||
-			(c.cfg_key() == FPSTR(CFG_KEY_SOIL_ZONE_2_SENSOR_COUNT)) ||
-			(c.cfg_key() == FPSTR(CFG_KEY_PUMP_MANUAL)) ||
-			(c.cfg_key() == FPSTR(CFG_KEY_SOIL_ZONE_2_LOW_PERCENTAGE)) ||
-			(c.cfg_key() == FPSTR(CFG_KEY_SOIL_ZONE_2_HIGH_PERCENTAGE)) ||
-			(c.cfg_key() == FPSTR(CFG_KEY_PUMP_2_MANUAL)) ||
-			(c.cfg_key() == FPSTR(CFG_KEY_PUMP_AUTO_MAX_MINUTES)) ||
-			(c.cfg_key() == FPSTR(CFG_KEY_PUMP_AUTO_BURST_MINUTES)) ||
-			(c.cfg_key() == FPSTR(CFG_KEY_PUMP_AUTO_SOAK_MINUTES));
-		if (!is_immediate_apply_setting)
-		{
-			restart_required = true;
 		}
 		const String server_arg(server.arg(s_param));
 
@@ -3074,8 +3214,17 @@ static bool webserver_config_send_body_post(String &page_content)
 		page_content += F("<p><b>Hinweis:</b> Pumpenparameter wurden auf sinnvolle Werte korrigiert.</p>");
 	}
 
+	// Neu gestartet wird nur, wenn sich eine Einstellung geaendert hat, die erst danach
+	// wirkt. Im Konfigurationsmodus immer, denn erst der Neustart verlaesst ihn. Den
+	// ausdruecklichen Neustart uebernimmt /reset, siehe die Knoepfe oben auf der Seite.
+	const bool neustart_noetig = neustart_pruefsumme() != neustart_vorher;
+	restart_required = neustart_noetig || wificonfig_loop;
 	if (restart_required)
 	{
+		if (neustart_noetig)
+		{
+			page_content += F("<p>Geänderte Einstellungen werden erst nach einem Neustart wirksam.</p>");
+		}
 		page_content += FPSTR(INTL_SENSOR_IS_REBOOTING);
 	}
 	else
@@ -3125,14 +3274,17 @@ static void webserver_config()
 	if (server.method() == HTTP_POST)
 	{
 		display_debug(F("Writing config"), emptyString);
-		if (writeConfig())
+		const bool gespeichert = writeConfig();
+		if (gespeichert && restart_required)
 		{
-			if (restart_required)
-			{
-				display_debug(F("Writing config"), F("and restarting"));
-				sensor_restart();
-			}
-			else
+			display_debug(F("Writing config"), F("and restarting"));
+			sensor_restart();
+		}
+		else
+		{
+			// Geaenderte Sendeziele, Ports und TLS gelten damit sofort.
+			createLoggerConfigs();
+			if (gespeichert)
 			{
 				display_debug(F("Config applied"), F("without restart"));
 			}
@@ -4106,7 +4258,12 @@ static void webserver_reset()
 	}
 	else
 	{
+		// Erst die Seite abschliessen, dann neu starten - sonst bleibt der Browser auf
+		// einer halben Seite stehen.
+		page_content += FPSTR(INTL_SENSOR_IS_REBOOTING);
+		end_html_page(page_content);
 		sensor_restart();
+		return;
 	}
 	end_html_page(page_content);
 }
