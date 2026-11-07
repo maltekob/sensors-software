@@ -2100,11 +2100,100 @@ static void end_html_page(String &page_content)
 	server.sendContent_P(WEB_PAGE_FOOTER);
 }
 
+// Mouseover-Hilfe zu den Eingabefeldern der Konfigurationsseite. Die Bereiche
+// entsprechen den Pruefungen beim Speichern in webserver_config_send_body_post().
+// Textfelder ohne eigenen Eintrag nennen in add_form_input() ihre Hoechstlaenge.
+// Keine Apostrophe: Der Text steht in einem title-Attribut mit einfachen Anfuehrungszeichen.
+static String eingabe_hilfe(const ConfigShapeId cfgid)
+{
+	switch (cfgid)
+	{
+	case Config_debug:
+		return F("Umfang des Protokolls: 0 = nichts, 1 = Fehler, 2 = Warnungen, 3 = wenig, 4 = mehr, 5 = alles");
+	case Config_sending_intervall_ms:
+		return F("Abstand zwischen zwei Sendungen in Sekunden, mindestens 5");
+	case Config_averaging_count:
+		return F("Zahl der Messungen, die je Sendeintervall gemittelt werden, 1 bis 20");
+	case Config_time_for_wifi_config:
+		return F("So viele Sekunden bleibt der Konfigurationsmodus nach dem letzten Seitenaufruf offen");
+	case Config_pump_auto_max_minutes:
+		return F("Höchste Laufzeit der Automatik je Stunde, 1 bis 60 Minuten");
+	case Config_pump_auto_burst_minutes:
+		return F("So lange läuft die Automatik höchstens am Stück, danach folgt die Sickerpause; 1 bis 60 Minuten");
+	case Config_pump_auto_soak_minutes:
+		return F("Pause nach einer Laufzeit am Stück, damit das Wasser einsickert; 0 bis 120 Minuten");
+	case Config_pump_auto_max_minutes_24h:
+		return F("Höchste Laufzeit der Automatik in 24 Stunden; 0 bis 1440 Minuten, 0 = unbegrenzt");
+	case Config_pump_manual_max_minutes:
+		return F("Der Handbetrieb endet nach dieser Zeit von selbst; 0 bis 240 Minuten, 0 = unbegrenzt");
+	case Config_pump_dry_run_minutes:
+		return F("Steigt die Bodenfeuchte in so vielen Minuten Pumpenlauf nicht an, wird die Pumpe gesperrt; 0 bis 240, 0 = keine Sperre");
+	case Config_pump_effect_min_percent:
+		return F("Steigt die Bodenfeuchte je Lauf um weniger, erscheint eine Warnung; 1 bis 50 Prozentpunkte");
+	case Config_soil_dry_raw_value:
+		return F("Rohwert des Sensors im trockenen Zustand, entspricht 0 %. Größere Rohwerte gelten als ungültig");
+	case Config_soil_wet_raw_value:
+		return F("Rohwert des Sensors in Wasser, entspricht 100 %. Kleinere Rohwerte gelten als ungültig");
+	case Config_pump_manual:
+	case Config_pump_2_manual:
+		return F("0 = aus, 1 = an im Handbetrieb, 2 = Automatik nach Bodenfeuchte");
+	case Config_soil_low_percentage:
+	case Config_soil_zone_2_low_percentage:
+		return F("Die Pumpe schaltet ein, wenn der trockenste gültige Sensor des Bereichs darunter liegt; 0 bis 100 %");
+	case Config_soil_high_percentage:
+	case Config_soil_zone_2_high_percentage:
+		return F("Die Pumpe schaltet aus, wenn der trockenste gültige Sensor des Bereichs darüber liegt; 0 bis 100 %");
+	case Config_temp_correction:
+		return F("Wird zu jeder gemessenen Temperatur addiert, z. B. -1.5");
+	case Config_dnms_correction:
+		return F("Wird zum gemessenen Schallpegel addiert, z. B. -1.5");
+	case Config_height_above_sealevel:
+		return F("Höhe des Geräts über dem Meeresspiegel in Metern, für den Luftdruck auf Meereshöhe");
+	case Config_static_ip:
+		return F("Feste IP-Adresse des Geräts, z. B. 192.168.178.25");
+	case Config_static_subnet:
+		return F("Meist 255.255.255.0");
+	case Config_static_gateway:
+		return F("Adresse des Routers, z. B. 192.168.178.1");
+	case Config_static_dns:
+		return F("Adresse des DNS-Servers, meist der Router");
+	case Config_fs_ssid:
+		return F("Name des eigenen WLAN im Konfigurationsmodus, zugleich Name des Geräts im Netz");
+	case Config_senseboxid:
+		return F("ID der senseBox aus der openSenseMap, 24 Zeichen");
+	case Config_sensemap_id_sds_p1:
+	case Config_sensemap_id_sds_p2:
+	case Config_sensemap_id_temperature:
+	case Config_sensemap_id_humidity:
+	case Config_sensemap_id_bme280_temperature:
+	case Config_sensemap_id_bme280_humidity:
+	case Config_sensemap_id_bme280_pressure:
+	case Config_sensemap_id_soil_humidity:
+	case Config_sensemap_id_pump_state:
+	case Config_sensemap_id_outdoor_humidity:
+		return F("ID des Sensors in der openSenseMap, 24 Zeichen; leer = nicht senden");
+	case Config_host_custom:
+	case Config_host_influx:
+		return F("Name oder IP-Adresse des Servers");
+	case Config_url_custom:
+		return F("Pfad auf dem Server, beginnt mit /");
+	case Config_url_influx:
+		return F("Pfad auf dem Server, z. B. /write?db=sensoren");
+	case Config_port_custom:
+	case Config_port_influx:
+		return F("Port des Servers, 1 bis 65535");
+	case Config_measurement_name_influx:
+		return F("Name der Messreihe in der InfluxDB");
+	default:
+		return String();
+	}
+}
+
 static void add_form_input(String &page_content, const ConfigShapeId cfgid, const __FlashStringHelper *info, const int length)
 {
 	RESERVE_STRING(s, MED_STR);
 	s = F("<tr>"
-		  "<td title='[&lt;= {l}]'>{i}:&nbsp;</td>"
+		  "<td{h}>{i}:&nbsp;</td>"
 		  "<td style='width:{l}em'>"
 		  "<input type='{t}' name='{n}' id='{n}' placeholder='{i}' value='{v}' maxlength='{l}' style='width:{l}em;min-width:2.5em;box-sizing:border-box'/>"
 		  "</td></tr>");
@@ -2134,6 +2223,12 @@ static void add_form_input(String &page_content, const ConfigShapeId cfgid, cons
 			s.replace("{t}", F("text"));
 		}
 	}
+	String hilfe = eingabe_hilfe(cfgid);
+	if (!hilfe.length() && (c.cfg_type == Config_Type_String || c.cfg_type == Config_Type_Password))
+	{
+		hilfe = String(F("max. ")) + String(length) + F(" Zeichen");
+	}
+	s.replace("{h}", hilfe.length() ? String(F(" title='")) + hilfe + F("'") : String());
 	s.replace("{i}", info);
 	s.replace("{n}", String(c.cfg_key()));
 	s.replace("{v}", t_value);
@@ -2433,7 +2528,8 @@ static void webserver_config_send_body_get(String &page_content)
 	// Formular neustart_form am Seitenende: Er startet neu, ohne Eingaben mitzuschicken,
 	// nicht uebernommene Aenderungen gehen also verloren. Darunter der Hinweis, den das
 	// Skript am Seitenende zeigt, wenn eine Aenderung einen Neustart braucht.
-	page_content += F("<p style='display:flex;gap:8px'>"
+	page_content += F("<div id='meldung' hidden style='border:2px solid #2a9;border-radius:5px;padding:0 8px;margin-bottom:8px'></div>"
+					  "<p style='display:flex;gap:8px'>"
 					  "<input type='submit' value='Übernehmen' style='flex:1;width:auto;background:#2a9'/>"
 					  "<input type='submit' form='neustart_form' value='Neu starten' style='flex:1;width:auto'/></p>"
 					  "<div id='neustart_hinweis' hidden style='border:2px solid #b33;border-radius:5px;padding:8px;margin-bottom:8px'>"
@@ -2607,7 +2703,7 @@ static void webserver_config_send_body_get(String &page_content)
 	page_content += F("<tr><td>Abstand der Messungen (zugleich Reaktionszeit der Pumpe):&nbsp;</td>"
 		"<td id='mess_abstand' style='font-weight:700'>&ndash;</td></tr>");
 	add_form_input(page_content, Config_time_for_wifi_config, FPSTR(INTL_DURATION_ROUTER_MODE), 4);
-	page_content += F("<tr><td title='Format x;y oder 0 bis 8; insgesamt maximal 8'>Anzahl Sensoren Bereich 1;Bereich 2:&nbsp;</td><td style='width:4em'><input type='text' name='soil_sensor_counts' id='soil_sensor_counts' placeholder='x;y' style='width:4em;box-sizing:border-box' value='");
+	page_content += F("<tr><td title='Sensoren je Bereich als x;y, zusammen höchstens 8. Eine einzelne Zahl gilt für Bereich 1'>Anzahl Sensoren Bereich 1;Bereich 2:&nbsp;</td><td style='width:4em'><input type='text' name='soil_sensor_counts' id='soil_sensor_counts' placeholder='x;y' style='width:4em;box-sizing:border-box' value='");
 	page_content += String(cfg::soil_zone_1_sensor_count) + F(";") + String(cfg::soil_zone_2_sensor_count);
 	page_content += F("' maxlength='4'/></td></tr>");
 	add_form_input(page_content, Config_pump_auto_max_minutes, F("max. Pumpenlaufzeit Automatik (Min. je Stunde)"), 4);
@@ -2786,11 +2882,17 @@ static void webserver_config_send_body_get(String &page_content)
 		page_content += '\'';
 		erster_schluessel = false;
 	}
+	// Uebernehmen per fetch: Die Seite bleibt stehen, oben erscheint die Meldung der
+	// Firmware. Danach gelten die gespeicherten Werte als neuer Ausgangsstand, damit die
+	// Frage nach dem Neustart nur echte Aenderungen betrifft. Nach einem Neustart laedt
+	// die Seite neu, sobald das Geraet wieder antwortet. Ohne fetch bleibt es beim
+	// gewoehnlichen Absenden.
 	page_content += F("];"
 					  "(function(){"
 					  "var g=function(i){return document.getElementById(i);};"
-					  "var f=document.querySelector(\"form[action='/config']\"),h=g('neustart_hinweis'),bestaetigt=false;"
-					  "if(!f||!h){return;}"
+					  "var f=document.querySelector(\"form[action='/config']\"),h=g('neustart_hinweis'),m=g('meldung'),r=g('neustart_form');"
+					  "if(!f||!h||!m){return;}"
+					  "var ajax=!!(window.fetch&&window.FormData&&window.URLSearchParams),bestaetigt=false;"
 					  "function geaendert(){"
 					  "for(var i=0;i<f.elements.length;i++){var e=f.elements[i];"
 					  "if(NEU.indexOf(e.name)<0){continue;}"
@@ -2798,11 +2900,38 @@ static void webserver_config_send_body_get(String &page_content)
 					  "else if(e.tagName=='SELECT'){for(var j=0;j<e.options.length;j++){if(e.options[j].selected!=e.options[j].defaultSelected){return true;}}}"
 					  "else if(e.type!='hidden'&&e.value!=e.defaultValue){return true;}}"
 					  "return false;}"
+					  "function zeige(t,rot){m.innerHTML=t;m.style.borderColor=rot?'#b33':'#2a9';m.hidden=false;m.scrollIntoView();}"
+					  "function warte(){var t0=Date.now();"
+					  "var v=function(){var c=window.AbortController?new AbortController():null,z=setTimeout(function(){if(c){c.abort();}},3000);"
+					  "fetch('/values?nur_werte=1',{cache:'no-store',signal:c?c.signal:undefined})"
+					  ".then(function(a){clearTimeout(z);if(!a.ok){throw a.status;}location.reload();})"
+					  ".catch(function(){clearTimeout(z);if(Date.now()-t0<90000){setTimeout(v,2000);}"
+					  "else{zeige(m.innerHTML+'<p>Das Gerät meldet sich nicht zurück. Bitte die Seite später neu laden.</p>',true);}});};"
+					  "setTimeout(v,5000);}"
+					  "function senden(){"
+					  "fetch('/config?ajax=1',{method:'POST',body:new URLSearchParams(new FormData(f))})"
+					  ".then(function(a){if(!a.ok){throw a.status;}return a.json();})"
+					  ".then(function(a){"
+					  "if(a.neustart){zeige(a.meldung+'<p>Die Seite lädt danach neu.</p>',true);warte();return;}"
+					  "zeige(a.meldung,false);"
+					  "for(var k in a.werte){var e=f.querySelector(\"input[name='\"+k+\"']:not([type=hidden])\");if(e){e.value=a.werte[k];}}"
+					  "for(var i=0;i<f.elements.length;i++){var e=f.elements[i];"
+					  "if(e.type=='password'){e.value='';}"
+					  "if(e.type=='checkbox'||e.type=='radio'){e.defaultChecked=e.checked;}"
+					  "else if(e.tagName=='SELECT'){for(var j=0;j<e.options.length;j++){e.options[j].defaultSelected=e.options[j].selected;}}"
+					  "else if(e.type!='hidden'&&e.type!='submit'&&e.type!='button'){e.defaultValue=e.value;}}"
+					  "if(typeof bereiche=='function'){bereiche();}"
+					  "if(typeof messAbstand=='function'){messAbstand();}})"
+					  ".catch(function(){zeige('<p>Keine Antwort vom Gerät. Die Werte wurden womöglich nicht übernommen.</p>',true);});}"
 					  "f.addEventListener('submit',function(ev){"
-					  "if(bestaetigt||!geaendert()){return;}"
-					  "ev.preventDefault();h.hidden=false;h.scrollIntoView();});"
-					  "g('neustart_ok').onclick=function(){bestaetigt=true;h.hidden=true;HTMLFormElement.prototype.submit.call(f);};"
+					  "if(!bestaetigt&&geaendert()){ev.preventDefault();m.hidden=true;h.hidden=false;h.scrollIntoView();return;}"
+					  "if(ajax){ev.preventDefault();bestaetigt=false;senden();}});"
+					  "g('neustart_ok').onclick=function(){h.hidden=true;if(ajax){senden();}else{bestaetigt=true;HTMLFormElement.prototype.submit.call(f);}};"
 					  "g('neustart_abbruch').onclick=function(){h.hidden=true;};"
+					  "if(r&&ajax){r.addEventListener('submit',function(ev){ev.preventDefault();"
+					  "fetch('/reset?ajax=1',{method:'POST'})"
+					  ".then(function(){zeige('<p>Sensor wird neu gestartet. Die Seite lädt danach neu.</p>',true);warte();})"
+					  ".catch(function(){zeige('<p>Keine Antwort vom Gerät.</p>',true);});});}"
 					  "})();"
 					  "</script>");
 	if (wificonfig_loop)
@@ -3229,11 +3358,9 @@ static bool webserver_config_send_body_post(String &page_content)
 	}
 	else
 	{
-		page_content += F("<p>Konfiguration gespeichert. Die Änderungen wurden direkt übernommen.</p>");
+		page_content += F("<p>Die Einstellungen wurden übernommen.</p>");
 	}
-
-	server.sendContent(page_content);
-	page_content = emptyString;
+	// Gesendet wird vom Aufrufer: als Teil der Seite oder als JSON fuer das Skript.
 	return restart_required;
 }
 
@@ -3246,30 +3373,69 @@ static void webserver_config()
 
 	debug_outln_info(F("ws: config page ..."));
 
-	server.sendHeader(F("Cache-Control"), F("no-cache, no-store, must-revalidate"));
-	server.sendHeader(F("Pragma"), F("no-cache"));
-	server.sendHeader(F("Expires"), F("0"));
-	// Enable Pagination (Chunked Transfer)
-	server.setContentLength(CONTENT_LENGTH_UNKNOWN);
-
-	RESERVE_STRING(page_content, XLARGE_STR);
-
-	start_html_page(page_content, FPSTR(INTL_CONFIGURATION));
-	if (wificonfig_loop)
-	{ // scan for wlan ssids
-		page_content += FPSTR(WEB_CONFIG_SCRIPT);
-	}
-
 	bool restart_required = false;
-	if (server.method() == HTTP_GET)
+	// Uebernehmen per Skript (siehe Seitenende): Antwort als JSON mit der Meldung, ob
+	// neu gestartet wird, und den gespeicherten Zahlenwerten - die Firmware korrigiert
+	// unplausible Eingaben, und die Seite soll zeigen, was tatsaechlich gilt. Eine
+	// vollstaendige Antwort mit Laenge, damit sie vor einem Neustart ganz ankommt.
+	if (server.method() == HTTP_POST && server.hasArg(F("ajax")))
 	{
-		webserver_config_send_body_get(page_content);
+		last_page_load = millis();
+		String meldung;
+		restart_required = webserver_config_send_body_post(meldung);
+		meldung.replace(F("\\"), F("\\\\"));
+		meldung.replace(F("\""), F("\\\""));
+		meldung.replace(F("\n"), F(" "));
+		String antwort(F("{\"neustart\":"));
+		antwort += restart_required ? F("true") : F("false");
+		antwort += F(",\"meldung\":\"");
+		antwort += meldung;
+		antwort += F("\",\"werte\":{\"soil_sensor_counts\":\"");
+		antwort += String(cfg::soil_zone_1_sensor_count) + ';' + String(cfg::soil_zone_2_sensor_count);
+		antwort += '"';
+		for (unsigned e = 0; e < sizeof(configShape) / sizeof(configShape[0]); ++e)
+		{
+			ConfigShapeEntry c;
+			memcpy_P(&c, &configShape[e], sizeof(ConfigShapeEntry));
+			if (c.cfg_type != Config_Type_UInt && c.cfg_type != Config_Type_Time)
+			{
+				continue;
+			}
+			antwort += F(",\"");
+			antwort += c.cfg_key();
+			antwort += F("\":");
+			antwort += String(c.cfg_type == Config_Type_Time ? *c.cfg_val.as_uint / 1000 : *c.cfg_val.as_uint);
+		}
+		antwort += F("}}");
+		server.sendHeader(F("Cache-Control"), F("no-store"));
+		server.send(200, FPSTR(TXT_CONTENT_TYPE_JSON), antwort);
 	}
 	else
 	{
-		restart_required = webserver_config_send_body_post(page_content);
+		server.sendHeader(F("Cache-Control"), F("no-cache, no-store, must-revalidate"));
+		server.sendHeader(F("Pragma"), F("no-cache"));
+		server.sendHeader(F("Expires"), F("0"));
+		// Enable Pagination (Chunked Transfer)
+		server.setContentLength(CONTENT_LENGTH_UNKNOWN);
+
+		RESERVE_STRING(page_content, XLARGE_STR);
+
+		start_html_page(page_content, FPSTR(INTL_CONFIGURATION));
+		if (wificonfig_loop)
+		{ // scan for wlan ssids
+			page_content += FPSTR(WEB_CONFIG_SCRIPT);
+		}
+
+		if (server.method() == HTTP_GET)
+		{
+			webserver_config_send_body_get(page_content);
+		}
+		else
+		{
+			restart_required = webserver_config_send_body_post(page_content);
+		}
+		end_html_page(page_content);
 	}
-	end_html_page(page_content);
 
 	if (server.method() == HTTP_POST)
 	{
@@ -3278,6 +3444,8 @@ static void webserver_config()
 		if (gespeichert && restart_required)
 		{
 			display_debug(F("Writing config"), F("and restarting"));
+			// Die Antwort muss den Browser erreichen, bevor das WLAN abschaltet.
+			server.client().flush();
 			sensor_restart();
 		}
 		else
@@ -4243,6 +4411,17 @@ static void webserver_reset()
 {
 	if (!webserver_request_auth())
 	{
+		return;
+	}
+
+	// "Neu starten" auf der Konfigurationsseite: kurze, vollstaendige Antwort, damit sie
+	// den Browser erreicht, bevor das WLAN abschaltet.
+	if (server.method() == HTTP_POST && server.hasArg(F("ajax")))
+	{
+		debug_outln_info(F("ws: reset ..."));
+		server.send(200, FPSTR(TXT_CONTENT_TYPE_TEXT_PLAIN), String(FPSTR(INTL_SENSOR_IS_REBOOTING)));
+		server.client().flush();
+		sensor_restart();
 		return;
 	}
 
