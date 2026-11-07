@@ -2581,6 +2581,21 @@ static void nur_mit_sensor(String &zeilen, const __FlashStringHelper *schluessel
 	zeilen.replace(F("<tr>"), tr);
 }
 
+// Sendet den bisher gesammelten Teil der Seite und leert ihn. Grosse feste Teile -
+// Skripte und Stilangaben - gehen danach mit server.sendContent_P() direkt aus dem
+// Flash hinaus, in kleinen Portionen und ohne Kopie in den RAM. Sonst muesste der Heap
+// sie am Stueck aufnehmen: gemessen bis 8,5 KB in einem String, mit dem Pruef-Skript
+// rund 12 KB, bei etwa 20 KB groesstem freien Block. Ein leerer String darf nicht
+// gesendet werden, denn im Chunked-Modus beendet ein leeres Stueck die ganze Antwort.
+static void seite_senden(String &page_content)
+{
+	if (page_content.length())
+	{
+		server.sendContent(page_content);
+		page_content = emptyString;
+	}
+}
+
 static void webserver_config_send_body_get(String &page_content)
 {
 	auto add_form_checkbox = [&page_content](const ConfigShapeId cfgid, const String &info)
@@ -2628,7 +2643,8 @@ static void webserver_config_send_body_get(String &page_content)
 	// Die Meldung schwebt fest oben im sichtbaren Bereich und blendet sich aus, die
 	// Rueckfrage zum Neustart erscheint als Dialog in der Fenstermitte - beides ohne die
 	// Seite zu verschieben. Markierungen an den Feldern setzt das Skript am Seitenende.
-	page_content += F("<style>"
+	seite_senden(page_content);
+	server.sendContent_P(PSTR("<style>"
 					  "#meldung{position:fixed;top:calc(env(safe-area-inset-top,0px) + 12px);left:50%;transform:translateX(-50%);"
 					  "max-width:90%;z-index:30;padding:2px 16px;border-radius:5px;color:#fff;background:#2a9;"
 					  "box-shadow:0 2px 8px rgba(0,0,0,.3);opacity:0;transition:opacity .4s;pointer-events:none}"
@@ -2652,7 +2668,7 @@ static void webserver_config_send_body_get(String &page_content)
 					  "<p style='display:flex;gap:8px;margin:0'>"
 					  "<input type='button' id='neustart_ok' value='OK' style='flex:1;color:#fff;background:#b33;border:none;border-radius:5px;padding:9px;font-size:medium;cursor:pointer'/>"
 					  "<input type='button' id='neustart_abbruch' value='Abbruch' style='flex:1;color:#fff;background:#777;border:none;border-radius:5px;padding:9px;font-size:medium;cursor:pointer'/>"
-					  "</p></div></div>");
+					  "</p></div></div>"));
 	page_content += F("<div class='panels'>"
 					  "<div class='panel' id='panel1'>");
 
@@ -2758,7 +2774,8 @@ static void webserver_config_send_body_get(String &page_content)
 	page_content += String((cfg::sds_read ? READINGTIME_SDS_MS : 0) + SEND_RESERVE_EXTRA_MS);
 	page_content += F(",MAXN=");
 	page_content += String(AVERAGING_COUNT_MAX);
-	page_content += F(";"
+	seite_senden(page_content);
+	server.sendContent_P(PSTR(";"
 		"function messAbstand(){"
 		"var a1=$('sending_intervall_ms'),a2=$('averaging_count'),o=$('mess_abstand');"
 		"if(!a1||!a2||!o){return;}"
@@ -2800,10 +2817,7 @@ static void webserver_config_send_body_get(String &page_content)
 		"var b=document.querySelectorAll(\"input[type='checkbox']\");"
 		"for(var i=0;i<b.length;i++){b[i].addEventListener('change',sensoren);}"
 		"});"
-		"</script>");
-
-	server.sendContent(page_content);
-	page_content = emptyString;
+		"</script>"));
 
 	page_content += FPSTR(WEB_BR_LF_B);
 	page_content += FPSTR(INTL_AB_HIER_NUR_ANDERN);
@@ -2825,6 +2839,7 @@ static void webserver_config_send_body_get(String &page_content)
 
 	// Reiter "Bodenfeuchte": Sensoren, Pumpengrenzen, Kalibrierung und die beiden Bereiche.
 	// Er steht in der Reiterleiste vorn; wo das Panel im Dokument steht, spielt keine Rolle.
+	seite_senden(page_content);
 	page_content += tmpl(FPSTR(WEB_DIV_PANEL), String(5));
 	// D7 teilen sich Pumpe 2, DHT22 und DS18B20. Erwaehnt wird nur ein gewaehlter Sensor.
 	page_content += cfg::dht_read
@@ -2847,6 +2862,9 @@ static void webserver_config_send_body_get(String &page_content)
 	add_form_input(page_content, Config_pump_manual_max_minutes, F("max. Dauer Handbetrieb (Min., 0=unbegrenzt)"), 4);
 	add_form_input(page_content, Config_pump_dry_run_minutes, F("Trockenlaufsperre nach (Min. ohne Feuchteanstieg, 0=keine Sperre)"), 4);
 	add_form_input(page_content, Config_pump_effect_min_percent, F("minimaler Feuchteanstieg je Lauf (%)"), 4);
+	// Die Zeilen tragen Tooltips und Bereiche; in zwei Stuecken senden, damit keines
+	// mehr als etwa 4 KB am Stueck im RAM braucht.
+	seite_senden(page_content);
 	// Die Kalibrierung gilt fuer alle Sensoren, deshalb vor den Bereichen.
 	add_form_input(page_content, Config_soil_dry_raw_value, FPSTR(INTL_SOIL_DRY_RAW_VALUE), 4);
 	add_form_input(page_content, Config_soil_wet_raw_value, FPSTR(INTL_SOIL_WET_RAW_VALUE), 4);
@@ -3055,7 +3073,8 @@ static void webserver_config_send_body_get(String &page_content)
 	// Werte gelten danach als neuer Ausgangsstand. Nach einem Neustart laedt die Seite
 	// neu, sobald das Geraet wieder antwortet. Ohne fetch bleibt es beim gewoehnlichen
 	// Absenden, Pruefung und Rueckfrage gelten trotzdem.
-	page_content += F("];"
+	seite_senden(page_content);
+	server.sendContent_P(PSTR("];"
 					  "(function(){"
 					  "var g=function(i){return document.getElementById(i);};"
 					  "var f=document.querySelector(\"form[action='/config']\"),h=g('neustart_hinweis'),m=g('meldung'),r=g('neustart_form');"
@@ -3138,14 +3157,11 @@ static void webserver_config_send_body_get(String &page_content)
 					  ".then(function(){zeige('<p>Sensor wird neu gestartet. Die Seite lädt danach neu.</p>','warn',0);warte();})"
 					  ".catch(function(){zeige('<p>Keine Antwort vom Gerät.</p>','fehler',6000);});});}"
 					  "})();"
-					  "</script>");
+					  "</script>"));
 	if (wificonfig_loop)
 	{ // scan for wlan ssids
-		page_content += F("<script>window.setTimeout(load_wifi_list,1000);</script>");
+		server.sendContent_P(PSTR("<script>window.setTimeout(load_wifi_list,1000);</script>"));
 	}
-
-	server.sendContent(page_content);
-	page_content = emptyString;
 }
 
 static bool webserver_config_send_body_post(String &page_content)

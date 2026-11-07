@@ -71,7 +71,10 @@ input[type=submit]:hover{background:#d44}\
 #r5:checked~.panels>#panel5,#r4:checked~.panels>#panel4,#r1:checked~.panels>#panel1,#r3:checked~.panels>#panel3,#r2:checked~.panels>#panel2{display:block}\
 #r5:checked~.tabs>#tab5,#r4:checked~.tabs>#tab4,#r1:checked~.tabs>#tab1,#r3:checked~.tabs>#tab3,#r2:checked~.tabs>#tab2{background:#3ba;color:#fff}";
 
-#define STATIC_PREFIX "/" INTL_LANG "_s1"
+// Versionsteil im Pfad von Stildatei und Logo. Browser speichern beides 30 Tage
+// (webserver_static()); bei jeder Aenderung am CSS hochzaehlen, sonst arbeitet ein
+// Browser mit dem alten Stand weiter. _s2: Reiter Bodenfeuchte (r5, tab5, panel5).
+#define STATIC_PREFIX "/" INTL_LANG "_s2"
 
 const char WEB_PAGE_HEADER_HEAD[] PROGMEM = "<meta name='viewport' content='width=device-width'/>\
 <meta name='theme-color' content='#3ba'>\
