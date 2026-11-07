@@ -3273,9 +3273,9 @@ static void webserver_values()
 	}
 
 	// Hervorgehoben wird, worauf es beim Ablesen ankommt: die Feinstaubwerte und die
-	// Mittelwerte von Temperatur, Luftdruck, Bodenfeuchte und Aussenluftfeuchte. Die
-	// Luftfeuchte der beiden Sensoren bleibt bewusst normal - massgeblich ist dort der
-	// daraus berechnete Aussenwert.
+	// Mittelwerte von Temperatur, Luftdruck, Bodenfeuchte und Aussenluftfeuchte. Als
+	// Aussenluftfeuchte gilt die Kombi-Zeile aus beiden Sensoren; fehlt sie, das
+	// Feuchtemittel des einzelnen Sensors (siehe beim DHT22/BME280-Block).
 	auto add_table_pm_value = [&page_content](const __FlashStringHelper *sensor, const __FlashStringHelper *param, const float &value)
 	{
 		add_table_row_from_value(page_content, sensor, param,
@@ -3552,15 +3552,72 @@ static void webserver_values()
 		}
 		page_content += FPSTR(EMPTY_ROW);
 	}
-	if (cfg::dht_read)
+	// DHT22 und BMP/BME280 als ein Block: erst beide Temperaturen, dann beide
+	// Luftfeuchten, danach die Druckwerte des BMP/BME280. So stehen gleiche Groessen
+	// untereinander. Bis zur ersten Messung der neuen Periode gilt jeweils der Stand
+	// der vorigen, siehe vorperiode_merken(); die abgeleiteten Zeilen rechnen mit
+	// demselben Stand, damit alle Angaben aus derselben Periode stammen.
+	if (cfg::dht_read || cfg::bmx280_read)
 	{
-		// Bis zur ersten Messung der neuen Periode der Stand der vorigen, siehe
-		// vorperiode_merken().
 		const MittelStand dht_stand = avg_n_DHT > 0 ? MittelStand::laufend_dht22() : vorperiode_DHT;
-		add_table_mean_value(String(FPSTR(SENSORS_DHT22)), FPSTR(INTL_TEMPERATURE),
-			dht_stand.einzel_T, dht_stand.mittel_T, dht_stand.n, 1, -128.0f, unit_T, true);
-		add_table_mean_value(String(FPSTR(SENSORS_DHT22)), FPSTR(INTL_HUMIDITY),
-			dht_stand.einzel_H, dht_stand.mittel_H, dht_stand.n, 1, -1.0f, "%", false);
+		const bool bmx_laufend = avg_n_BMX280 > 0;
+		const MittelStand bmx_stand = bmx_laufend ? MittelStand::laufend_bmx280() : vorperiode_BMX280;
+		const bool bme_feuchte = cfg::bmx280_read && bmx280.sensorID() == BME280_SENSOR_ID;
+		const char *const sensor_name = bme_feuchte ? SENSORS_BME280 : SENSORS_BMP280;
+		const String dht_name(FPSTR(SENSORS_DHT22));
+		const String bmx_name(FPSTR(sensor_name));
+
+		// Die Kombi-Zeile (siehe aussenfeuchte()) erscheint nur, wenn der Wert
+		// tatsaechlich aus beiden Sensoren gebildet wurde. Sonst entfaellt sie, und fett
+		// steht das Feuchtemittel des Sensors, dessen Wert als Aussenluftfeuchte gilt:
+		// der BME280, wenn er Feuchte misst, sonst der DHT22. Das entspricht dem, was
+		// als outdoor_humidity hinausgeht.
+		bool kombiniert = false;
+		float rh_aussen = -1.0f;
+		if (cfg::bmx280_read)
+		{
+			kombiniert = vorperiode_aussenfeuchte_korrigiert;
+			rh_aussen = bmx_laufend ? aussenfeuchte(kombiniert) : vorperiode_aussenfeuchte;
+		}
+		const bool kombi_zeile = rh_aussen >= 0.0f && kombiniert;
+
+		if (cfg::dht_read)
+		{
+			add_table_mean_value(dht_name, FPSTR(INTL_TEMPERATURE),
+				dht_stand.einzel_T, dht_stand.mittel_T, dht_stand.n, 1, -128.0f, unit_T, true);
+		}
+		if (cfg::bmx280_read)
+		{
+			add_table_mean_value(bmx_name, FPSTR(INTL_TEMPERATURE),
+				bmx_stand.einzel_T, bmx_stand.mittel_T, bmx_stand.n, 1, -128.0f, unit_T, true);
+		}
+		if (cfg::dht_read)
+		{
+			add_table_mean_value(dht_name, FPSTR(INTL_HUMIDITY),
+				dht_stand.einzel_H, dht_stand.mittel_H, dht_stand.n, 1, -1.0f, "%", !kombi_zeile && !bme_feuchte);
+		}
+		if (bme_feuchte)
+		{
+			add_table_mean_value(bmx_name, FPSTR(INTL_HUMIDITY),
+				bmx_stand.einzel_H, bmx_stand.mittel_H, bmx_stand.n, 1, -1.0f, "%", !kombi_zeile);
+		}
+		if (kombi_zeile)
+		{
+			add_table_value(F("Kombi"), F("rel. Luftfeuchte (h@BME280, T@DHT22)"),
+				String(F("Av: <b>")) + String(rh_aussen, 1) + F("&nbsp;%</b>"), emptyString);
+		}
+		if (cfg::bmx280_read)
+		{
+			add_table_mean_value(bmx_name, FPSTR(INTL_PRESSURE),
+				bmx_stand.einzel_P / 100.0f, bmx_stand.mittel_P / 100.0f, bmx_stand.n, 2, -0.01f, unit_P, true);
+			add_table_value(FPSTR(sensor_name), FPSTR(INTL_PRESSURE_AT_SEALEVEL), bmx_stand.mittel_P != -1.0f ? String(pressure_at_sealevel(bmx_stand.mittel_T, bmx_stand.mittel_P / 100.0f), 2) : "-", unit_P);
+			if (bme_feuchte)
+			{
+				dew_point_temp = dew_point(bmx_stand.mittel_T, bmx_stand.mittel_H);
+				add_table_value(FPSTR(sensor_name), FPSTR(INTL_DEW_POINT), isnan(dew_point_temp) ? "-" : String(dew_point_temp, 1), unit_T);
+			}
+		}
+		page_content += FPSTR(EMPTY_ROW);
 	}
 	if (cfg::htu21d_read)
 	{
@@ -3575,42 +3632,6 @@ static void webserver_values()
 		add_table_t_value(FPSTR(SENSORS_BMP180), FPSTR(INTL_TEMPERATURE), last_value_BMP_T);
 		add_table_value(FPSTR(SENSORS_BMP180), FPSTR(INTL_PRESSURE), check_display_value(last_value_BMP_P / 100.0f, (-1 / 100.0f), 2, 0), unit_P);
 		add_table_value(FPSTR(SENSORS_BMP180), FPSTR(INTL_PRESSURE_AT_SEALEVEL), last_value_BMP_P != -1.0f ? String(pressure_at_sealevel(last_value_BMP_T, last_value_BMP_P / 100.0f), 2) : "-", unit_P);
-		page_content += FPSTR(EMPTY_ROW);
-	}
-	if (cfg::bmx280_read)
-	{
-		const char *const sensor_name = (bmx280.sensorID() == BME280_SENSOR_ID) ? SENSORS_BME280 : SENSORS_BMP280;
-		// Bis zur ersten Messung der neuen Periode der Stand der vorigen, siehe
-		// vorperiode_merken(). Die abgeleiteten Zeilen rechnen mit demselben Stand, damit
-		// alle Angaben dieses Blocks aus derselben Periode stammen.
-		const bool bmx_laufend = avg_n_BMX280 > 0;
-		const MittelStand bmx_stand = bmx_laufend ? MittelStand::laufend_bmx280() : vorperiode_BMX280;
-		add_table_mean_value(String(FPSTR(sensor_name)), FPSTR(INTL_TEMPERATURE),
-			bmx_stand.einzel_T, bmx_stand.mittel_T, bmx_stand.n, 1, -128.0f, unit_T, true);
-		if (bmx280.sensorID() == BME280_SENSOR_ID)
-		{
-			add_table_mean_value(String(FPSTR(sensor_name)), FPSTR(INTL_HUMIDITY),
-				bmx_stand.einzel_H, bmx_stand.mittel_H, bmx_stand.n, 1, -1.0f, "%", false);
-			// Unmittelbar hinter die gemessene Feuchte, denn sie ist aus ihr abgeleitet
-			// (siehe aussenfeuchte()). Ohne Leerzeile, damit der Zusammenhang sichtbar
-			// bleibt; danach folgen die Druckwerte.
-			bool korrigiert = vorperiode_aussenfeuchte_korrigiert;
-			const float rh_aussen = bmx_laufend ? aussenfeuchte(korrigiert) : vorperiode_aussenfeuchte;
-			if (rh_aussen >= 0.0f)
-			{
-				add_table_value(F("Außenluft"),
-					korrigiert ? F("Luftfeuchte (BME280-Dampfdruck, DHT22-Temperatur)") : F("Luftfeuchte (BME280)"),
-					String(F("Av: <b>")) + String(rh_aussen, 1) + F("&nbsp;%</b>"), emptyString);
-			}
-		}
-		add_table_mean_value(String(FPSTR(sensor_name)), FPSTR(INTL_PRESSURE),
-			bmx_stand.einzel_P / 100.0f, bmx_stand.mittel_P / 100.0f, bmx_stand.n, 2, -0.01f, unit_P, true);
-		add_table_value(FPSTR(sensor_name), FPSTR(INTL_PRESSURE_AT_SEALEVEL), bmx_stand.mittel_P != -1.0f ? String(pressure_at_sealevel(bmx_stand.mittel_T, bmx_stand.mittel_P / 100.0f), 2) : "-", unit_P);
-		if (bmx280.sensorID() == BME280_SENSOR_ID)
-		{
-			dew_point_temp = dew_point(bmx_stand.mittel_T, bmx_stand.mittel_H);
-			add_table_value(FPSTR(sensor_name), FPSTR(INTL_DEW_POINT), isnan(dew_point_temp) ? "-" : String(dew_point_temp, 1), unit_T);
-		}
 		page_content += FPSTR(EMPTY_ROW);
 	}
 	if (cfg::sht3x_read)
