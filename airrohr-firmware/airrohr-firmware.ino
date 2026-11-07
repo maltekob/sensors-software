@@ -2111,7 +2111,7 @@ static String eingabe_hilfe(const ConfigShapeId cfgid)
 	case Config_debug:
 		return F("Umfang des Protokolls: 0 = nichts, 1 = Fehler, 2 = Warnungen, 3 = wenig, 4 = mehr, 5 = alles");
 	case Config_sending_intervall_ms:
-		return F("Abstand zwischen zwei Sendungen in Sekunden, mindestens 5");
+		return F("Abstand zwischen zwei Sendungen in Sekunden, 5 bis 86400");
 	case Config_averaging_count:
 		return F("Zahl der Messungen, die je Sendeintervall gemittelt werden, 1 bis 20");
 	case Config_time_for_wifi_config:
@@ -2189,13 +2189,80 @@ static String eingabe_hilfe(const ConfigShapeId cfgid)
 	}
 }
 
+// Zulaessiger Bereich eines Zahlenfelds, wie ihn webserver_config_send_body_post()
+// durchsetzt. Die Seite prueft damit vor dem Absenden und markiert ungueltige Felder.
+static bool eingabe_bereich(const ConfigShapeId cfgid, long &min, long &max)
+{
+	switch (cfgid)
+	{
+	case Config_debug:
+		min = 0;
+		max = 5;
+		return true;
+	case Config_sending_intervall_ms:
+		min = 5;
+		max = 86400;
+		return true;
+	case Config_averaging_count:
+		min = 1;
+		max = AVERAGING_COUNT_MAX;
+		return true;
+	case Config_pump_auto_max_minutes:
+	case Config_pump_auto_burst_minutes:
+		min = 1;
+		max = 60;
+		return true;
+	case Config_pump_auto_soak_minutes:
+		min = 0;
+		max = 120;
+		return true;
+	case Config_pump_auto_max_minutes_24h:
+		min = 0;
+		max = 1440;
+		return true;
+	case Config_pump_manual_max_minutes:
+	case Config_pump_dry_run_minutes:
+		min = 0;
+		max = 240;
+		return true;
+	case Config_pump_effect_min_percent:
+		min = 1;
+		max = 50;
+		return true;
+	case Config_soil_dry_raw_value:
+	case Config_soil_wet_raw_value:
+		min = 1;
+		max = 1024;
+		return true;
+	case Config_pump_manual:
+	case Config_pump_2_manual:
+		min = 0;
+		max = 2;
+		return true;
+	case Config_soil_low_percentage:
+	case Config_soil_high_percentage:
+	case Config_soil_zone_2_low_percentage:
+	case Config_soil_zone_2_high_percentage:
+		min = 0;
+		max = 100;
+		return true;
+	case Config_port_custom:
+	case Config_port_influx:
+		min = 1;
+		max = 65535;
+		return true;
+	default:
+		return false;
+	}
+}
+
 static void add_form_input(String &page_content, const ConfigShapeId cfgid, const __FlashStringHelper *info, const int length)
 {
 	RESERVE_STRING(s, MED_STR);
 	s = F("<tr>"
 		  "<td{h}>{i}:&nbsp;</td>"
 		  "<td style='width:{l}em'>"
-		  "<input type='{t}' name='{n}' id='{n}' placeholder='{i}' value='{v}' maxlength='{l}' style='width:{l}em;min-width:2.5em;box-sizing:border-box'/>"
+		  "<input type='{t}' name='{n}' id='{n}'{b} placeholder='{i}' value='{v}' maxlength='{l}' style='width:{l}em;min-width:2.5em;box-sizing:border-box'/>"
 		  "</td></tr>");
 	String t_value;
 	ConfigShapeEntry c;
@@ -2229,6 +2296,15 @@ static void add_form_input(String &page_content, const ConfigShapeId cfgid, cons
 		hilfe = String(F("max. ")) + String(length) + F(" Zeichen");
 	}
 	s.replace("{h}", hilfe.length() ? String(F(" title='")) + hilfe + F("'") : String());
+	long bereich_min, bereich_max;
+	if (eingabe_bereich(cfgid, bereich_min, bereich_max))
+	{
+		s.replace("{b}", String(F(" data-min='")) + String(bereich_min) + F("' data-max='") + String(bereich_max) + F("'"));
+	}
+	else
+	{
+		s.replace("{b}", emptyString);
+	}
 	s.replace("{i}", info);
 	s.replace("{n}", String(c.cfg_key()));
 	s.replace("{v}", t_value);
@@ -2507,7 +2583,7 @@ static void webserver_config_send_body_get(String &page_content)
 	server.sendContent(page_content);
 	page_content = emptyString;
 	yield();
-	server.sendContent(F("<form method='POST' action='/config' style='width:100%;'>\n"
+	server.sendContent(F("<form method='POST' action='/config' style='width:100%;' novalidate>\n"
 					  "<input class='radio' id='r1' name='group' type='radio' checked>"
 					  "<input class='radio' id='r2' name='group' type='radio'>"
 					  "<input class='radio' id='r3' name='group' type='radio'>"
@@ -2525,19 +2601,35 @@ static void webserver_config_send_body_get(String &page_content)
 					  "</label></div>");
 	// Zwei Knoepfe. "Übernehmen" speichert und wendet an; die Eingabetaste loest ihn aus,
 	// denn er ist der erste Knopf dieses Formulars. "Neu starten" gehoert zum leeren
-	// Formular neustart_form am Seitenende: Er startet neu, ohne Eingaben mitzuschicken,
-	// nicht uebernommene Aenderungen gehen also verloren. Darunter der Hinweis, den das
-	// Skript am Seitenende zeigt, wenn eine Aenderung einen Neustart braucht.
-	page_content += F("<div id='meldung' hidden style='border:2px solid #2a9;border-radius:5px;padding:0 8px;margin-bottom:8px'></div>"
+	// Formular neustart_form am Seitenende: Er startet neu, ohne Eingaben mitzuschicken.
+	// Die Meldung schwebt fest oben im sichtbaren Bereich und blendet sich aus, die
+	// Rueckfrage zum Neustart erscheint als Dialog in der Fenstermitte - beides ohne die
+	// Seite zu verschieben. Markierungen an den Feldern setzt das Skript am Seitenende.
+	page_content += F("<style>"
+					  "#meldung{position:fixed;top:calc(env(safe-area-inset-top,0px) + 12px);left:50%;transform:translateX(-50%);"
+					  "max-width:90%;z-index:30;padding:2px 16px;border-radius:5px;color:#fff;background:#2a9;"
+					  "box-shadow:0 2px 8px rgba(0,0,0,.3);opacity:0;transition:opacity .4s;pointer-events:none}"
+					  "#meldung p{margin:6px 0}"
+					  "input.fehl{outline:2px solid #b33;outline-offset:1px}"
+					  "input.korr{outline:2px solid #d80;outline-offset:1px}"
+					  ".feldhinweis{display:block;font-size:smaller;font-weight:normal}"
+					  ".feldhinweis.fehl{color:#b33}.feldhinweis.korr{color:#b60}"
+					  "#neustart_hinweis{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.4);z-index:40;"
+					  "align-items:center;justify-content:center}"
+					  "#neustart_hinweis:not([hidden]){display:flex}"
+					  "#neustart_hinweis>div{background:#fff;color:#000;border-radius:5px;padding:16px;width:24em;max-width:90%;"
+					  "box-shadow:0 4px 16px rgba(0,0,0,.4)}"
+					  "</style>"
+					  "<div id='meldung'></div>"
 					  "<p style='display:flex;gap:8px'>"
 					  "<input type='submit' value='Übernehmen' style='flex:1;width:auto;background:#2a9'/>"
 					  "<input type='submit' form='neustart_form' value='Neu starten' style='flex:1;width:auto'/></p>"
-					  "<div id='neustart_hinweis' hidden style='border:2px solid #b33;border-radius:5px;padding:8px;margin-bottom:8px'>"
+					  "<div id='neustart_hinweis' hidden><div>"
 					  "<p style='margin-top:0'>Es ist ein Neustart nötig, um die Änderungen durchzuführen.</p>"
 					  "<p style='display:flex;gap:8px;margin:0'>"
 					  "<input type='button' id='neustart_ok' value='OK' style='flex:1;color:#fff;background:#b33;border:none;border-radius:5px;padding:9px;font-size:medium;cursor:pointer'/>"
 					  "<input type='button' id='neustart_abbruch' value='Abbruch' style='flex:1;color:#fff;background:#777;border:none;border-radius:5px;padding:9px;font-size:medium;cursor:pointer'/>"
-					  "</p></div>");
+					  "</p></div></div>");
 	page_content += F("<div class='panels'>"
 					  "<div class='panel' id='panel1'>");
 
@@ -2882,17 +2974,22 @@ static void webserver_config_send_body_get(String &page_content)
 		page_content += '\'';
 		erster_schluessel = false;
 	}
-	// Uebernehmen per fetch: Die Seite bleibt stehen, oben erscheint die Meldung der
-	// Firmware. Danach gelten die gespeicherten Werte als neuer Ausgangsstand, damit die
-	// Frage nach dem Neustart nur echte Aenderungen betrifft. Nach einem Neustart laedt
-	// die Seite neu, sobald das Geraet wieder antwortet. Ohne fetch bleibt es beim
-	// gewoehnlichen Absenden.
+	// Vor dem Absenden prueft das Skript die Bereiche (data-min/data-max aus
+	// eingabe_bereich()), die Reihenfolge der Schwellen und Rohwerte und das Format der
+	// Sensoranzahl; ungueltige Felder werden rot markiert und nichts wird gesendet. Dann
+	// fragt es nach, falls eine Aenderung einen Neustart braucht. Uebernommen wird per
+	// fetch, die Seite bleibt stehen. Weicht ein gespeicherter Wert von der Eingabe ab,
+	// hat die Firmware korrigiert - das Feld wird orange markiert. Die gespeicherten
+	// Werte gelten danach als neuer Ausgangsstand. Nach einem Neustart laedt die Seite
+	// neu, sobald das Geraet wieder antwortet. Ohne fetch bleibt es beim gewoehnlichen
+	// Absenden, Pruefung und Rueckfrage gelten trotzdem.
 	page_content += F("];"
 					  "(function(){"
 					  "var g=function(i){return document.getElementById(i);};"
 					  "var f=document.querySelector(\"form[action='/config']\"),h=g('neustart_hinweis'),m=g('meldung'),r=g('neustart_form');"
 					  "if(!f||!h||!m){return;}"
-					  "var ajax=!!(window.fetch&&window.FormData&&window.URLSearchParams),bestaetigt=false;"
+					  "var ajax=!!(window.fetch&&window.FormData&&window.URLSearchParams),bestaetigt=false,uhr=null;"
+					  "function esc(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}"
 					  "function geaendert(){"
 					  "for(var i=0;i<f.elements.length;i++){var e=f.elements[i];"
 					  "if(NEU.indexOf(e.name)<0){continue;}"
@@ -2900,38 +2997,74 @@ static void webserver_config_send_body_get(String &page_content)
 					  "else if(e.tagName=='SELECT'){for(var j=0;j<e.options.length;j++){if(e.options[j].selected!=e.options[j].defaultSelected){return true;}}}"
 					  "else if(e.type!='hidden'&&e.value!=e.defaultValue){return true;}}"
 					  "return false;}"
-					  "function zeige(t,rot){m.innerHTML=t;m.style.borderColor=rot?'#b33':'#2a9';m.hidden=false;m.scrollIntoView();}"
+					  "function zeige(t,art,ms){clearTimeout(uhr);m.innerHTML=t;"
+					  "m.style.background=art=='ok'?'#2a9':art=='warn'?'#d80':'#b33';m.style.opacity=1;"
+					  "if(ms){uhr=setTimeout(function(){m.style.opacity=0;},ms);}}"
+					  "function titel(e){var td=e.parentNode&&e.parentNode.previousElementSibling;"
+					  "return td?td.textContent.replace(/:\\s*$/,'').trim():e.name;}"
+					  "function markiere(e,art,t){var s=null,td=e.parentNode&&e.parentNode.previousElementSibling;e.classList.add(art);"
+					  "if(td){s=document.createElement('span');s.className='feldhinweis '+art;s.textContent=t;td.appendChild(s);}"
+					  "var weg=function(){e.classList.remove(art);if(s&&s.parentNode){s.parentNode.removeChild(s);}e.removeEventListener('input',weg);};"
+					  "e.addEventListener('input',weg);}"
+					  "function aufraeumen(){var a=f.querySelectorAll('.feldhinweis');for(var i=a.length-1;i>=0;i--){a[i].parentNode.removeChild(a[i]);}"
+					  "a=f.querySelectorAll('input.fehl,input.korr');for(var i=0;i<a.length;i++){a[i].classList.remove('fehl');a[i].classList.remove('korr');}}"
+					  "function pruefe(){var fehler=[],z=f.querySelectorAll('input[data-min]');"
+					  "for(var i=0;i<z.length;i++){var e=z[i],v=e.value.trim(),n=Number(v),lo=Number(e.dataset.min),hi=Number(e.dataset.max);"
+					  "if(v===''||!isFinite(n)||Math.floor(n)!==n||n<lo||n>hi){var t='zulässig: '+lo+' bis '+hi;fehler.push(titel(e)+' ('+t+')');markiere(e,'fehl',t);}}"
+					  "var paar=function(a,b,t){var x=f.querySelector(\"input[name='\"+a+\"']\"),y=f.querySelector(\"input[name='\"+b+\"']\");"
+					  "if(x&&y&&!x.classList.contains('fehl')&&!y.classList.contains('fehl')&&Number(x.value)>Number(y.value)){"
+					  "fehler.push(titel(x)+' / '+titel(y)+' ('+t+')');markiere(x,'fehl',t);markiere(y,'fehl',t);}};"
+					  "paar('soil_low_percentage','soil_high_percentage','die Einschaltschwelle muss unter der Ausschaltschwelle liegen');"
+					  "paar('soil_zone_2_low_percentage','soil_zone_2_high_percentage','die Einschaltschwelle muss unter der Ausschaltschwelle liegen');"
+					  "paar('soil_wet_raw_value','soil_dry_raw_value','der Rohwert für 100 % muss unter dem für 0 % liegen');"
+					  "var w=f.querySelector(\"input[name='soil_wet_raw_value']\"),d=f.querySelector(\"input[name='soil_dry_raw_value']\");"
+					  "if(w&&d&&!w.classList.contains('fehl')&&Number(w.value)==Number(d.value)){var t='die Rohwerte müssen verschieden sein';"
+					  "fehler.push(titel(w)+' / '+titel(d)+' ('+t+')');markiere(w,'fehl',t);markiere(d,'fehl',t);}"
+					  "var c=f.querySelector(\"input[name='soil_sensor_counts']\");"
+					  "if(c){var mm=/^\\s*(\\d+)\\s*(?:;\\s*(\\d+)\\s*)?$/.exec(c.value);"
+					  "if(!mm||Number(mm[1])+Number(mm[2]||0)>8){var t='Format x;y, zusammen höchstens 8';fehler.push(titel(c)+' ('+t+')');markiere(c,'fehl',t);}}"
+					  "return fehler;}"
 					  "function warte(){var t0=Date.now();"
 					  "var v=function(){var c=window.AbortController?new AbortController():null,z=setTimeout(function(){if(c){c.abort();}},3000);"
 					  "fetch('/values?nur_werte=1',{cache:'no-store',signal:c?c.signal:undefined})"
 					  ".then(function(a){clearTimeout(z);if(!a.ok){throw a.status;}location.reload();})"
 					  ".catch(function(){clearTimeout(z);if(Date.now()-t0<90000){setTimeout(v,2000);}"
-					  "else{zeige(m.innerHTML+'<p>Das Gerät meldet sich nicht zurück. Bitte die Seite später neu laden.</p>',true);}});};"
+					  "else{zeige(m.innerHTML+'<p>Das Gerät meldet sich nicht zurück. Bitte die Seite später neu laden.</p>','fehler',0);}});};"
 					  "setTimeout(v,5000);}"
-					  "function senden(){"
+					  "function senden(){var gesendet={};"
+					  "for(var i=0;i<f.elements.length;i++){var e=f.elements[i];"
+					  "if(e.name&&e.type!='hidden'&&e.type!='checkbox'&&e.type!='radio'){gesendet[e.name]=e.value;}}"
 					  "fetch('/config?ajax=1',{method:'POST',body:new URLSearchParams(new FormData(f))})"
 					  ".then(function(a){if(!a.ok){throw a.status;}return a.json();})"
 					  ".then(function(a){"
-					  "if(a.neustart){zeige(a.meldung+'<p>Die Seite lädt danach neu.</p>',true);warte();return;}"
-					  "zeige(a.meldung,false);"
-					  "for(var k in a.werte){var e=f.querySelector(\"input[name='\"+k+\"']:not([type=hidden])\");if(e){e.value=a.werte[k];}}"
+					  "if(a.neustart){zeige(a.meldung+'<p>Die Seite lädt danach neu.</p>','warn',0);warte();return;}"
+					  "var korr=0;"
+					  "for(var k in a.werte){var e=f.querySelector(\"input[name='\"+k+\"']:not([type=hidden])\");if(!e){continue;}"
+					  "var alt=gesendet[k],neu=String(a.werte[k]),gleich=true;"
+					  "if(alt!==undefined){gleich=k=='soil_sensor_counts'?(alt.indexOf(';')<0?alt+';0':alt).replace(/\\s/g,'')==neu:Number(alt)===Number(neu);}"
+					  "if(!gleich){markiere(e,'korr','korrigiert auf '+neu);korr++;}"
+					  "e.value=neu;}"
 					  "for(var i=0;i<f.elements.length;i++){var e=f.elements[i];"
 					  "if(e.type=='password'){e.value='';}"
 					  "if(e.type=='checkbox'||e.type=='radio'){e.defaultChecked=e.checked;}"
 					  "else if(e.tagName=='SELECT'){for(var j=0;j<e.options.length;j++){e.options[j].defaultSelected=e.options[j].selected;}}"
 					  "else if(e.type!='hidden'&&e.type!='submit'&&e.type!='button'){e.defaultValue=e.value;}}"
+					  "var warn=korr>0||a.meldung.indexOf('Hinweis')>=0;"
+					  "zeige(a.meldung,warn?'warn':'ok',warn?6000:2000);"
 					  "if(typeof bereiche=='function'){bereiche();}"
 					  "if(typeof messAbstand=='function'){messAbstand();}})"
-					  ".catch(function(){zeige('<p>Keine Antwort vom Gerät. Die Werte wurden womöglich nicht übernommen.</p>',true);});}"
+					  ".catch(function(){zeige('<p>Keine Antwort vom Gerät. Die Werte wurden womöglich nicht übernommen.</p>','fehler',6000);});}"
 					  "f.addEventListener('submit',function(ev){"
-					  "if(!bestaetigt&&geaendert()){ev.preventDefault();m.hidden=true;h.hidden=false;h.scrollIntoView();return;}"
+					  "aufraeumen();var fehler=pruefe();"
+					  "if(fehler.length){ev.preventDefault();zeige('<p>Nicht übernommen. Bitte prüfen:</p><p>'+fehler.map(esc).join('<br>')+'</p>','fehler',6000);return;}"
+					  "if(!bestaetigt&&geaendert()){ev.preventDefault();m.style.opacity=0;h.hidden=false;return;}"
 					  "if(ajax){ev.preventDefault();bestaetigt=false;senden();}});"
 					  "g('neustart_ok').onclick=function(){h.hidden=true;if(ajax){senden();}else{bestaetigt=true;HTMLFormElement.prototype.submit.call(f);}};"
 					  "g('neustart_abbruch').onclick=function(){h.hidden=true;};"
 					  "if(r&&ajax){r.addEventListener('submit',function(ev){ev.preventDefault();"
 					  "fetch('/reset?ajax=1',{method:'POST'})"
-					  ".then(function(){zeige('<p>Sensor wird neu gestartet. Die Seite lädt danach neu.</p>',true);warte();})"
-					  ".catch(function(){zeige('<p>Keine Antwort vom Gerät.</p>',true);});});}"
+					  ".then(function(){zeige('<p>Sensor wird neu gestartet. Die Seite lädt danach neu.</p>','warn',0);warte();})"
+					  ".catch(function(){zeige('<p>Keine Antwort vom Gerät.</p>','fehler',6000);});});}"
 					  "})();"
 					  "</script>");
 	if (wificonfig_loop)
