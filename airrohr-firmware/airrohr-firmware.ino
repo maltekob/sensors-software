@@ -2568,6 +2568,19 @@ static uint32_t neustart_pruefsumme()
 	return h;
 }
 
+// Ein Sensor erscheint auf der Konfigurationsseite nur, wenn er unter "Sensoren"
+// gewaehlt ist. Zeilen, die zu bestimmten Sensoren gehoeren, tragen deshalb deren
+// Schluessel in data-sensor (mehrere durch Leerzeichen, einer genuegt); sensoren() im
+// Skript der Seite blendet sie beim Setzen oder Entfernen eines Hakens sofort ein oder
+// aus. Ausgeblendete Felder bleiben im Formular, ihre Werte also erhalten.
+static void nur_mit_sensor(String &zeilen, const __FlashStringHelper *schluessel, const bool sichtbar)
+{
+	String tr(F("<tr data-sensor='"));
+	tr += schluessel;
+	tr += sichtbar ? F("'>") : F("' style='display:none'>");
+	zeilen.replace(F("<tr>"), tr);
+}
+
 static void webserver_config_send_body_get(String &page_content)
 {
 	auto add_form_checkbox = [&page_content](const ConfigShapeId cfgid, const String &info)
@@ -2585,8 +2598,9 @@ static void webserver_config_send_body_get(String &page_content)
 	yield();
 	server.sendContent(F("<form method='POST' action='/config' style='width:100%;' novalidate>\n"));
 	// Der Reiter "Bodenfeuchte" (r5) steht vorn und ist beim Oeffnen gewaehlt - ausser im
-	// Konfigurationsmodus, dort geht es zuerst um die WLAN-Daten.
-	server.sendContent(wificonfig_loop
+	// Konfigurationsmodus, dort geht es zuerst um die WLAN-Daten, und ohne Bodensensor,
+	// dann ist der Reiter ausgeblendet.
+	server.sendContent((wificonfig_loop || !cfg::soil_read)
 		? F("<input class='radio' id='r5' name='group' type='radio'>"
 			"<input class='radio' id='r1' name='group' type='radio' checked>")
 		: F("<input class='radio' id='r5' name='group' type='radio' checked>"
@@ -2595,8 +2609,10 @@ static void webserver_config_send_body_get(String &page_content)
 					  "<input class='radio' id='r3' name='group' type='radio'>"
 					  "<input class='radio' id='r4' name='group' type='radio'>"));
 	yield();
-	server.sendContent(F("<div class='tabs'>"
-					  "<label class='tab' id='tab5' for='r5'>Bodenfeuchte</label>"
+	server.sendContent(cfg::soil_read
+		? F("<div class='tabs'><label class='tab' id='tab5' for='r5' data-sensor='soil_read'>Bodenfeuchte</label>")
+		: F("<div class='tabs'><label class='tab' id='tab5' for='r5' data-sensor='soil_read' style='display:none'>Bodenfeuchte</label>"));
+	server.sendContent(F(""
 					  "<label class='tab' id='tab1' for='r1'>" INTL_WIFI_SETTINGS "</label>"
 					  "<label class='tab' id='tab2' for='r2'>"));
 	page_content += FPSTR(INTL_MORE_SETTINGS);
@@ -2752,7 +2768,8 @@ static void webserver_config_send_body_get(String &page_content)
 		"var nutz=iv;if(nutz>RES+n*500){nutz-=RES;}"
 		"var a=Math.max(Math.floor(nutz/n),500);"
 		"var t=(a/1000).toFixed(2)+' s';"
-		"if(a<3000){t+=' &ndash; zu kurz, der DHT22 braucht mindestens 3 s';o.style.color='#c00';}"
+		"var dht=$('dht_read');"
+		"if(a<3000&&dht&&dht.checked){t+=' &ndash; zu kurz, der DHT22 braucht mindestens 3 s';o.style.color='#c00';}"
 		"else{o.style.color='';}"
 		"o.innerHTML=t;}"
 		// Wie die Auswertung beim Speichern: "x;y", eine einzelne Zahl gilt fuer Bereich 1.
@@ -2764,6 +2781,14 @@ static void webserver_config_send_body_get(String &page_content)
 		"function zeigen(k,an){"
 		"var r=document.getElementsByClassName(k);"
 		"for(var i=0;i<r.length;i++){r[i].style.display=an?'':'none';}}"
+		// Teile, die zu Sensoren gehoeren, siehe nur_mit_sensor(). Der Messabstand haengt
+		// am DHT22 und wird deshalb mit neu berechnet.
+		"function sensoren(){"
+		"var a=document.querySelectorAll('[data-sensor]');"
+		"for(var i=0;i<a.length;i++){var e=a[i],an=false,k=e.getAttribute('data-sensor').split(' ');"
+		"for(var j=0;j<k.length;j++){var c=$(k[j]);if(c&&c.checked){an=true;}}"
+		"e.style.display=an?'':'none';}"
+		"messAbstand();}"
 		// Der Skriptblock steht vor den Eingabefeldern, deshalb erst nach dem Aufbau
 		// der Seite binden - sonst sind die Elemente noch nicht da und die Anzeige
 		// bleibt leer.
@@ -2772,6 +2797,8 @@ static void webserver_config_send_body_get(String &page_content)
 		"$('sending_intervall_ms').oninput=messAbstand;"
 		"$('averaging_count').oninput=messAbstand;"
 		"var s=$('soil_sensor_counts');if(s){bereiche();s.oninput=bereiche;}"
+		"var b=document.querySelectorAll(\"input[type='checkbox']\");"
+		"for(var i=0;i<b.length;i++){b[i].addEventListener('change',sensoren);}"
 		"});"
 		"</script>");
 
@@ -2799,16 +2826,15 @@ static void webserver_config_send_body_get(String &page_content)
 	// Reiter "Bodenfeuchte": Sensoren, Pumpengrenzen, Kalibrierung und die beiden Bereiche.
 	// Er steht in der Reiterleiste vorn; wo das Panel im Dokument steht, spielt keine Rolle.
 	page_content += tmpl(FPSTR(WEB_DIV_PANEL), String(5));
-	if (second_pump_available())
-	{
-		page_content += F("<p><b>Hinweis:</b> Pumpe Bereich 2 verwendet D7. DHT22 und DS18B20 dürfen nicht aktiviert werden.</p>");
-	}
-	else
-	{
-		page_content += cfg::dht_read
-			? F("<p><b>Hinweis:</b> DHT22 verwendet D7. Pumpe Bereich 2 ist deaktiviert.</p>")
-			: F("<p><b>Hinweis:</b> DS18B20 verwendet D7. Pumpe Bereich 2 ist deaktiviert.</p>");
-	}
+	// D7 teilen sich Pumpe 2, DHT22 und DS18B20. Erwaehnt wird nur ein gewaehlter Sensor.
+	page_content += cfg::dht_read
+		? F("<p data-sensor='dht_read'>")
+		: F("<p data-sensor='dht_read' style='display:none'>");
+	page_content += F("<b>Hinweis:</b> DHT22 verwendet D7. Pumpe Bereich 2 ist deaktiviert.</p>");
+	page_content += cfg::ds18b20_read
+		? F("<p data-sensor='ds18b20_read'>")
+		: F("<p data-sensor='ds18b20_read' style='display:none'>");
+	page_content += F("<b>Hinweis:</b> DS18B20 verwendet D7. Pumpe Bereich 2 ist deaktiviert.</p>");
 	page_content += FPSTR(TABLE_TAG_OPEN);
 	page_content += F("<tr><td title='Sensoren je Bereich als x;y, zusammen höchstens 8. Eine einzelne Zahl gilt für Bereich 1'>Anzahl Sensoren Bereich 1;Bereich 2:&nbsp;</td><td style='width:4em'><input type='text' name='soil_sensor_counts' id='soil_sensor_counts' placeholder='x;y' style='width:4em;box-sizing:border-box' value='");
 	page_content += String(cfg::soil_zone_1_sensor_count) + F(";") + String(cfg::soil_zone_2_sensor_count);
@@ -2879,9 +2905,22 @@ static void webserver_config_send_body_get(String &page_content)
 
 	add_form_checkbox_sensor(Config_dnms_read, FPSTR(INTL_DNMS));
 	page_content += FPSTR(TABLE_TAG_OPEN);
-	add_form_input(page_content, Config_dnms_correction, FPSTR(INTL_DNMS_CORRECTION), LEN_DNMS_CORRECTION - 1);
-	add_form_input(page_content, Config_temp_correction, FPSTR(INTL_TEMP_CORRECTION), LEN_TEMP_CORRECTION - 1);
-	add_form_input(page_content, Config_height_above_sealevel, FPSTR(INTL_HEIGHT_ABOVE_SEALEVEL), LEN_HEIGHT_ABOVE_SEALEVEL - 1);
+	{
+		// Die Temperaturkorrektur gilt fuer DHT22, BMP/BME280 und DS18B20, die Hoehe fuer
+		// den Luftdruck auf Meereshoehe von BMP180 und BMP/BME280.
+		String z;
+		add_form_input(z, Config_dnms_correction, FPSTR(INTL_DNMS_CORRECTION), LEN_DNMS_CORRECTION - 1);
+		nur_mit_sensor(z, F("dnms_read"), cfg::dnms_read);
+		page_content += z;
+		z = emptyString;
+		add_form_input(z, Config_temp_correction, FPSTR(INTL_TEMP_CORRECTION), LEN_TEMP_CORRECTION - 1);
+		nur_mit_sensor(z, F("dht_read bmx280_read ds18b20_read"), cfg::dht_read || cfg::bmx280_read || cfg::ds18b20_read);
+		page_content += z;
+		z = emptyString;
+		add_form_input(z, Config_height_above_sealevel, FPSTR(INTL_HEIGHT_ABOVE_SEALEVEL), LEN_HEIGHT_ABOVE_SEALEVEL - 1);
+		nur_mit_sensor(z, F("bmp_read bmx280_read"), cfg::bmp_read || cfg::bmx280_read);
+		page_content += z;
+	}
 	page_content += FPSTR(TABLE_TAG_CLOSE_BR);
 
 	page_content += FPSTR(WEB_BR_LF_B);
@@ -2891,7 +2930,9 @@ static void webserver_config_send_body_get(String &page_content)
 	add_form_checkbox_sensor(Config_ds18b20_read, FPSTR(INTL_DS18B20));
 	add_form_checkbox_sensor(Config_pms_read, FPSTR(INTL_PMS));
 	add_form_checkbox_sensor(Config_npm_read, FPSTR(INTL_NPM));
+	page_content += cfg::npm_read ? F("<span data-sensor='npm_read'>") : F("<span data-sensor='npm_read' style='display:none'>");
 	add_form_checkbox_sensor(Config_npm_fulltime, FPSTR(INTL_NPM_FULLTIME));
+	page_content += F("</span>");
 	add_form_checkbox_sensor(Config_ips_read, FPSTR(INTL_IPS));
 	add_form_checkbox_sensor(Config_bmp_read, FPSTR(INTL_BMP180));
 	add_form_checkbox(Config_gps_read, FPSTR(INTL_NEO6M));
@@ -2919,16 +2960,32 @@ static void webserver_config_send_body_get(String &page_content)
 
 	page_content += FPSTR(TABLE_TAG_OPEN);
 	add_form_input(page_content, Config_senseboxid, F("senseBox&nbsp;ID"), LEN_SENSEBOXID - 1);
-	add_form_input(page_content, Config_sensemap_id_sds_p1, F("SDS011 PM10 Sensor-ID"), LEN_SENSEMAP_ID - 1);
-	add_form_input(page_content, Config_sensemap_id_sds_p2, F("SDS011 PM2.5 Sensor-ID"), LEN_SENSEMAP_ID - 1);
-	add_form_input(page_content, Config_sensemap_id_temperature, F("DHT22 Temp. Sensor-ID"), LEN_SENSEMAP_ID - 1);
-	add_form_input(page_content, Config_sensemap_id_humidity, F("DHT22 Feuchte Sensor-ID"), LEN_SENSEMAP_ID - 1);
-	add_form_input(page_content, Config_sensemap_id_bme280_temperature, F("BME280 Temp. Sensor-ID"), LEN_SENSEMAP_ID - 1);
-	add_form_input(page_content, Config_sensemap_id_bme280_humidity, F("BME280 Feuchte Sensor-ID"), LEN_SENSEMAP_ID - 1);
-	add_form_input(page_content, Config_sensemap_id_bme280_pressure, F("BME280 Druck Sensor-ID"), LEN_SENSEMAP_ID - 1);
-	add_form_input(page_content, Config_sensemap_id_soil_humidity, F("Bodenfeuchte Sensor-ID"), LEN_SENSEMAP_ID - 1);
-	add_form_input(page_content, Config_sensemap_id_pump_state, F("Pumpenstatus Sensor-ID"), LEN_SENSEMAP_ID - 1);
-	add_form_input(page_content, Config_sensemap_id_outdoor_humidity, F("Außenluftfeuchte Sensor-ID"), LEN_SENSEMAP_ID - 1);
+	{
+		// Die Sensor-IDs nur fuer gewaehlte Sensoren. Die Aussenluftfeuchte stammt vom
+		// BME280, Bodenfeuchte und Pumpenstatus gibt es nur mit Bodensensor.
+		String z;
+		add_form_input(z, Config_sensemap_id_sds_p1, F("SDS011 PM10 Sensor-ID"), LEN_SENSEMAP_ID - 1);
+		add_form_input(z, Config_sensemap_id_sds_p2, F("SDS011 PM2.5 Sensor-ID"), LEN_SENSEMAP_ID - 1);
+		nur_mit_sensor(z, F("sds_read"), cfg::sds_read);
+		page_content += z;
+		z = emptyString;
+		add_form_input(z, Config_sensemap_id_temperature, F("DHT22 Temp. Sensor-ID"), LEN_SENSEMAP_ID - 1);
+		add_form_input(z, Config_sensemap_id_humidity, F("DHT22 Feuchte Sensor-ID"), LEN_SENSEMAP_ID - 1);
+		nur_mit_sensor(z, F("dht_read"), cfg::dht_read);
+		page_content += z;
+		z = emptyString;
+		add_form_input(z, Config_sensemap_id_bme280_temperature, F("BME280 Temp. Sensor-ID"), LEN_SENSEMAP_ID - 1);
+		add_form_input(z, Config_sensemap_id_bme280_humidity, F("BME280 Feuchte Sensor-ID"), LEN_SENSEMAP_ID - 1);
+		add_form_input(z, Config_sensemap_id_bme280_pressure, F("BME280 Druck Sensor-ID"), LEN_SENSEMAP_ID - 1);
+		add_form_input(z, Config_sensemap_id_outdoor_humidity, F("Außenluftfeuchte Sensor-ID"), LEN_SENSEMAP_ID - 1);
+		nur_mit_sensor(z, F("bmx280_read"), cfg::bmx280_read);
+		page_content += z;
+		z = emptyString;
+		add_form_input(z, Config_sensemap_id_soil_humidity, F("Bodenfeuchte Sensor-ID"), LEN_SENSEMAP_ID - 1);
+		add_form_input(z, Config_sensemap_id_pump_state, F("Pumpenstatus Sensor-ID"), LEN_SENSEMAP_ID - 1);
+		nur_mit_sensor(z, F("soil_read"), cfg::soil_read);
+		page_content += z;
+	}
 
 	server.sendContent(page_content);
 	page_content = FPSTR(TABLE_TAG_CLOSE_BR);
