@@ -167,7 +167,7 @@ namespace cfg
 	unsigned pump_auto_max_minutes_24h = 30; // Tagesbudget je Pumpe in Minuten
 	unsigned pump_manual_max_minutes = 15;   // Zwangsabschaltung im Handbetrieb
 	unsigned pump_dry_run_minutes = 5;       // Pumpenlaufzeit ohne Feuchteanstieg bis zur Sperre
-	unsigned pump_effect_min_percent = 3;    // geforderter Feuchteanstieg je Bewaesserungslauf
+	unsigned pump_effect_min_percent = 3;    // minimaler Feuchteanstieg je Bewaesserungslauf
 	char ota_password[LEN_CFG_PASSWORD]; // WLAN OTA update disabled (ArduinoOTA.begin() not called) while empty
 	bool powersave;
 
@@ -2413,7 +2413,7 @@ static void webserver_config_send_body_get(String &page_content)
 
 	page_content += FPSTR(TABLE_TAG_OPEN);
 	page_content += form_select_lang();
-	add_form_input(page_content, Config_ota_password, F("WLAN-Firmware-Update Passwort (leer = deaktiviert)"), LEN_CFG_PASSWORD - 1);
+	add_form_input(page_content, Config_ota_password, F("Passwort für Firmware-Update per WLAN (leer = deaktiviert)"), LEN_CFG_PASSWORD - 1);
 	page_content += FPSTR(TABLE_TAG_CLOSE_BR);
 
 	server.sendContent(page_content);
@@ -2476,7 +2476,7 @@ static void webserver_config_send_body_get(String &page_content)
 	}
 	add_form_input(page_content, Config_debug, FPSTR(INTL_DEBUG_LEVEL), 4);
 	add_form_input(page_content, Config_sending_intervall_ms, FPSTR(INTL_MEASUREMENT_INTERVAL), 4);
-	add_form_input(page_content, Config_averaging_count, F("Mittelungen"), 4);
+	add_form_input(page_content, Config_averaging_count, F("Messungen je Sendeintervall"), 4);
 	// Der Abstand ergibt sich aus beiden Feldern und ist zugleich die Reaktionszeit der
 	// Pumpensteuerung. Er wird unten per Skript mitgerechnet, damit beim Eintragen
 	// sofort sichtbar ist, was die Eingabe bedeutet.
@@ -2486,14 +2486,14 @@ static void webserver_config_send_body_get(String &page_content)
 	page_content += F("<tr><td title='Format x;y oder 0 bis 8; insgesamt maximal 8'>Anzahl Sensoren Bereich 1;Bereich 2:&nbsp;</td><td style='width:4em'><input type='text' name='soil_sensor_counts' id='soil_sensor_counts' placeholder='x;y' style='width:4em;box-sizing:border-box' value='");
 	page_content += String(cfg::soil_zone_1_sensor_count) + F(";") + String(cfg::soil_zone_2_sensor_count);
 	page_content += F("' maxlength='4'/></td></tr>");
-	add_form_input(page_content, Config_pump_auto_max_minutes, F("max. autom. Pumpenlaufzeit (Min./Std.)"), 4);
-	add_form_input(page_content, Config_pump_auto_burst_minutes, F("max. kont. Bewässerungsdauer (Min.)"), 4);
+	add_form_input(page_content, Config_pump_auto_max_minutes, F("max. Pumpenlaufzeit Automatik (Min. je Stunde)"), 4);
+	add_form_input(page_content, Config_pump_auto_burst_minutes, F("max. Laufzeit am Stück (Min.)"), 4);
 	add_form_input(page_content, Config_pump_auto_soak_minutes, F("Sickerpause nach Bewässerung (Min.)"), 4);
 	// [ZISTERNE-KRITISCH] Zusaetzliche Obergrenzen, jeweils 0 = abgeschaltet.
-	add_form_input(page_content, Config_pump_auto_max_minutes_24h, F("max. Pumpenlaufzeit (Min./24 h, 0=aus)"), 4);
-	add_form_input(page_content, Config_pump_manual_max_minutes, F("max. Dauer Handbetrieb (Min., 0=aus)"), 4);
-	add_form_input(page_content, Config_pump_dry_run_minutes, F("Trockenlaufsperre nach (Min. ohne Feuchteanstieg, 0=aus)"), 4);
-	add_form_input(page_content, Config_pump_effect_min_percent, F("geforderter Feuchteanstieg je Lauf (%)"), 4);
+	add_form_input(page_content, Config_pump_auto_max_minutes_24h, F("max. Pumpenlaufzeit Automatik (Min. je 24 h, 0=unbegrenzt)"), 4);
+	add_form_input(page_content, Config_pump_manual_max_minutes, F("max. Dauer Handbetrieb (Min., 0=unbegrenzt)"), 4);
+	add_form_input(page_content, Config_pump_dry_run_minutes, F("Trockenlaufsperre nach (Min. ohne Feuchteanstieg, 0=keine Sperre)"), 4);
+	add_form_input(page_content, Config_pump_effect_min_percent, F("minimaler Feuchteanstieg je Lauf (%)"), 4);
 	add_form_input(page_content, Config_pump_manual, F("Pumpe Bereich 1 (0=aus, 1=an, 2=auto)"), 4);
 	page_content.replace(F("Pumpe Bereich 1 (0=aus, 1=an, 2=auto):&nbsp;</td>"),
 		F("<b>Pumpe Bereich 1 (0=aus, 1=an, 2=auto)</b>:&nbsp;</td>"));
@@ -2502,8 +2502,8 @@ static void webserver_config_send_body_get(String &page_content)
 	add_form_input(page_content, Config_pump_2_manual, F("Pumpe Bereich 2 (0=aus, 1=an, 2=auto)"), 4);
 	page_content.replace(F("Pumpe Bereich 2 (0=aus, 1=an, 2=auto):&nbsp;</td>"),
 		F("<b>Pumpe Bereich 2 (0=aus, 1=an, 2=auto)</b>:&nbsp;</td>"));
-	add_form_input(page_content, Config_soil_zone_2_low_percentage, F("Bodenfeuchte Ber.2 niedrig (%)"), 4);
-	add_form_input(page_content, Config_soil_zone_2_high_percentage, F("Bodenfeuchte Ber.2 hoch (%)"), 4);
+	add_form_input(page_content, Config_soil_zone_2_low_percentage, F("Bodenfeuchte Bereich 2: Pumpe an unter (%)"), 4);
+	add_form_input(page_content, Config_soil_zone_2_high_percentage, F("Bodenfeuchte Bereich 2: Pumpe aus über (%)"), 4);
 	add_form_input(page_content, Config_soil_dry_raw_value, FPSTR(INTL_SOIL_DRY_RAW_VALUE), 4);
 	add_form_input(page_content, Config_soil_wet_raw_value, FPSTR(INTL_SOIL_WET_RAW_VALUE), 4);
 	page_content += FPSTR(TABLE_TAG_CLOSE_BR);

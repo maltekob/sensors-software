@@ -11,8 +11,8 @@
 #define INTL_LANG "DE"
 #define INTL_PM_SENSOR "Feinstaubsensor"
 const char INTL_CONFIGURATION[] PROGMEM = "Konfiguration";
-#define INTL_WIFI_SETTINGS "WLAN Daten"
-#define INTL_WIFI_NETWORKS "Lade WLAN Netzwerke ..."
+#define INTL_WIFI_SETTINGS "WLAN-Daten"
+#define INTL_WIFI_NETWORKS "WLAN-Netze werden geladen ..."
 #define INTL_LANGUAGE "Sprache"
 const char INTL_NO_NETWORKS[] PROGMEM =  "Keine Netzwerke gefunden";
 const char INTL_NETWORKS_FOUND[] PROGMEM = "Netzwerke gefunden: ";
@@ -37,19 +37,19 @@ const char INTL_SHT3X[] PROGMEM = "SHT3X ({t}, {h})";
 const char INTL_SCD30[] PROGMEM = "SCD30 ({t}, {h}, CO₂)";
 const char INTL_DS18B20[] PROGMEM = "DS18B20 ({t})";
 const char INTL_DNMS[] PROGMEM = "DNMS ({l_a})";
-const char INTL_DNMS_CORRECTION[] PROGMEM = "Korrekturwert&nbsp;in&nbsp;dB(A)";
-const char INTL_TEMP_CORRECTION[] PROGMEM = "Korrekturwert in °C";
+const char INTL_DNMS_CORRECTION[] PROGMEM = "Pegelkorrektur&nbsp;DNMS&nbsp;in&nbsp;dB(A)";
+const char INTL_TEMP_CORRECTION[] PROGMEM = "Temperaturkorrektur in °C";
 const char INTL_HEIGHT_ABOVE_SEALEVEL[] PROGMEM = "Höhe über Meeresspiegel (m)";
 const char INTL_PRESSURE_AT_SEALEVEL[] PROGMEM = "Luftdruck auf Meereshöhe";
 const char INTL_NEO6M[] PROGMEM = "GPS (NEO 6M)";
-const char INTL_BASICAUTH[] PROGMEM = "BasicAuth aktivieren";
+const char INTL_BASICAUTH[] PROGMEM = "Anmeldung (BasicAuth) aktivieren";
 #define INTL_REPORT_ISSUE "Ein Problem melden"
 
-const char INTL_FS_WIFI_DESCRIPTION[] PROGMEM = "Sensor WLAN Name im Konfigurationsmodus";
+const char INTL_FS_WIFI_DESCRIPTION[] PROGMEM = "WLAN-Name des Sensors im Konfigurationsmodus";
 const char INTL_FS_WIFI_NAME[] PROGMEM = "Name";
 const char INTL_MORE_SETTINGS[] PROGMEM = "Weitere Einstellungen";
-const char INTL_AUTO_UPDATE[] PROGMEM = "Auto Update";
-const char INTL_USE_BETA[] PROGMEM = "Lade Beta Versionen";
+const char INTL_AUTO_UPDATE[] PROGMEM = "Automatisches Firmware-Update";
+const char INTL_USE_BETA[] PROGMEM = "Beta-Versionen verwenden";
 const char INTL_DISPLAY[] PROGMEM = "OLED SSD1306";
 const char INTL_SH1106[] PROGMEM = "OLED SH1106";
 const char INTL_FLIP_DISPLAY[] PROGMEM = "OLED Display um 180° drehen";
@@ -57,22 +57,22 @@ const char INTL_LCD1602_27[] PROGMEM = "LCD 1602 (I2C: 0x27)";
 const char INTL_LCD1602_3F[] PROGMEM = "LCD 1602 (I2C: 0x3F)";
 const char INTL_LCD2004_27[] PROGMEM = "LCD 2004 (I2C: 0x27)";
 const char INTL_LCD2004_3F[] PROGMEM = "LCD 2004 (I2C: 0x3F)";
-const char INTL_DISPLAY_WIFI_INFO[] PROGMEM = "Zeige WiFi Info";
-const char INTL_DISPLAY_DEVICE_INFO[] PROGMEM = "Zeige Geräteinfo";
+const char INTL_DISPLAY_WIFI_INFO[] PROGMEM = "WLAN-Info anzeigen";
+const char INTL_DISPLAY_DEVICE_INFO[] PROGMEM = "Geräteinfo anzeigen";
 
-#define INTL_STATIC_IP_TEXT "Konfiguration statische IP Adresse (alle Felder müssen ausgefüllt sein)"
+#define INTL_STATIC_IP_TEXT "Statische IP-Adresse (alle Felder müssen ausgefüllt sein)"
 const char INTL_STATIC_IP[] PROGMEM = "IP-Adresse";
-const char INTL_STATIC_SUBNET[] PROGMEM = "Subnet";
+const char INTL_STATIC_SUBNET[] PROGMEM = "Subnetzmaske";
 const char INTL_STATIC_GATEWAY[] PROGMEM = "Gateway";
-const char INTL_STATIC_DNS[] PROGMEM = "DNS Server";
+const char INTL_STATIC_DNS[] PROGMEM = "DNS-Server";
 
-const char INTL_DEBUG_LEVEL[] PROGMEM = "Debug&nbsp;Level";
-const char INTL_MEASUREMENT_INTERVAL[] PROGMEM = "Messintervall&nbsp;(s)";
-const char INTL_DURATION_ROUTER_MODE[] PROGMEM = "Dauer&nbsp;Routermodus&nbsp;(s)";
-const char INTL_SOIL_LOW[] PROGMEM = "Bodenfeuchte&nbsp;Ber.1&nbsp;niedrig&nbsp;(%)";
-const char INTL_SOIL_HIGH[] PROGMEM = "Bodenfeuchte&nbsp;Ber.1&nbsp;hoch&nbsp;(%)";
-const char INTL_SOIL_DRY_RAW_VALUE[] PROGMEM = "Boden trocken Maxwert (default 500)";
-const char INTL_SOIL_WET_RAW_VALUE[] PROGMEM = "Boden feucht Minwert (default 200)";
+const char INTL_DEBUG_LEVEL[] PROGMEM = "Debug-Level";
+const char INTL_MEASUREMENT_INTERVAL[] PROGMEM = "Sendeintervall&nbsp;(s)";
+const char INTL_DURATION_ROUTER_MODE[] PROGMEM = "Dauer&nbsp;Konfigurationsmodus&nbsp;(s)";
+const char INTL_SOIL_LOW[] PROGMEM = "Bodenfeuchte Bereich 1: Pumpe an unter (%)";
+const char INTL_SOIL_HIGH[] PROGMEM = "Bodenfeuchte Bereich 1: Pumpe aus über (%)";
+const char INTL_SOIL_DRY_RAW_VALUE[] PROGMEM = "Rohwert für 0 % Bodenfeuchte (trocken, Vorgabe 500)";
+const char INTL_SOIL_WET_RAW_VALUE[] PROGMEM = "Rohwert für 100 % Bodenfeuchte (nass, Vorgabe 200)";
 const char INTL_POWERSAVE[] PROGMEM = "Energiesparen";
 const char INTL_MORE_APIS[] PROGMEM = "Weitere APIs";
 const char INTL_SEND_TO_OWN_API[] PROGMEM = "An eigene API senden";
