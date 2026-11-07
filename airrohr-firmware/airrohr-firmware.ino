@@ -2299,7 +2299,9 @@ static void add_form_input(String &page_content, const ConfigShapeId cfgid, cons
 	long bereich_min, bereich_max;
 	if (eingabe_bereich(cfgid, bereich_min, bereich_max))
 	{
-		s.replace("{b}", String(F(" data-min='")) + String(bereich_min) + F("' data-max='") + String(bereich_max) + F("'"));
+		const String bereich = String(F(" data-min='")) + String(bereich_min) + F("' data-max='") + String(bereich_max) +
+			F("' min='") + String(bereich_min) + F("' max='") + String(bereich_max) + F("'");
+		s.replace("{b}", bereich);
 	}
 	else
 	{
@@ -3091,30 +3093,46 @@ static void webserver_config_send_body_get(String &page_content)
 					  "function zeige(t,art,ms){clearTimeout(uhr);m.innerHTML=t;"
 					  "m.style.background=art=='ok'?'#2a9':art=='warn'?'#d80':'#b33';m.style.opacity=1;"
 					  "if(ms){uhr=setTimeout(function(){m.style.opacity=0;},ms);}}"
-					  "function titel(e){var td=e.parentNode&&e.parentNode.previousElementSibling;"
-					  "return td?td.textContent.replace(/:\\s*$/,'').trim():e.name;}"
-					  "function markiere(e,art,t){var s=null,td=e.parentNode&&e.parentNode.previousElementSibling;e.classList.add(art);"
-					  "if(td){s=document.createElement('span');s.className='feldhinweis '+art;s.textContent=t;td.appendChild(s);}"
-					  "var weg=function(){e.classList.remove(art);if(s&&s.parentNode){s.parentNode.removeChild(s);}e.removeEventListener('input',weg);};"
-					  "e.addEventListener('input',weg);}"
-					  "function aufraeumen(){var a=f.querySelectorAll('.feldhinweis');for(var i=a.length-1;i>=0;i--){a[i].parentNode.removeChild(a[i]);}"
-					  "a=f.querySelectorAll('input.fehl,input.korr');for(var i=0;i<a.length;i++){a[i].classList.remove('fehl');a[i].classList.remove('korr');}}"
-					  "function pruefe(){var fehler=[],z=f.querySelectorAll('input[data-min]');"
-					  "for(var i=0;i<z.length;i++){var e=z[i],v=e.value.trim(),n=Number(v),lo=Number(e.dataset.min),hi=Number(e.dataset.max);"
-					  "if(v===''||!isFinite(n)||Math.floor(n)!==n||n<lo||n>hi){var t='zulässig: '+lo+' bis '+hi;fehler.push(titel(e)+' ('+t+')');markiere(e,'fehl',t);}}"
-					  "var paar=function(a,b,t){var x=f.querySelector(\"input[name='\"+a+\"']\"),y=f.querySelector(\"input[name='\"+b+\"']\");"
-					  "if(x&&y&&!x.classList.contains('fehl')&&!y.classList.contains('fehl')&&Number(x.value)>Number(y.value)){"
-					  "fehler.push(titel(x)+' / '+titel(y)+' ('+t+')');markiere(x,'fehl',t);markiere(y,'fehl',t);}};"
-					  "paar('soil_low_percentage','soil_high_percentage','die Einschaltschwelle muss unter der Ausschaltschwelle liegen');"
-					  "paar('soil_zone_2_low_percentage','soil_zone_2_high_percentage','die Einschaltschwelle muss unter der Ausschaltschwelle liegen');"
-					  "paar('soil_wet_raw_value','soil_dry_raw_value','der Rohwert für 100 % muss unter dem für 0 % liegen');"
-					  "var w=f.querySelector(\"input[name='soil_wet_raw_value']\"),d=f.querySelector(\"input[name='soil_dry_raw_value']\");"
-					  "if(w&&d&&!w.classList.contains('fehl')&&Number(w.value)==Number(d.value)){var t='die Rohwerte müssen verschieden sein';"
-					  "fehler.push(titel(w)+' / '+titel(d)+' ('+t+')');markiere(w,'fehl',t);markiere(d,'fehl',t);}"
+					  "function titel(e){var td=e.parentNode&&e.parentNode.previousElementSibling,t='';"
+					  "if(!td){return e.name;}"
+					  "for(var i=0;i<td.childNodes.length;i++){var n=td.childNodes[i];"
+					  "if(!(n.classList&&n.classList.contains('feldhinweis'))){t+=n.textContent;}}"
+					  "return t.replace(/:\\s*$/,'').trim();}"
+					  "function entmarke(e){e.classList.remove('fehl');e.classList.remove('korr');"
+					  "if(e._h&&e._h.parentNode){e._h.parentNode.removeChild(e._h);}e._h=null;}"
+					  "function markiere(e,art,t){entmarke(e);e.classList.add(art);var td=e.parentNode&&e.parentNode.previousElementSibling;"
+					  "if(td){var s=document.createElement('span');s.className='feldhinweis '+art;s.textContent=t;td.appendChild(s);e._h=s;}}"
+					  "function aufraeumen(nurFehler){var a=f.querySelectorAll(nurFehler?'input.fehl':'input.fehl,input.korr');"
+					  "for(var i=0;i<a.length;i++){entmarke(a[i]);}}"
+					  // Beim Tippen (tippen=true) bleibt offen, was durch Weitertippen noch gueltig
+					  // werden kann: ein leeres Feld und ein Wert unter dem Minimum (1 auf dem Weg
+					  // zu 15). Minuszeichen, negative Werte, Werte ueber dem Maximum und Buchstaben
+					  // gelten sofort als Fehler; den Rest prueft das Verlassen des Felds.
+					  "function feldFehler(e,tippen){var v=e.value.trim(),n=Number(v),lo=Number(e.dataset.min),hi=Number(e.dataset.max),t='zulässig: '+lo+' bis '+hi;"
+					  "if(e.validity&&e.validity.badInput){return t;}"
+					  "if(v===''){return tippen?'':t;}"
+					  "if(!isFinite(n)||Math.floor(n)!==n||n>hi||(n<0&&lo>=0)){return t;}"
+					  "if(n<lo){return tippen?'':t;}"
+					  "return '';}"
+					  "function pruefe(tippen){var fehler=[],z=f.querySelectorAll('input[data-min]');"
+					  "for(var i=0;i<z.length;i++){var e=z[i],t=feldFehler(e,tippen);if(t){fehler.push(titel(e)+' ('+t+')');markiere(e,'fehl',t);}}"
+					  "var paar=function(a,b,t,gleich){var x=f.querySelector(\"input[name='\"+a+\"']\"),y=f.querySelector(\"input[name='\"+b+\"']\");"
+					  "if(!x||!y||x.classList.contains('fehl')||y.classList.contains('fehl')||x.value.trim()===''||y.value.trim()===''){return;}"
+					  "var nx=Number(x.value),ny=Number(y.value);"
+					  "if(nx>ny||(gleich&&nx==ny)){fehler.push(titel(x)+' / '+titel(y)+' ('+t+')');markiere(x,'fehl',t);markiere(y,'fehl',t);}};"
+					  "paar('soil_low_percentage','soil_high_percentage','die Einschaltschwelle muss unter der Ausschaltschwelle liegen',false);"
+					  "paar('soil_zone_2_low_percentage','soil_zone_2_high_percentage','die Einschaltschwelle muss unter der Ausschaltschwelle liegen',false);"
+					  "paar('soil_wet_raw_value','soil_dry_raw_value','der Rohwert für 100 % muss unter dem für 0 % liegen',true);"
 					  "var c=f.querySelector(\"input[name='soil_sensor_counts']\");"
-					  "if(c){var mm=/^\\s*(\\d+)\\s*(?:;\\s*(\\d+)\\s*)?$/.exec(c.value);"
-					  "if(!mm||Number(mm[1])+Number(mm[2]||0)>8){var t='Format x;y, zusammen höchstens 8';fehler.push(titel(c)+' ('+t+')');markiere(c,'fehl',t);}}"
+					  "if(c){var mm=/^\\s*(\\d+)\\s*(?:;\\s*(\\d+)\\s*)?$/.exec(c.value),offen=tippen&&/^\\s*\\d*\\s*;?\\s*$/.test(c.value);"
+					  "if((!mm&&!offen)||(mm&&Number(mm[1])+Number(mm[2]||0)>8)){var t='Format x;y, zusammen höchstens 8';"
+					  "fehler.push(titel(c)+' ('+t+')');markiere(c,'fehl',t);}}"
 					  "return fehler;}"
+					  // Waehrend der Eingabe: Fehlermarken neu bilden; eine Korrekturmarke der
+					  // Firmware verschwindet, sobald das Feld bearbeitet wird.
+					  "f.addEventListener('input',function(ev){var e=ev.target;"
+					  "if(e&&e.classList&&e.classList.contains('korr')){entmarke(e);}aufraeumen(true);pruefe(true);});"
+					  "f.addEventListener('change',function(){aufraeumen(true);pruefe(false);});"
 					  "function warte(){var t0=Date.now();"
 					  "var v=function(){var c=window.AbortController?new AbortController():null,z=setTimeout(function(){if(c){c.abort();}},3000);"
 					  "fetch('/values?nur_werte=1',{cache:'no-store',signal:c?c.signal:undefined})"
@@ -3146,7 +3164,7 @@ static void webserver_config_send_body_get(String &page_content)
 					  "if(typeof messAbstand=='function'){messAbstand();}})"
 					  ".catch(function(){zeige('<p>Keine Antwort vom Gerät. Die Werte wurden womöglich nicht übernommen.</p>','fehler',6000);});}"
 					  "f.addEventListener('submit',function(ev){"
-					  "aufraeumen();var fehler=pruefe();"
+					  "aufraeumen(false);var fehler=pruefe(false);"
 					  "if(fehler.length){ev.preventDefault();zeige('<p>Nicht übernommen. Bitte prüfen:</p><p>'+fehler.map(esc).join('<br>')+'</p>','fehler',6000);return;}"
 					  "if(!bestaetigt&&geaendert()){ev.preventDefault();m.style.opacity=0;h.hidden=false;return;}"
 					  "if(ajax){ev.preventDefault();bestaetigt=false;senden();}});"
