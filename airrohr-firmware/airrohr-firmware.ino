@@ -1983,6 +1983,58 @@ static float aussenfeuchte(bool &korrigiert)
 	return rh;
 }
 
+// Stand der zuletzt abgeschlossenen Periode, nur fuer die Werteseite. Zu Beginn jeder
+// Periode leeren reset_averages() und reset_soil_cycle() die laufenden Mittel. Bis zur
+// ersten Messung der neuen Periode - einen Rundenabstand lang - stand auf der Seite
+// deshalb nur "-" bzw. "noch keine Messung". Bis dahin zeigt sie nun diesen Stand
+// weiter an, mit dem n, auf dem er beruht. Datensatz, Server und Pumpensteuerung lesen
+// davon nichts, sie bleiben bei der laufenden Periode.
+struct MittelStand
+{
+	uint8_t n;
+	float einzel_T, einzel_P, einzel_H;
+	float mittel_T, mittel_P, mittel_H;
+
+	// Laufender Stand. Als Element der Struktur und nicht als freie Funktion: Beim
+	// Umsetzen der .ino setzt PlatformIO die Prototypen freier Funktionen an den
+	// Dateianfang, also vor diese Struktur, und der Rueckgabetyp waere dort unbekannt.
+	static MittelStand laufend_bmx280()
+	{
+		return {avg_n_BMX280, single_BMX280_T, single_BMX280_P, single_BME280_H,
+			last_value_BMX280_T, last_value_BMX280_P, last_value_BME280_H};
+	}
+	// Der DHT22 misst keinen Druck.
+	static MittelStand laufend_dht22()
+	{
+		return {avg_n_DHT, single_DHT_T, -1.0f, single_DHT_H,
+			last_value_DHT_T, -1.0f, last_value_DHT_H};
+	}
+};
+MittelStand vorperiode_BMX280 = {0, -128.0f, -1.0f, -1.0f, -128.0f, -1.0f, -1.0f};
+MittelStand vorperiode_DHT = {0, -128.0f, -1.0f, -1.0f, -128.0f, -1.0f, -1.0f};
+float vorperiode_aussenfeuchte = -1.0f;
+bool vorperiode_aussenfeuchte_korrigiert = false;
+uint8_t vorzyklus_soil_pos[MAX_SOIL_SENSOR_COUNT] = {};
+uint8_t vorzyklus_soil_gueltig[MAX_SOIL_SENSOR_COUNT] = {};
+float vorzyklus_soil_mittel[MAX_SOIL_SENSOR_COUNT] = {};
+float vorzyklus_soil_streuung[MAX_SOIL_SENSOR_COUNT] = {};
+
+// Unmittelbar vor reset_averages() und reset_soil_cycle() aufzurufen. Endete eine
+// Periode ohne gelungene Messung, wird n=0 festgehalten und die Seite zeigt wie bisher
+// "-". Alte Werte bleiben also hoechstens eine Periode lang stehen.
+static void vorperiode_merken()
+{
+	vorperiode_BMX280 = MittelStand::laufend_bmx280();
+	vorperiode_DHT = MittelStand::laufend_dht22();
+	vorperiode_aussenfeuchte = aussenfeuchte(vorperiode_aussenfeuchte_korrigiert);
+	for (uint8_t i = 0; i < MAX_SOIL_SENSOR_COUNT; ++i)
+	{
+		vorzyklus_soil_pos[i] = soil_cycle_pos[i];
+		vorzyklus_soil_gueltig[i] = soil_history_count[i];
+		soil_history_stats(i, vorzyklus_soil_mittel[i], vorzyklus_soil_streuung[i]);
+	}
+}
+
 /*****************************************************************
  * dew point helper function                                     *
  *****************************************************************/
@@ -3360,8 +3412,16 @@ static void webserver_values()
 			// Zyklus voll, die naechste Messung beginnt wieder bei 1.
 			// Die Klammer bleibt zunaechst offen: Weicht die Zahl der gueltigen Werte vom
 			// Zyklusstand ab, wird sie unten ergaenzt.
+			// Bis zur ersten Messung des neuen Zyklus gilt der Stand des vorigen, siehe
+			// vorperiode_merken(). Einzelwert, Rohwert und Bereichspruefung brauchen keine
+			// Kopie: Sie stammen von der letzten Messung und werden nicht geleert.
+			const bool zyklus_laufend = soil_cycle_pos[sensor_index] > 0;
+			const uint8_t zyklus_pos =
+				zyklus_laufend ? soil_cycle_pos[sensor_index] : vorzyklus_soil_pos[sensor_index];
+			const uint8_t zyklus_gueltig =
+				zyklus_laufend ? soil_history_count[sensor_index] : vorzyklus_soil_gueltig[sensor_index];
 			String param_name = String(F("Bodenfeuchte (n="));
-			param_name += String(soil_cycle_pos[sensor_index]);
+			param_name += String(zyklus_pos);
 			param_name += F("/");
 			param_name += String(averaging_count());
 			if (soil_raw_value_out_of_range[sensor_index])
@@ -3383,7 +3443,7 @@ static void webserver_values()
 			// Am Zyklusstand erkannt, nicht an der Zahl gueltiger Werte: Ein Sensor, dessen
 			// Messungen saemtlich verworfen wurden, hat durchaus gemessen - der Fall ist
 			// oben bereits abgehandelt.
-			if (soil_cycle_pos[sensor_index] == 0)
+			if (zyklus_pos == 0)
 			{
 				add_table_row_from_value(page_content, sensor_name, param_name + F(")"),
 					F("noch keine Messung"), emptyString);
@@ -3392,15 +3452,23 @@ static void webserver_values()
 			// Wurden im laufenden Zyklus Messungen verworfen, beruhen Mittelwert und
 			// Streuung auf weniger Werten, als n nennt. Ohne diesen Zusatz laese sich
 			// n=6/6 als Mittel aus sechs Messungen - es waeren aber weniger.
-			if (soil_history_count[sensor_index] < soil_cycle_pos[sensor_index])
+			if (zyklus_gueltig < zyklus_pos)
 			{
 				param_name += F(", ");
-				param_name += String(soil_history_count[sensor_index]);
+				param_name += String(zyklus_gueltig);
 				param_name += F(" gültig");
 			}
 			param_name += F(")");
 			float mean, stddev;
-			soil_history_stats(sensor_index, mean, stddev);
+			if (zyklus_laufend)
+			{
+				soil_history_stats(sensor_index, mean, stddev);
+			}
+			else
+			{
+				mean = vorzyklus_soil_mittel[sensor_index];
+				stddev = vorzyklus_soil_streuung[sensor_index];
+			}
 			// Das Prozentzeichen gehoert hinter die Klammer, denn es gilt fuer Messwert,
 			// Mittel und Streuung gleichermassen - nicht fuer den ADC-Rohwert. Der steht
 			// deshalb abgesetzt dahinter in eckigen Klammern.
@@ -3410,7 +3478,7 @@ static void webserver_values()
 			// Aus einer einzelnen Messung laesst sich keine Streuung bilden - sie waere
 			// per Konstruktion 0,0 und taeuschte eine Genauigkeit vor, die nicht belegt
 			// ist. Sie erscheint deshalb erst ab der zweiten Messung des Blocks.
-			if (soil_history_count[sensor_index] >= 2)
+			if (zyklus_gueltig >= 2)
 			{
 				soil_text += F(" &plusmn; ");
 				soil_text += String(stddev, 1);
@@ -3453,10 +3521,13 @@ static void webserver_values()
 	}
 	if (cfg::dht_read)
 	{
+		// Bis zur ersten Messung der neuen Periode der Stand der vorigen, siehe
+		// vorperiode_merken().
+		const MittelStand dht_stand = avg_n_DHT > 0 ? MittelStand::laufend_dht22() : vorperiode_DHT;
 		add_table_mean_value(String(FPSTR(SENSORS_DHT22)), FPSTR(INTL_TEMPERATURE),
-			single_DHT_T, last_value_DHT_T, avg_n_DHT, 1, -128.0f, unit_T, true);
+			dht_stand.einzel_T, dht_stand.mittel_T, dht_stand.n, 1, -128.0f, unit_T, true);
 		add_table_mean_value(String(FPSTR(SENSORS_DHT22)), FPSTR(INTL_HUMIDITY),
-			single_DHT_H, last_value_DHT_H, avg_n_DHT, 1, -1.0f, "%", false);
+			dht_stand.einzel_H, dht_stand.mittel_H, dht_stand.n, 1, -1.0f, "%", false);
 	}
 	if (cfg::htu21d_read)
 	{
@@ -3476,17 +3547,22 @@ static void webserver_values()
 	if (cfg::bmx280_read)
 	{
 		const char *const sensor_name = (bmx280.sensorID() == BME280_SENSOR_ID) ? SENSORS_BME280 : SENSORS_BMP280;
+		// Bis zur ersten Messung der neuen Periode der Stand der vorigen, siehe
+		// vorperiode_merken(). Die abgeleiteten Zeilen rechnen mit demselben Stand, damit
+		// alle Angaben dieses Blocks aus derselben Periode stammen.
+		const bool bmx_laufend = avg_n_BMX280 > 0;
+		const MittelStand bmx_stand = bmx_laufend ? MittelStand::laufend_bmx280() : vorperiode_BMX280;
 		add_table_mean_value(String(FPSTR(sensor_name)), FPSTR(INTL_TEMPERATURE),
-			single_BMX280_T, last_value_BMX280_T, avg_n_BMX280, 1, -128.0f, unit_T, true);
+			bmx_stand.einzel_T, bmx_stand.mittel_T, bmx_stand.n, 1, -128.0f, unit_T, true);
 		if (bmx280.sensorID() == BME280_SENSOR_ID)
 		{
 			add_table_mean_value(String(FPSTR(sensor_name)), FPSTR(INTL_HUMIDITY),
-				single_BME280_H, last_value_BME280_H, avg_n_BMX280, 1, -1.0f, "%", false);
+				bmx_stand.einzel_H, bmx_stand.mittel_H, bmx_stand.n, 1, -1.0f, "%", false);
 			// Unmittelbar hinter die gemessene Feuchte, denn sie ist aus ihr abgeleitet
 			// (siehe aussenfeuchte()). Ohne Leerzeile, damit der Zusammenhang sichtbar
 			// bleibt; danach folgen die Druckwerte.
-			bool korrigiert;
-			const float rh_aussen = aussenfeuchte(korrigiert);
+			bool korrigiert = vorperiode_aussenfeuchte_korrigiert;
+			const float rh_aussen = bmx_laufend ? aussenfeuchte(korrigiert) : vorperiode_aussenfeuchte;
 			if (rh_aussen >= 0.0f)
 			{
 				add_table_value(F("Außenluft"),
@@ -3495,11 +3571,11 @@ static void webserver_values()
 			}
 		}
 		add_table_mean_value(String(FPSTR(sensor_name)), FPSTR(INTL_PRESSURE),
-			single_BMX280_P / 100.0f, last_value_BMX280_P / 100.0f, avg_n_BMX280, 2, -0.01f, unit_P, true);
-		add_table_value(FPSTR(sensor_name), FPSTR(INTL_PRESSURE_AT_SEALEVEL), last_value_BMX280_P != -1.0f ? String(pressure_at_sealevel(last_value_BMX280_T, last_value_BMX280_P / 100.0f), 2) : "-", unit_P);
+			bmx_stand.einzel_P / 100.0f, bmx_stand.mittel_P / 100.0f, bmx_stand.n, 2, -0.01f, unit_P, true);
+		add_table_value(FPSTR(sensor_name), FPSTR(INTL_PRESSURE_AT_SEALEVEL), bmx_stand.mittel_P != -1.0f ? String(pressure_at_sealevel(bmx_stand.mittel_T, bmx_stand.mittel_P / 100.0f), 2) : "-", unit_P);
 		if (bmx280.sensorID() == BME280_SENSOR_ID)
 		{
-			dew_point_temp = dew_point(last_value_BMX280_T, last_value_BME280_H);
+			dew_point_temp = dew_point(bmx_stand.mittel_T, bmx_stand.mittel_H);
 			add_table_value(FPSTR(sensor_name), FPSTR(INTL_DEW_POINT), isnan(dew_point_temp) ? "-" : String(dew_point_temp, 1), unit_T);
 		}
 		page_content += FPSTR(EMPTY_ROW);
@@ -8257,6 +8333,7 @@ void loop(void)
 		send_now = false;
 		starttime = act_milli;
 		sample_rounds_done = 0;
+		vorperiode_merken();
 		reset_averages();
 		reset_soil_cycle();
 	}
@@ -8632,6 +8709,7 @@ void loop(void)
 			starttime = millis();
 		}
 		sample_rounds_done = 0;
+		vorperiode_merken();
 		reset_averages();
 		reset_soil_cycle();
 		count_sends++;
