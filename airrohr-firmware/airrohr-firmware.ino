@@ -2583,13 +2583,20 @@ static void webserver_config_send_body_get(String &page_content)
 	server.sendContent(page_content);
 	page_content = emptyString;
 	yield();
-	server.sendContent(F("<form method='POST' action='/config' style='width:100%;' novalidate>\n"
-					  "<input class='radio' id='r1' name='group' type='radio' checked>"
-					  "<input class='radio' id='r2' name='group' type='radio'>"
+	server.sendContent(F("<form method='POST' action='/config' style='width:100%;' novalidate>\n"));
+	// Der Reiter "Bodenfeuchte" (r5) steht vorn und ist beim Oeffnen gewaehlt - ausser im
+	// Konfigurationsmodus, dort geht es zuerst um die WLAN-Daten.
+	server.sendContent(wificonfig_loop
+		? F("<input class='radio' id='r5' name='group' type='radio'>"
+			"<input class='radio' id='r1' name='group' type='radio' checked>")
+		: F("<input class='radio' id='r5' name='group' type='radio' checked>"
+			"<input class='radio' id='r1' name='group' type='radio'>"));
+	server.sendContent(F("<input class='radio' id='r2' name='group' type='radio'>"
 					  "<input class='radio' id='r3' name='group' type='radio'>"
 					  "<input class='radio' id='r4' name='group' type='radio'>"));
 	yield();
 	server.sendContent(F("<div class='tabs'>"
+					  "<label class='tab' id='tab5' for='r5'>Bodenfeuchte</label>"
 					  "<label class='tab' id='tab1' for='r1'>" INTL_WIFI_SETTINGS "</label>"
 					  "<label class='tab' id='tab2' for='r2'>"));
 	page_content += FPSTR(INTL_MORE_SETTINGS);
@@ -2778,14 +2785,6 @@ static void webserver_config_send_body_get(String &page_content)
 
 	add_form_checkbox(Config_powersave, FPSTR(INTL_POWERSAVE));
 	page_content += FPSTR(TABLE_TAG_OPEN);
-	if (cfg::dht_read)
-	{
-		page_content += F("<p><b>Hinweis:</b> DHT22 verwendet D7. Pumpe Bereich 2 ist deaktiviert.</p>");
-	}
-	else
-	{
-		page_content += F("<p><b>Hinweis:</b> Pumpe Bereich 2 verwendet D7. DHT22 darf nicht aktiviert werden.</p>");
-	}
 	add_form_input(page_content, Config_debug, FPSTR(INTL_DEBUG_LEVEL), 4);
 	add_form_input(page_content, Config_sending_intervall_ms, FPSTR(INTL_MEASUREMENT_INTERVAL), 4);
 	add_form_input(page_content, Config_averaging_count, F("Messungen je Sendeintervall"), 4);
@@ -2795,6 +2794,22 @@ static void webserver_config_send_body_get(String &page_content)
 	page_content += F("<tr><td>Abstand der Messungen (zugleich Reaktionszeit der Pumpe):&nbsp;</td>"
 		"<td id='mess_abstand' style='font-weight:700'>&ndash;</td></tr>");
 	add_form_input(page_content, Config_time_for_wifi_config, FPSTR(INTL_DURATION_ROUTER_MODE), 4);
+	page_content += FPSTR(TABLE_TAG_CLOSE_BR);
+
+	// Reiter "Bodenfeuchte": Sensoren, Pumpengrenzen, Kalibrierung und die beiden Bereiche.
+	// Er steht in der Reiterleiste vorn; wo das Panel im Dokument steht, spielt keine Rolle.
+	page_content += tmpl(FPSTR(WEB_DIV_PANEL), String(5));
+	if (second_pump_available())
+	{
+		page_content += F("<p><b>Hinweis:</b> Pumpe Bereich 2 verwendet D7. DHT22 und DS18B20 dürfen nicht aktiviert werden.</p>");
+	}
+	else
+	{
+		page_content += cfg::dht_read
+			? F("<p><b>Hinweis:</b> DHT22 verwendet D7. Pumpe Bereich 2 ist deaktiviert.</p>")
+			: F("<p><b>Hinweis:</b> DS18B20 verwendet D7. Pumpe Bereich 2 ist deaktiviert.</p>");
+	}
+	page_content += FPSTR(TABLE_TAG_OPEN);
 	page_content += F("<tr><td title='Sensoren je Bereich als x;y, zusammen höchstens 8. Eine einzelne Zahl gilt für Bereich 1'>Anzahl Sensoren Bereich 1;Bereich 2:&nbsp;</td><td style='width:4em'><input type='text' name='soil_sensor_counts' id='soil_sensor_counts' placeholder='x;y' style='width:4em;box-sizing:border-box' value='");
 	page_content += String(cfg::soil_zone_1_sensor_count) + F(";") + String(cfg::soil_zone_2_sensor_count);
 	page_content += F("' maxlength='4'/></td></tr>");
