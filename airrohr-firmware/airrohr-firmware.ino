@@ -2446,6 +2446,15 @@ static void webserver_config_send_body_get(String &page_content)
 		"if(a<3000){t+=' &ndash; zu kurz, der DHT22 braucht mindestens 3 s';o.style.color='#c00';}"
 		"else{o.style.color='';}"
 		"o.innerHTML=t;}"
+		// Wie die Auswertung beim Speichern: "x;y", eine einzelne Zahl gilt fuer Bereich 1.
+		"function bereiche(){"
+		"var f=$('soil_sensor_counts');if(!f){return;}"
+		"var t=f.value.split(';');"
+		"zeigen('bereich1',(parseInt(t[0],10)||0)>0);"
+		"zeigen('bereich2',t.length>1&&(parseInt(t[1],10)||0)>0);}"
+		"function zeigen(k,an){"
+		"var r=document.getElementsByClassName(k);"
+		"for(var i=0;i<r.length;i++){r[i].style.display=an?'':'none';}}"
 		// Der Skriptblock steht vor den Eingabefeldern, deshalb erst nach dem Aufbau
 		// der Seite binden - sonst sind die Elemente noch nicht da und die Anzeige
 		// bleibt leer.
@@ -2453,6 +2462,7 @@ static void webserver_config_send_body_get(String &page_content)
 		"messAbstand();"
 		"$('sending_intervall_ms').oninput=messAbstand;"
 		"$('averaging_count').oninput=messAbstand;"
+		"var s=$('soil_sensor_counts');if(s){bereiche();s.oninput=bereiche;}"
 		"});"
 		"</script>");
 
@@ -2494,18 +2504,40 @@ static void webserver_config_send_body_get(String &page_content)
 	add_form_input(page_content, Config_pump_manual_max_minutes, F("max. Dauer Handbetrieb (Min., 0=unbegrenzt)"), 4);
 	add_form_input(page_content, Config_pump_dry_run_minutes, F("Trockenlaufsperre nach (Min. ohne Feuchteanstieg, 0=keine Sperre)"), 4);
 	add_form_input(page_content, Config_pump_effect_min_percent, F("minimaler Feuchteanstieg je Lauf (%)"), 4);
-	add_form_input(page_content, Config_pump_manual, F("Pumpe Bereich 1 (0=aus, 1=an, 2=auto)"), 4);
-	page_content.replace(F("Pumpe Bereich 1 (0=aus, 1=an, 2=auto):&nbsp;</td>"),
-		F("<b>Pumpe Bereich 1 (0=aus, 1=an, 2=auto)</b>:&nbsp;</td>"));
-	add_form_input(page_content, Config_soil_low_percentage, FPSTR(INTL_SOIL_LOW), 4);
-	add_form_input(page_content, Config_soil_high_percentage, FPSTR(INTL_SOIL_HIGH), 4);
-	add_form_input(page_content, Config_pump_2_manual, F("Pumpe Bereich 2 (0=aus, 1=an, 2=auto)"), 4);
-	page_content.replace(F("Pumpe Bereich 2 (0=aus, 1=an, 2=auto):&nbsp;</td>"),
-		F("<b>Pumpe Bereich 2 (0=aus, 1=an, 2=auto)</b>:&nbsp;</td>"));
-	add_form_input(page_content, Config_soil_zone_2_low_percentage, F("Bodenfeuchte Bereich 2: Pumpe an unter (%)"), 4);
-	add_form_input(page_content, Config_soil_zone_2_high_percentage, F("Bodenfeuchte Bereich 2: Pumpe aus über (%)"), 4);
+	// Die Kalibrierung gilt fuer alle Sensoren, deshalb vor den Bereichen.
 	add_form_input(page_content, Config_soil_dry_raw_value, FPSTR(INTL_SOIL_DRY_RAW_VALUE), 4);
 	add_form_input(page_content, Config_soil_wet_raw_value, FPSTR(INTL_SOIL_WET_RAW_VALUE), 4);
+	// Je Bereich drei Zeilen: Betriebsart der Pumpe, Bezeichnung und Wert fett, dann
+	// die beiden Schwellen. Ohne Sensoren im Bereich sind die Zeilen ausgeblendet,
+	// bleiben aber im Formular - so gehen ihre Werte beim Speichern nicht verloren.
+	// bereiche() im Skript oben blendet sie ein, sobald im Feld "Anzahl Sensoren"
+	// eine Anzahl steht.
+	auto add_bereich = [&page_content](const uint8_t bereich, const unsigned anzahl,
+		const ConfigShapeId pumpe, const __FlashStringHelper *pumpe_text,
+		const ConfigShapeId an_unter, const __FlashStringHelper *an_text,
+		const ConfigShapeId aus_ueber, const __FlashStringHelper *aus_text)
+	{
+		String zeilen;
+		add_form_input(zeilen, pumpe, pumpe_text, 4);
+		zeilen.replace(String(pumpe_text) + F(":&nbsp;</td>"),
+			String(F("<b>")) + String(pumpe_text) + F("</b>:&nbsp;</td>"));
+		zeilen.replace(F("min-width:2.5em;"), F("min-width:2.5em;font-weight:700;"));
+		add_form_input(zeilen, an_unter, an_text, 4);
+		add_form_input(zeilen, aus_ueber, aus_text, 4);
+		String tr(F("<tr class='bereich"));
+		tr += String(bereich);
+		tr += anzahl ? F("'>") : F("' style='display:none'>");
+		zeilen.replace(F("<tr>"), tr);
+		page_content += zeilen;
+	};
+	add_bereich(1, cfg::soil_zone_1_sensor_count,
+		Config_pump_manual, F("Pumpe Bereich 1 (0=aus, 1=an, 2=auto)"),
+		Config_soil_low_percentage, FPSTR(INTL_SOIL_LOW),
+		Config_soil_high_percentage, FPSTR(INTL_SOIL_HIGH));
+	add_bereich(2, cfg::soil_zone_2_sensor_count,
+		Config_pump_2_manual, F("Pumpe Bereich 2 (0=aus, 1=an, 2=auto)"),
+		Config_soil_zone_2_low_percentage, F("Bodenfeuchte Bereich 2: Pumpe an unter (%)"),
+		Config_soil_zone_2_high_percentage, F("Bodenfeuchte Bereich 2: Pumpe aus über (%)"));
 	page_content += FPSTR(TABLE_TAG_CLOSE_BR);
 
 	server.sendContent(page_content);
