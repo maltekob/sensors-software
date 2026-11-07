@@ -614,10 +614,10 @@ static String pump_effect_warnung(const uint8_t pump_index)
 	switch (pump_effect[pump_index])
 	{
 	case PumpEffect::ZuGering:
-		return String(F(" | WARNUNG: Anstieg nur ")) + String(pump_effect_delta[pump_index], 1) +
+		return String(F("WARNUNG: Anstieg nur ")) + String(pump_effect_delta[pump_index], 1) +
 			F(" %, gefordert ") + String(cfg::pump_effect_min_percent) + F(" %");
 	case PumpEffect::KeinAnstieg:
-		return F(" | WARNUNG: kein Feuchteanstieg - kommt Wasser an?");
+		return F("WARNUNG: kein Feuchteanstieg - kommt Wasser an?");
 	default:
 		return emptyString;
 	}
@@ -3309,7 +3309,7 @@ static void webserver_values()
 		const float sentinel, const String &unit, const bool mittel_fett)
 	{
 		String name(param);
-		name += F(" (n=");
+		name += F(" (");
 		name += String(n);
 		name += F("/");
 		name += String(averaging_count());
@@ -3439,7 +3439,7 @@ static void webserver_values()
 				zyklus_laufend ? soil_cycle_pos[sensor_index] : vorzyklus_soil_pos[sensor_index];
 			const uint8_t zyklus_gueltig =
 				zyklus_laufend ? soil_history_count[sensor_index] : vorzyklus_soil_gueltig[sensor_index];
-			String param_name = String(F("Bodenfeuchte (n="));
+			String param_name = String(F("Bodenfeuchte ("));
 			param_name += String(zyklus_pos);
 			param_name += F("/");
 			param_name += String(averaging_count());
@@ -3453,10 +3453,10 @@ static void webserver_values()
 				// unter der Nass-Grenze feuchter.
 				const bool zu_trocken = last_value_SOIL_RAW[sensor_index] > int(cfg::soil_dry_raw_value);
 				add_table_row_from_value(page_content, sensor_name, param_name + F(")"),
-					String(zu_trocken ? F("zu gering [roh ") : F("zu hoch [roh ")) +
-					String(last_value_SOIL_RAW[sensor_index]) +
+					String(F("[roh ")) + String(last_value_SOIL_RAW[sensor_index]) +
 					F(" - gültig: ") + String(cfg::soil_wet_raw_value) + F("..") +
-					String(cfg::soil_dry_raw_value) + F("]"), emptyString);
+					String(cfg::soil_dry_raw_value) + F("] ") +
+					(zu_trocken ? F("zu gering") : F("zu hoch")), emptyString);
 				continue;
 			}
 			// Der zuletzt gemessene Wert steht vorn, der Mittelwert des Zyklus dahinter.
@@ -3495,8 +3495,12 @@ static void webserver_values()
 			}
 			// Das Prozentzeichen gehoert hinter die Klammer, denn es gilt fuer Messwert,
 			// Mittel und Streuung gleichermassen - nicht fuer den ADC-Rohwert. Der steht
-			// deshalb abgesetzt dahinter in eckigen Klammern.
-			String soil_text(last_value_SOIL_S[sensor_index], 1);
+			// deshalb abgesetzt in eckigen Klammern davor, wie alle Zusaetze in der
+			// Wertespalte: So enden die Werte untereinander buendig am rechten Rand.
+			String soil_text(F("[roh "));
+			soil_text += String(last_value_SOIL_RAW[sensor_index]);
+			soil_text += F("] ");
+			soil_text += String(last_value_SOIL_S[sensor_index], 1);
 			soil_text += F("&nbsp;% - Av: <b>");
 			soil_text += String(mean, 1);
 			// Aus einer einzelnen Messung laesst sich keine Streuung bilden - sie waere
@@ -3507,9 +3511,7 @@ static void webserver_values()
 				soil_text += F(" &plusmn; ");
 				soil_text += String(stddev, 1);
 			}
-			soil_text += F("&nbsp;%</b> [roh ");
-			soil_text += String(last_value_SOIL_RAW[sensor_index]);
-			soil_text += F("]");
+			soil_text += F("&nbsp;%</b>");
 			add_table_row_from_value(page_content, sensor_name, param_name, soil_text, emptyString);
 		}
 
@@ -3532,17 +3534,43 @@ static void webserver_values()
 			{
 				param = F("Abgeschaltet");
 			}
-			// Das Schaltwort am Anfang fett, damit der Zustand auf einen Blick lesbar ist.
-			// Nur hier: Im Protokoll steht derselbe Text ohne HTML.
-			String status = pump_reason_text(pump_index);
-			const int wortende = status.indexOf(' ');
-			const String wort = wortende < 0 ? status : status.substring(0, wortende);
+			// pump_reason_text() liefert "Zustand (Grund)", so steht es im Protokoll. Hier
+			// steht der Grund in eckigen Klammern davor und der Zustand am rechten Rand,
+			// damit die Zustaende untereinander buendig stehen; eine Warnung kommt ganz
+			// nach vorn. Das Schaltwort "aus" bzw. "an" ist fett. Der Grund kann "<"
+			// enthalten ("<Schwelle von ..."), das fuer HTML maskiert werden muss -
+			// sonst laese der Browser es als Beginn eines Tags und verschluckte den Rest.
+			const String text = pump_reason_text(pump_index);
+			const int wortende = text.indexOf(' ');
+			const String wort = wortende < 0 ? text : text.substring(0, wortende);
+			String grund = wortende < 0 ? String() : text.substring(wortende + 1);
+			if (grund.startsWith("(") && grund.endsWith(")"))
+			{
+				grund = grund.substring(1, grund.length() - 1);
+			}
+			grund.replace("<", "&lt;");
+			String status = pump_effect_warnung(pump_index);
+			if (status.length())
+			{
+				status += F(" | ");
+			}
+			if (grund.length())
+			{
+				status += '[';
+				status += grund;
+				status += F("] ");
+			}
 			if (wort == "aus" || wort == "an")
 			{
-				status = String(F("<b>")) + wort + F("</b>") + status.substring(wort.length());
+				status += F("<b>");
+				status += wort;
+				status += F("</b>");
 			}
-			add_table_row_from_value(page_content, sensor_name, param,
-				status + pump_effect_warnung(pump_index), emptyString);
+			else
+			{
+				status += wort;
+			}
+			add_table_row_from_value(page_content, sensor_name, param, status, emptyString);
 		};
 
 		add_pump_row(1, 0, cfg::pump_manual);
@@ -4965,7 +4993,7 @@ static void fetchSensorDHT()
 			++avg_n_DHT;
 			last_value_DHT_T = avg_sum_DHT_T / avg_n_DHT;
 			last_value_DHT_H = avg_sum_DHT_H / avg_n_DHT;
-			const String stand = String(F(" (n=")) + String(avg_n_DHT) + F("/") +
+			const String stand = String(F(" (")) + String(avg_n_DHT) + F("/") +
 				String(averaging_count()) + F(")");
 			debug_log_value(String(FPSTR(SENSORS_DHT22)), String(F("Temperatur")) + stand,
 				String(single_DHT_T, 2) + F(" (Mittel ") + String(last_value_DHT_T, 2) + F(")"), F("°C"));
@@ -5082,7 +5110,7 @@ static __noinline void fetchSensorSoil()
 		soil_cycle_advance(sensor_index, !out_of_range, soil_percentage);
 		// Derselbe Stand, den die Werteseite als n zeigt - so laesst sich eine
 		// Protokollzeile einer dort beobachteten Anzeige zuordnen.
-		const String soil_param = String(F("Bodenfeuchte (n=")) +
+		const String soil_param = String(F("Bodenfeuchte (")) +
 			String(soil_cycle_pos[sensor_index]) + F("/") + String(averaging_count()) + F(")");
 		if (out_of_range)
 		{
@@ -5547,7 +5575,7 @@ static void fetchSensorBMX280()
 		++avg_n_BMX280;
 		last_value_BMX280_T = avg_sum_BMX280_T / avg_n_BMX280;
 		last_value_BMX280_P = avg_sum_BMX280_P / avg_n_BMX280;
-		const String stand = String(F(" (n=")) + String(avg_n_BMX280) + F("/") +
+		const String stand = String(F(" (")) + String(avg_n_BMX280) + F("/") +
 			String(averaging_count()) + F(")");
 		if (bmx280.sensorID() == BME280_SENSOR_ID)
 		{
