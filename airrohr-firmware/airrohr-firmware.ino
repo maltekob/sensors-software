@@ -3230,8 +3230,21 @@ static void webserver_values()
 		return;
 	}
 
+	// Teilabruf fuer die automatische Aktualisierung, siehe das Skript am Seitenende:
+	// nur der Bereich mit den Werten, ohne Kopf und Fuss der Seite.
+	const bool nur_werte = server.hasArg(F("nur_werte"));
 	RESERVE_STRING(page_content, XLARGE_STR);
-	start_html_page(page_content, FPSTR(INTL_CURRENT_DATA));
+	if (nur_werte)
+	{
+		server.sendHeader(F("Cache-Control"), F("no-store"));
+		server.setContentLength(CONTENT_LENGTH_UNKNOWN);
+		server.send(200, FPSTR(TXT_CONTENT_TYPE_TEXT_HTML), emptyString);
+	}
+	else
+	{
+		start_html_page(page_content, FPSTR(INTL_CURRENT_DATA));
+		page_content += F("<div id='werte'>");
+	}
 	const String unit_Deg("°");
 	const String unit_P("hPa");
 	const String unit_T("°C");
@@ -3241,7 +3254,12 @@ static void webserver_values()
 	float dew_point_temp;
 
 	const int signal_quality = calcWiFiSignalQuality(last_signal_strength);
-	debug_outln_info(F("ws: values ..."));
+	// Nur beim Aufruf der Seite protokollieren. Die automatische Aktualisierung ruft
+	// alle paar Sekunden ab und wuerde das Protokoll sonst mit dieser Zeile fuellen.
+	if (!nur_werte)
+	{
+		debug_outln_info(F("ws: values ..."));
+	}
 	if (!count_sends)
 	{
 		page_content += F("<b style='color:red'>");
@@ -3626,6 +3644,37 @@ static void webserver_values()
 
 	page_content += FPSTR(TABLE_TAG_CLOSE_BR);
 	page_content += FPSTR(BR_TAG);
+	if (nur_werte)
+	{
+		server.sendContent(page_content);
+		return;
+	}
+	page_content += F("</div>");
+	// Die Werte erneuern sich alle 5 s ohne Neuladen der Seite. Schlaegt ein Abruf
+	// fehl, etwa waehrend eines Neustarts, bleibt der bisherige Stand stehen; die Zeile
+	// mit Datum und Uhrzeit zeigt dann, wie alt er ist. Ein unvollstaendig geladener
+	// Bereich wird verworfen, erkennbar am fehlenden Tabellenende. Ein Tab im
+	// Hintergrund fragt nicht ab, damit das Geraet keine Seiten fuer niemanden erzeugt;
+	// wird er wieder sichtbar, folgt sofort ein Abruf.
+	page_content += F("<script>"
+					  "(function(){"
+					  "var b=0;"
+					  "function laden(){"
+					  "if(b||document.hidden)return;"
+					  "b=1;"
+					  "var c=window.AbortController?new AbortController():null;"
+					  "var z=setTimeout(function(){if(c)c.abort();},8000);"
+					  "fetch('/values?nur_werte=1',{cache:'no-store',signal:c?c.signal:undefined})"
+					  ".then(function(r){if(!r.ok||r.redirected)throw r.status;return r.text();})"
+					  ".then(function(t){if(t.indexOf('</table>')<0)throw 'unvollstaendig';"
+					  "document.getElementById('werte').innerHTML=t;})"
+					  ".catch(function(e){console.log(e);})"
+					  ".then(function(){clearTimeout(z);b=0;});"
+					  "}"
+					  "setInterval(laden,5000);"
+					  "document.addEventListener('visibilitychange',laden);"
+					  "})();"
+					  "</script>");
 	end_html_page(page_content);
 }
 
