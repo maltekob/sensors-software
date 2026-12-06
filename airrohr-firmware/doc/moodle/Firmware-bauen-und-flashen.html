@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Airrohr-Firmware selbst compilieren und flashen</title>
+</head>
+<body style="font-family: Arial, Helvetica, sans-serif; line-height: 1.5; max-width: 820px; margin: 2em auto; padding: 0 1em; color: #222;">
+<!-- MOODLE: Für eine Moodle-„Textseite“ alles zwischen den Markierungen START und ENDE
+     im Editor über die HTML-Ansicht (</>) einfügen. -->
+<!-- START -->
+<h2>Airrohr-Firmware selbst compilieren und flashen (Windows)</h2>
+
+<p>Mit dieser Anleitung richten Sie Ihren eigenen Windows-10- oder -11-Rechner so ein, dass Sie die
+Zisternen-Firmware mit <strong>VS Code</strong> und <strong>PlatformIO</strong> selbst compilieren und
+per USB auf einen <strong>NodeMCU v2 (ESP8266)</strong> spielen können.</p>
+
+<p style="background: #eef5ff; border-left: 4px solid #3b7dd8; padding: 0.6em 1em;">
+<strong>Sie brauchen:</strong> einen Windows-Rechner mit Internetzugang, etwa 2&nbsp;GB freien Speicher,
+einen NodeMCU und ein <strong>USB-Datenkabel</strong> (reine Ladekabel funktionieren nicht).<br>
+<strong>Zeitbedarf:</strong> etwa 15–20 Minuten, das meiste davon Warten auf Downloads (rund 1&nbsp;GB).
+Am besten vorab zu Hause einrichten, nicht erst im Seminar über das Hochschul-WLAN.</p>
+
+<h3>1. Einrichtungsskript ausführen</h3>
+
+<p>Ein Skript installiert alles Nötige und überspringt, was schon vorhanden ist:</p>
+
+<table style="border-collapse: collapse; width: 100%; margin-bottom: 1em;">
+<tr style="background: #f0f0f0;"><th style="border: 1px solid #ccc; padding: 4px 8px; text-align: left;">Schritt</th><th style="border: 1px solid #ccc; padding: 4px 8px; text-align: left;">Was passiert</th></tr>
+<tr><td style="border: 1px solid #ccc; padding: 4px 8px;">Git for Windows</td><td style="border: 1px solid #ccc; padding: 4px 8px;">wird installiert, falls es fehlt</td></tr>
+<tr><td style="border: 1px solid #ccc; padding: 4px 8px;">Visual Studio Code</td><td style="border: 1px solid #ccc; padding: 4px 8px;">wird installiert, falls es fehlt</td></tr>
+<tr><td style="border: 1px solid #ccc; padding: 4px 8px;">PlatformIO IDE</td><td style="border: 1px solid #ccc; padding: 4px 8px;">Erweiterung für VS Code wird installiert</td></tr>
+<tr><td style="border: 1px solid #ccc; padding: 4px 8px;">Firmware</td><td style="border: 1px solid #ccc; padding: 4px 8px;">wird nach <code>Dokumente\GitHub\sensors-software</code> heruntergeladen (ist sie schon da, wird sie nur aktualisiert)</td></tr>
+<tr><td style="border: 1px solid #ccc; padding: 4px 8px;">Verknüpfung</td><td style="border: 1px solid #ccc; padding: 4px 8px;">„Airrohr-Firmware (VS Code)“ auf dem Desktop</td></tr>
+</table>
+
+<ol>
+<li>Startmenü öffnen, <strong>PowerShell</strong> eintippen und mit Enter öffnen (keine Administratorrechte nötig).</li>
+<li>Diese zwei Zeilen kopieren, in das PowerShell-Fenster einfügen (Rechtsklick) und Enter drücken:
+<pre style="background: #f6f6f6; border: 1px solid #ddd; padding: 0.7em; white-space: pre-wrap; word-break: break-all; font-size: 0.85em;">irm https://raw.githubusercontent.com/maltekob/sensors-software/zisternenbetrieb/airrohr-firmware/tools/setup-windows.ps1 -OutFile $env:TEMP\setup-airrohr.ps1
+powershell -ExecutionPolicy Bypass -File $env:TEMP\setup-airrohr.ps1</pre></li>
+<li>Fragt Windows während der Git-Installation nach Administratorrechten: bestätigen.</li>
+<li>Das Skript endet mit <strong>„Fertig.“</strong>. Bricht es mit einer roten Meldung ab, einfach erneut starten; bereits erledigte Schritte werden übersprungen.</li>
+</ol>
+
+<h3>2. Erster Start und erstes Compilieren</h3>
+<ol>
+<li>Auf dem Desktop <strong>Airrohr-Firmware (VS Code)</strong> doppelklicken.</li>
+<li>Beim allerersten Start richtet PlatformIO sich ein (Meldungen unten rechts). Danach fordert es zu einem <strong>Neustart von VS Code</strong> auf: bestätigen.</li>
+<li>Fragt VS Code, ob Sie den Autoren des Ordners vertrauen: <strong>Ja</strong>.</li>
+<li>Compilieren mit <code>Strg+Umschalt+B</code>. Der erste Lauf lädt die ESP8266-Werkzeuge und Bibliotheken und dauert einige Minuten. Am Ende steht <strong><code>SUCCESS</code></strong>.</li>
+</ol>
+
+<h3>3. Auf den NodeMCU flashen</h3>
+<ol>
+<li>NodeMCU mit dem <strong>Datenkabel</strong> per USB anschließen.</li>
+<li>Prüfen, ob Windows ihn erkennt: <em>Terminal → Task ausführen… → 4 Angeschlossene Geraete anzeigen</em>. Es muss ein <code>COM</code>-Port erscheinen. Wenn nicht, fehlt der USB-Treiber:
+  <ul>
+  <li>Chip <strong>CP2102</strong> (meist „Amica“-Boards): <a href="https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers" target="_blank">Silabs CP210x-Treiber</a></li>
+  <li>Chip <strong>CH340</strong> (meist „LoLin“-Boards): <a href="https://www.wch-ic.com/downloads/CH341SER_EXE.html" target="_blank">WCH CH341SER</a></li>
+  </ul>
+  Welcher Chip verbaut ist, steht auf dem kleinen Baustein neben der USB-Buchse.</li>
+<li>Flashen: <em>Terminal → Task ausführen… → 2 Firmware auf NodeMCU flashen (USB)</em> oder unten in der blauen Statusleiste auf den Pfeil <strong>→</strong> klicken. Der COM-Port wird automatisch gefunden.</li>
+<li>Ausgabe des Geräts ansehen: Task <em>3 Serieller Monitor</em> oder das Stecker-Symbol in der Statusleiste. Beenden mit <code>Strg+C</code>.</li>
+</ol>
+
+<p>Danach geht es weiter mit dem Einrichten (WLAN, Sensoren, Kalibrierung):
+<a href="https://github.com/maltekob/sensors-software/blob/zisternenbetrieb/readme.md#einrichten" target="_blank">Abschnitt „Einrichten“ in der Projektbeschreibung</a>.</p>
+
+<h3>Übersicht: Bedienelemente in VS Code</h3>
+<table style="border-collapse: collapse; width: 100%; margin-bottom: 1em;">
+<tr style="background: #f0f0f0;"><th style="border: 1px solid #ccc; padding: 4px 8px; text-align: left;">Aktion</th><th style="border: 1px solid #ccc; padding: 4px 8px; text-align: left;">Statusleiste unten</th><th style="border: 1px solid #ccc; padding: 4px 8px; text-align: left;">Task (<em>Terminal → Task ausführen…</em>)</th></tr>
+<tr><td style="border: 1px solid #ccc; padding: 4px 8px;">Compilieren</td><td style="border: 1px solid #ccc; padding: 4px 8px;">✓</td><td style="border: 1px solid #ccc; padding: 4px 8px;">1 Firmware compilieren (<code>Strg+Umschalt+B</code>)</td></tr>
+<tr><td style="border: 1px solid #ccc; padding: 4px 8px;">Flashen per USB</td><td style="border: 1px solid #ccc; padding: 4px 8px;">→</td><td style="border: 1px solid #ccc; padding: 4px 8px;">2 Firmware auf NodeMCU flashen (USB)</td></tr>
+<tr><td style="border: 1px solid #ccc; padding: 4px 8px;">Serieller Monitor</td><td style="border: 1px solid #ccc; padding: 4px 8px;">Stecker-Symbol</td><td style="border: 1px solid #ccc; padding: 4px 8px;">3 Serieller Monitor (9600 Baud)</td></tr>
+<tr><td style="border: 1px solid #ccc; padding: 4px 8px;">COM-Ports anzeigen</td><td style="border: 1px solid #ccc; padding: 4px 8px;">–</td><td style="border: 1px solid #ccc; padding: 4px 8px;">4 Angeschlossene Geraete anzeigen</td></tr>
+<tr><td style="border: 1px solid #ccc; padding: 4px 8px;">Neue Version holen</td><td style="border: 1px solid #ccc; padding: 4px 8px;">–</td><td style="border: 1px solid #ccc; padding: 4px 8px;">5 Neuesten Stand von GitHub holen</td></tr>
+</table>
+
+<p><strong>Neue Version holen:</strong> Task <em>5 Neuesten Stand von GitHub holen</em>, danach neu compilieren und flashen.
+Haben Sie selbst Dateien geändert, verweigert Git das Aktualisieren mit einer Meldung; Ihre Änderungen gehen dabei nicht verloren.</p>
+
+<h3>Häufige Probleme</h3>
+<table style="border-collapse: collapse; width: 100%; margin-bottom: 1em;">
+<tr style="background: #f0f0f0;"><th style="border: 1px solid #ccc; padding: 4px 8px; text-align: left;">Problem</th><th style="border: 1px solid #ccc; padding: 4px 8px; text-align: left;">Lösung</th></tr>
+<tr><td style="border: 1px solid #ccc; padding: 4px 8px;">„Ausführung von Skripts ist auf diesem System deaktiviert“</td><td style="border: 1px solid #ccc; padding: 4px 8px;">Die zweite Zeile genau wie oben mit <code>-ExecutionPolicy Bypass</code> eingeben.</td></tr>
+<tr><td style="border: 1px solid #ccc; padding: 4px 8px;">Keine PlatformIO-Symbole in der Statusleiste</td><td style="border: 1px solid #ccc; padding: 4px 8px;">VS Code über die Desktop-Verknüpfung öffnen, nicht über <em>Datei → Ordner öffnen</em>.</td></tr>
+<tr><td style="border: 1px solid #ccc; padding: 4px 8px;">Task meldet, <code>pio.exe</code> wurde nicht gefunden</td><td style="border: 1px solid #ccc; padding: 4px 8px;">PlatformIO ist noch nicht fertig eingerichtet. VS Code offen lassen, bis die Meldungen unten rechts verschwinden, dann neu starten.</td></tr>
+<tr><td style="border: 1px solid #ccc; padding: 4px 8px;"><code>git</code> wird nicht gefunden</td><td style="border: 1px solid #ccc; padding: 4px 8px;">VS Code einmal ganz schließen und neu öffnen.</td></tr>
+<tr><td style="border: 1px solid #ccc; padding: 4px 8px;">Kein COM-Port sichtbar</td><td style="border: 1px solid #ccc; padding: 4px 8px;">Anderes Kabel probieren (Datenkabel!), dann USB-Treiber installieren (siehe Schritt 3).</td></tr>
+<tr><td style="border: 1px solid #ccc; padding: 4px 8px;">Flashen scheitert mit „Failed to connect“</td><td style="border: 1px solid #ccc; padding: 4px 8px;">Das I2C-Modul an Pin D3 abziehen und erneut flashen. Weitere Hinweise: <a href="https://github.com/maltekob/sensors-software/blob/zisternenbetrieb/readme.md#wenn-das-flashen-%C3%BCber-usb-scheitert" target="_blank">„Wenn das Flashen über USB scheitert“</a>.</td></tr>
+</table>
+
+<p style="background: #fff8e5; border-left: 4px solid #e0a800; padding: 0.6em 1em;">
+<strong>macOS oder Linux?</strong> Das Skript gibt es nur für Windows. Installieren Sie dort
+<a href="https://code.visualstudio.com/" target="_blank">VS Code</a> und darin die Erweiterung <em>PlatformIO IDE</em>,
+laden Sie das Projekt mit <code>git clone -b zisternenbetrieb https://github.com/maltekob/sensors-software.git</code>
+herunter und öffnen Sie in VS Code den Unterordner <code>airrohr-firmware</code>. Compilieren (✓) und Flashen (→) dann über die Statusleiste.</p>
+
+<p style="font-size: 0.9em; color: #555;">Quellcode und ausführliche Beschreibung:
+<a href="https://github.com/maltekob/sensors-software/tree/zisternenbetrieb" target="_blank">github.com/maltekob/sensors-software</a>
+(Branch <code>zisternenbetrieb</code>).</p>
+<!-- ENDE -->
+</body>
+</html>
