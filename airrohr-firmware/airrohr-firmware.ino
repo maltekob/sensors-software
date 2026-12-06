@@ -2808,21 +2808,28 @@ static void webserver_config_send_body_get(String &page_content)
 		"for(var j=0;j<k.length;j++){var c=$(k[j]);if(c&&c.checked){an=true;}}"
 		"e.style.display=an?'':'none';}"
 		"messAbstand();d7();}"
-		// D7: Von DHT22, DS18B20 und Bodenfeuchtesensor ist nur einer waehlbar - DHT22 und
-		// DS18B20 belegen D7, den Ausgang von Pumpe 2. d7wahl() nimmt einen zweiten Haken
-		// sofort zurueck und sagt warum. d7() meldet eine schon bestehende Doppelwahl;
-		// gespeichert werden kann sie nicht, siehe pruefe() im Skript am Seitenende.
-		"var D7={dht_read:'DHT22',ds18b20_read:'DS18B20',soil_read:'Bodenfeuchtesensor HW-390'};"
-		"function d7gewaehlt(){var a=[];for(var k in D7){var e=$(k);if(e&&e.checked){a.push(k);}}return a;}"
-		"function d7(){var w=$('d7_warnung'),a=d7gewaehlt();if(!w){return;}"
-		"if(a.length>1){w.innerHTML='<b>Nicht möglich:</b> '+a.map(function(k){return D7[k];}).join(' und ')+"
-		"' sind gleichzeitig gewählt (gemeinsamer Pin D7). Gespeichert werden kann erst, wenn nur einer gewählt ist.';w.style.display='';}"
+		// D7: DHT22 und DS18B20 belegen denselben Pin und schliessen sich aus. Mit dem
+		// Bodenfeuchtesensor zusammen ist einer von ihnen nur bei einem einzelnen Sensor in
+		// Bereich 1 zulaessig, ohne Multiplexer und ohne Bereich 2. d7problem() liefert den
+		// Grund, wenn die Auswahl das verletzt; d7wahl() nimmt einen solchen Haken sofort
+		// zurueck, d7() zeigt den Hinweis, und pruefe() im Skript am Seitenende laesst
+		// das Speichern nicht zu.
+		"function d7anzahl(){var c=$('soil_sensor_counts'),t=c?c.value.split(';'):['0'];"
+		"return [parseInt(t[0],10)||0,t.length>1?(parseInt(t[1],10)||0):0];}"
+		"function d7problem(){var a=$('dht_read'),b=$('ds18b20_read'),s=$('soil_read'),n=d7anzahl();"
+		"if(a&&a.checked&&b&&b.checked){return 'DHT22 und DS18B20 schließen sich aus (gemeinsamer Pin D7).';}"
+		"var x=a&&a.checked?'DHT22':b&&b.checked?'DS18B20':'';"
+		"if(x&&s&&s.checked&&(n[1]>0||n[0]+n[1]>1)){return x+' ist nur mit einem einzelnen Bodenfeuchtesensor in Bereich 1 möglich, ohne Multiplexer und ohne Bereich 2.';}"
+		"return '';}"
+		"function d7(){var w=$('d7_warnung');if(!w){return;}"
+		"var p=d7problem(),a=$('dht_read'),b=$('ds18b20_read'),s=$('soil_read');"
+		"if(p){w.innerHTML='<b>Nicht möglich:</b> '+p+' Gespeichert werden kann erst nach einer Änderung.';w.style.color='#b33';w.style.display='';return;}"
+		"var x=a&&a.checked?'DHT22':b&&b.checked?'DS18B20':'';"
+		"if(x&&s&&s.checked){w.innerHTML='<b>Hinweis:</b> Mit '+x+' ist nur ein Bodenfeuchtesensor in Bereich 1 möglich, ohne Multiplexer und ohne Bereich 2.';"
+		"w.style.color='';w.style.display='';}"
 		"else{w.style.display='none';}}"
-		"function d7wahl(ev){var e=ev.target;if(!e.checked){return;}"
-		"var a=d7gewaehlt().filter(function(k){return k!=e.id;});if(!a.length){return;}"
-		"e.checked=false;sensoren();var w=$('d7_warnung');"
-		"w.innerHTML='<b>Nicht möglich:</b> '+D7[e.id]+' und '+D7[a[0]]+' schließen sich aus (gemeinsamer Pin D7). Zuerst '+D7[a[0]]+' abwählen.';"
-		"w.style.display='';}"
+		"function d7wahl(ev){var e=ev.target;if(!e.checked){return;}var p=d7problem();if(!p){return;}"
+		"e.checked=false;sensoren();var w=$('d7_warnung');w.innerHTML='<b>Nicht möglich:</b> '+p;w.style.color='#b33';w.style.display='';}"
 		// Der Skriptblock steht vor den Eingabefeldern, deshalb erst nach dem Aufbau
 		// der Seite binden - sonst sind die Elemente noch nicht da und die Anzeige
 		// bleibt leer.
@@ -2830,7 +2837,7 @@ static void webserver_config_send_body_get(String &page_content)
 		"messAbstand();"
 		"$('sending_intervall_ms').oninput=messAbstand;"
 		"$('averaging_count').oninput=messAbstand;"
-		"var s=$('soil_sensor_counts');if(s){bereiche();s.oninput=bereiche;}"
+		"var s=$('soil_sensor_counts');if(s){bereiche();s.oninput=function(){bereiche();d7();};}"
 		"var b=document.querySelectorAll(\"input[type='checkbox']\");"
 		"for(var i=0;i<b.length;i++){b[i].addEventListener('change',sensoren);}"
 		"d7();['dht_read','ds18b20_read','soil_read'].forEach(function(i){var e=$(i);if(e){e.addEventListener('change',d7wahl);}});"
@@ -2859,16 +2866,16 @@ static void webserver_config_send_body_get(String &page_content)
 	// Er steht in der Reiterleiste vorn; wo das Panel im Dokument steht, spielt keine Rolle.
 	seite_senden(page_content);
 	page_content += tmpl(FPSTR(WEB_DIV_PANEL), String(5));
-	// D7 teilen sich Pumpe 2, DHT22 und DS18B20; neben dem Bodenfeuchtesensor ist keiner
-	// der beiden zulaessig. Erwaehnt wird nur ein gewaehlter Sensor.
+	// D7 teilen sich Pumpe 2, DHT22 und DS18B20. Mit einem der beiden Sensoren ist nur ein
+	// Bodenfeuchtesensor in Bereich 1 moeglich. Erwaehnt wird nur ein gewaehlter Sensor.
 	page_content += cfg::dht_read
 		? F("<p data-sensor='dht_read'>")
 		: F("<p data-sensor='dht_read' style='display:none'>");
-	page_content += F("<b>Nicht möglich:</b> DHT22 und Bodenfeuchtesensor sind gleichzeitig gewählt (gemeinsamer Pin D7). Bitte im Reiter Sensoren einen abwählen.</p>");
+	page_content += F("<b>Hinweis:</b> DHT22 ist gewählt. Möglich ist dann nur ein Bodenfeuchtesensor in Bereich 1, ohne Multiplexer und ohne Bereich 2.</p>");
 	page_content += cfg::ds18b20_read
 		? F("<p data-sensor='ds18b20_read'>")
 		: F("<p data-sensor='ds18b20_read' style='display:none'>");
-	page_content += F("<b>Nicht möglich:</b> DS18B20 und Bodenfeuchtesensor sind gleichzeitig gewählt (gemeinsamer Pin D7). Bitte im Reiter Sensoren einen abwählen.</p>");
+	page_content += F("<b>Hinweis:</b> DS18B20 ist gewählt. Möglich ist dann nur ein Bodenfeuchtesensor in Bereich 1, ohne Multiplexer und ohne Bereich 2.</p>");
 	page_content += FPSTR(TABLE_TAG_OPEN);
 	page_content += F("<tr><td title='Sensoren je Bereich als x;y, zusammen höchstens 8. Eine einzelne Zahl gilt für Bereich 1'>Anzahl Sensoren Bereich 1;Bereich 2:&nbsp;</td><td style='width:4em'><input type='text' name='soil_sensor_counts' id='soil_sensor_counts' placeholder='x;y' style='width:4em;box-sizing:border-box' value='");
 	page_content += String(cfg::soil_zone_1_sensor_count) + F(";") + String(cfg::soil_zone_2_sensor_count);
@@ -2932,9 +2939,10 @@ static void webserver_config_send_body_get(String &page_content)
 
 	add_form_checkbox_sensor(Config_dht_read, FPSTR(INTL_DHT22));
 	add_form_checkbox_sensor(Config_soil_read, FPSTR(INTL_SOIL));
-	// Warnung zu D7, gefuellt von d7() und d7wahl() im Skript: Von DHT22, DS18B20 und
-	// Bodenfeuchtesensor ist nur einer waehlbar (DHT22 und DS18B20 belegen D7, den Ausgang
-	// von Pumpe 2).
+	// Hinweis zu D7, gefuellt von d7() und d7wahl() im Skript: DHT22 und DS18B20 belegen
+	// denselben Pin und schliessen sich aus. Mit dem Bodenfeuchtesensor zusammen ist einer
+	// von ihnen nur bei einem einzelnen Sensor in Bereich 1 zulaessig - ohne Multiplexer
+	// und ohne Bereich 2, dessen Pumpe ebenfalls D7 nutzt.
 	page_content += F("<p id='d7_warnung' style='display:none;color:#b33'></p>");
 	add_form_checkbox_sensor(Config_htu21d_read, FPSTR(INTL_HTU21D));
 	add_form_checkbox_sensor(Config_bmx280_read, FPSTR(INTL_BMX280));
@@ -3148,10 +3156,11 @@ static void webserver_config_send_body_get(String &page_content)
 					  "if(c){var mm=/^\\s*(\\d+)\\s*(?:;\\s*(\\d+)\\s*)?$/.exec(c.value),offen=tippen&&/^\\s*\\d*\\s*;?\\s*$/.test(c.value);"
 					  "if((!mm&&!offen)||(mm&&Number(mm[1])+Number(mm[2]||0)>8)){var t='Format x;y, zusammen höchstens 8';"
 					  "fehler.push(titel(c)+' ('+t+')');markiere(c,'fehl',t);}}"
-					  // Von DHT22, DS18B20 und Bodenfeuchtesensor nur einer, siehe d7() oben.
-					  "var gw=[['dht_read','DHT22'],['ds18b20_read','DS18B20'],['soil_read','Bodenfeuchtesensor HW-390']]"
-					  ".filter(function(p){var e=g(p[0]);return e&&e.checked;});"
-					  "if(gw.length>1){fehler.push(gw.map(function(p){return p[1];}).join(' und ')+' sind gleichzeitig gewählt (Reiter Sensoren, gemeinsamer Pin D7)');}"
+					  // Regel zu D7 wie d7problem() im Skript des Reiters Weitere Einstellungen.
+					  // Betrifft sie die Sensoranzahl, wird auch das Feld markiert.
+					  "if(typeof d7problem=='function'){var p7=d7problem();if(p7){fehler.push(p7);"
+					  "if(c&&!c.classList.contains('fehl')&&p7.indexOf('Bodenfeuchtesensor')>=0){"
+					  "markiere(c,'fehl','mit '+(g('dht_read')&&g('dht_read').checked?'DHT22':'DS18B20')+' nur ein Sensor in Bereich 1');}}}"
 					  "return fehler;}"
 					  // Waehrend der Eingabe: Fehlermarken neu bilden; eine Korrekturmarke der
 					  // Firmware verschwindet, sobald das Feld bearbeitet wird.
