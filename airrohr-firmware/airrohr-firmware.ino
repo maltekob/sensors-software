@@ -60,7 +60,10 @@
 #include <pgmspace.h>
 
 // increment on change
-#define SOFTWARE_VERSION_STR "NRZ-2024-135"
+// Fork Zisternenbetrieb auf Basis von NRZ-2024-135: Datum des Releases, bei jedem
+// neuen Release anpassen. Das "N" am Anfang muss bleiben - readConfig() erkennt
+// daran eine von dieser Firmware geschriebene config.json.
+#define SOFTWARE_VERSION_STR "NRZ-2026-12-06-zisterne"
 String SOFTWARE_VERSION(SOFTWARE_VERSION_STR);
 
 /*****************************************************************
