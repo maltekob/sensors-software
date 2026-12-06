@@ -65,7 +65,10 @@ python -m esptool --port COM3 write_flash 0x0 airrohr-zisterne-nodemcuv2-de.bin
 
 ### Selbst bauen
 
-Mit [PlatformIO](https://platformio.org/):
+**Unter Windows mit VS Code:** Ein Skript richtet Git, VS Code und PlatformIO ein und legt
+eine Desktop-Verknüpfung an, siehe [INSTALLATION.md](airrohr-firmware/INSTALLATION.md).
+
+Mit [PlatformIO](https://platformio.org/) auf der Kommandozeile:
 
 ```
 git clone -b zisternenbetrieb https://github.com/maltekob/sensors-software.git

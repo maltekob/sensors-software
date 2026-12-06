@@ -1,0 +1,66 @@
+{
+	"folders": [
+		{
+			"name": "airrohr-firmware",
+			"path": "."
+		}
+	],
+	"settings": {
+		// Git-Repository liegt eine Ebene hoeher (sensors-software) - automatisch einbinden
+		"git.openRepositoryInParentFolders": "always",
+		"git.detectSubmodules": true,
+		"files.encoding": "utf8",
+		"platformio-ide.activateOnlyOnPlatformIOProject": true,
+		"platformio-ide.autoOpenPlatformIOIniFile": false
+	},
+	"tasks": {
+		"version": "2.0.0",
+		"tasks": [
+			{
+				"label": "1 Firmware compilieren",
+				"type": "process",
+				"command": "${env:USERPROFILE}\\.platformio\\penv\\Scripts\\pio.exe",
+				"args": ["run"],
+				"options": { "cwd": "${workspaceFolder}" },
+				"group": { "kind": "build", "isDefault": true },
+				"problemMatcher": ["$platformio"]
+			},
+			{
+				"label": "2 Firmware auf NodeMCU flashen (USB)",
+				"type": "process",
+				"command": "${env:USERPROFILE}\\.platformio\\penv\\Scripts\\pio.exe",
+				"args": ["run", "-t", "upload"],
+				"options": { "cwd": "${workspaceFolder}" },
+				"group": "build",
+				"problemMatcher": ["$platformio"]
+			},
+			{
+				"label": "3 Serieller Monitor (9600 Baud)",
+				"type": "process",
+				"command": "${env:USERPROFILE}\\.platformio\\penv\\Scripts\\pio.exe",
+				"args": ["device", "monitor", "-b", "9600", "--filter", "esp8266_exception_decoder"],
+				"options": { "cwd": "${workspaceFolder}" },
+				"isBackground": false,
+				"problemMatcher": []
+			},
+			{
+				"label": "4 Angeschlossene Geraete anzeigen",
+				"type": "process",
+				"command": "${env:USERPROFILE}\\.platformio\\penv\\Scripts\\pio.exe",
+				"args": ["device", "list"],
+				"problemMatcher": []
+			},
+			{
+				"label": "5 Neuesten Stand von GitHub holen",
+				"type": "process",
+				"command": "git",
+				"args": ["pull", "--ff-only"],
+				"options": { "cwd": "${workspaceFolder}/.." },
+				"problemMatcher": []
+			}
+		]
+	},
+	"extensions": {
+		"recommendations": ["platformio.platformio-ide"]
+	}
+}
