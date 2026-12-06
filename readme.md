@@ -1,3 +1,144 @@
+# airRohr mit Bodenfeuchte und Bewässerung aus der Zisterne
+
+Dieser Fork erweitert die [airRohr-Firmware von Sensor.Community](https://github.com/opendata-stuttgart/sensors-software)
+um **Bodenfeuchtemessung** und eine **Pumpensteuerung für zwei Bewässerungsbereiche**.
+Die Steuerung ist für den unbeaufsichtigten Betrieb aus einem begrenzten Wasservorrat
+abgesichert. Feinstaub- und Wettersensoren funktionieren weiter wie im Original.
+Die Weboberfläche ist deutsch.
+
+Der Code liegt im Branch `zisternenbetrieb`, Ordner [`airrohr-firmware/`](airrohr-firmware/).
+
+## Funktionen
+
+- **Bodenfeuchte** mit kapazitiven Sensoren (HW-390): einer direkt an A0 oder bis zu acht
+  über einen Multiplexer 74HC4051, verteilt auf Bereich 1 und Bereich 2.
+- **Zwei Pumpen** über ein Low-aktives Relaismodul. Die Automatik arbeitet mit einer
+  Ein- und einer Ausschaltschwelle je Bereich, begrenzter Laufzeit am Stück, Sickerpause
+  sowie einem Stunden- und einem Tagesbudget. Der Handbetrieb schaltet nach einer
+  einstellbaren Zeit selbst ab.
+- **Trockenlauferkennung:** Nach jedem Lauf wird geprüft, ob die Bodenfeuchte gestiegen ist.
+  Steigt sie gar nicht, wird der Bereich gesperrt (leere Zisterne, unterbrochene Leitung,
+  defekte Pumpe). Ein nur zu geringer Anstieg löst lediglich eine Warnung aus.
+  Einzelheiten stehen in [ZISTERNENBETRIEB.md](airrohr-firmware/ZISTERNENBETRIEB.md).
+- **Außenluftfeuchte:** Sind BME280 und DHT22 beide aktiv, wird sie aus dem Dampfdruck des
+  BME280 und der Temperatur des DHT22 berechnet. Das ist sinnvoll, wenn der BME280 im
+  wärmeren Gehäuse sitzt.
+- **Werteseite** mit Aktualisierung alle 5 s, Pumpenzustand und Warnungen.
+- **Datenziele:** Sensor.Community, openSenseMap (auch Bodenfeuchte, Pumpenzustand und
+  Außenluftfeuchte), InfluxDB. Ein passendes Grafana-Dashboard liegt bei.
+- **Firmware-Update per WLAN** (ArduinoOTA), nur mit gesetztem Passwort.
+- **Automatische Updates sind abgeschaltet.** Sonst würde das Gerät die Original-Firmware
+  laden und die Bewässerung wäre weg.
+
+## Anschlüsse (NodeMCU v2, ESP8266)
+
+| Pin | Belegung |
+|---|---|
+| A0 | Bodenfeuchte: Sensor direkt oder Ausgang Z des 74HC4051 |
+| D0, D6, D8 | Multiplexer S0, S1, S2 (nur bei mehr als einem Sensor; /EN an GND) |
+| D5 | Relais Pumpe 1 (Low-aktiv) |
+| D7 | Relais Pumpe 2 (Low-aktiv), **gemeinsam mit DHT22 und DS18B20** |
+| D3, D4 | I2C: SDA, SCL (z. B. BME280) |
+| D1, D2 | Feinstaubsensor SDS011 (wie im Original) |
+
+D7 kann nur eine Aufgabe übernehmen. Mit DHT22 oder DS18B20 gibt es keinen Bereich 2 und
+nur einen Bodenfeuchtesensor ohne Multiplexer. Die Konfigurationsseite verhindert
+unzulässige Kombinationen.
+
+Ein Beispielaufbau in einer Abzweigdose OBO T100 mit Netzliste, Kabelsatz und
+Verdrahtungsplan liegt in [`airrohr-firmware/doc/T100/`](airrohr-firmware/doc/T100/LIESMICH.md).
+
+## Installieren
+
+### Fertige Firmware
+
+Die Datei `airrohr-zisterne-nodemcuv2-de.bin` steht unter
+[Releases](https://github.com/maltekob/sensors-software/releases/latest). Geflasht wird
+mit [esptool](https://github.com/espressif/esptool):
+
+```
+pip install esptool
+python -m esptool --port COM3 write_flash 0x0 airrohr-zisterne-nodemcuv2-de.bin
+```
+
+(`COM3` durch den eigenen Port ersetzen, unter Linux z. B. `/dev/ttyUSB0`.)
+
+### Selbst bauen
+
+Mit [PlatformIO](https://platformio.org/):
+
+```
+git clone -b zisternenbetrieb https://github.com/maltekob/sensors-software.git
+cd sensors-software/airrohr-firmware
+pio run -e nodemcuv2 -t upload
+```
+
+### Wenn das Flashen über USB scheitert
+
+- **I2C-Modul an D3 abziehen.** D3 ist GPIO0, und der Pull-up eines BME280 verhindert
+  den Download-Modus. esptool meldet dann „Failed to connect“, obwohl Kabel und Treiber
+  in Ordnung sind.
+- Manche NodeMCU mit CH340-Nachbau öffnen den COM-Port unter Windows nur mit einem älteren
+  Treiber (3.5). Neuere Versionen erkennen das Board zwar, scheitern aber beim Öffnen des Ports.
+
+### Später per WLAN
+
+Unter *Konfiguration → Weitere Einstellungen* ein Passwort für das Firmware-Update per WLAN setzen, dann:
+
+```
+set OTA_HOST=<IP des Geräts>
+set OTA_PASSWORD=<dasselbe Passwort>
+pio run -e nodemcuv2_ota -t upload
+```
+
+## Einrichten
+
+1. Beim ersten Start öffnet das Gerät den WLAN-Zugangspunkt `airRohr-<Chip-ID>`.
+   Damit verbinden, im Browser `192.168.4.1` aufrufen und das eigene WLAN eintragen.
+2. Unter *Konfiguration → Sensoren* den Bodenfeuchtesensor einschalten.
+   Im Reiter *Bodenfeuchte* die Anzahl der Sensoren je Bereich als `x;y` eintragen
+   (zusammen höchstens 8).
+3. **Kalibrieren:** Den Rohwert jedes Sensors an trockener Luft und in Wasser ablesen.
+   Er steht auf der Werteseite als `[roh …]` vor dem Prozentwert. Den *Trocken*-Wert etwas **über** den
+   Luftwert setzen, den *Nass*-Wert etwas unter den Wasserwert.
+   Ein zu niedriger Trocken-Wert ist tückisch: Der Sensor fällt dann genau bei
+   trockenem Boden aus der Bewertung, und die Automatik wässert nicht.
+4. Schwellen und Laufzeiten prüfen. Die Vorgaben sind vorsichtig gewählt:
+
+| Einstellung | Vorgabe |
+|---|---|
+| Pumpe ein unter / aus über | 58 % / 70 % |
+| Laufzeit am Stück, danach Sickerpause | 1 min, 5 min |
+| Höchstlaufzeit Automatik | 2 min je Stunde, 30 min je 24 h |
+| Handbetrieb schaltet ab nach | 15 min |
+| Sperre nach Laufzeit ohne Feuchteanstieg | 5 min |
+| geforderter Anstieg je Lauf | 3 Prozentpunkte |
+
+## Grenzen
+
+Der Trockenlaufschutz in der Software erkennt eine leere Zisterne erst, nachdem die Pumpe
+schon trocken gelaufen ist. Die Sperren liegen im RAM und überleben keinen Neustart.
+**Ein Schwimmerschalter, der die Pumpe direkt vom Strom trennt, bleibt der eigentliche
+Schutz.** Arbeiten an 230 V nur mit entsprechender Fachkenntnis.
+
+## Weitere Dateien in `airrohr-firmware/`
+
+| Datei | Inhalt |
+|---|---|
+| [ZISTERNENBETRIEB.md](airrohr-firmware/ZISTERNENBETRIEB.md) | Absicherung der Pumpensteuerung im Detail |
+| [BME280-AUSFALL.md](airrohr-firmware/BME280-AUSFALL.md) | Ausfall des BME280 bei unzureichender Versorgung |
+| `grafana-dashboard-bewaesserung.json` | Grafana-Dashboard für die InfluxDB-Daten |
+| `influx-aussenfeuchte-nachtragen.py` | Außenluftfeuchte nachträglich in die InfluxDB schreiben |
+| `opensensemap-messwerte-loeschen.ps1` | Fehlwerte von der openSenseMap löschen (eigene IDs eintragen) |
+
+## Lizenz
+
+GPL-3.0 wie das Original, siehe [LICENSE.md](airrohr-firmware/LICENSE.md).
+
+---
+
+# Original-README (Sensor.Community)
+
 firmware master branch: [![Build Status](https://github.com/opendata-stuttgart/sensors-software/actions/workflows/airohr-firmware.yml/badge.svg?branch=master)](https://github.com/opendata-stuttgart/sensors-software/actions/workflows/airohr-firmware.yml?query=branch%3Amaster)  
 firmware beta branch: [![Build Status](https://github.com/opendata-stuttgart/sensors-software/actions/workflows/airohr-firmware.yml/badge.svg?branch=beta)](https://github.com/opendata-stuttgart/sensors-software/actions/workflows/airohr-firmware.yml?query=branch%3Abeta)
 
