@@ -50,15 +50,16 @@ alle Schnittl&auml;ngen, die Farben am Doppelrelais (11.10.: 12&nbsp;V gelb,
 (GND braun, 3,3&nbsp;V orange, Signale blau und gr&uuml;n, wei&szlig;-gestreift = Reserve), 3,3-V-Adern in
 der T100 rot (neu <b>W17</b>/<b>W18</b>; <b>W16</b> grün), <code>-X7</code> 3-polig in der 230-V-Kammer, Einspeisung am Relais an
 <code>COM2</code>.</p>
+<div class="note" style="border-left-color:#c2410c"><b>Stand 22.12.2026 &ndash; so ist es gebaut</b> (Tischprobe am 21.12. bestanden). Seit dem 20.12. f&uuml;hrt <b>ein LAN-Kabel</b> beide Etagen: die einfarbigen Adern (Karte <b>W7</b>) gehen im Ventilkasten &uuml;ber vier Wagos 221-412 auf ein zweites LAN-St&uuml;ck zur Verteilerdose 1.&nbsp;OG, die wei&szlig;-gestreiften (Karte <b>W8</b>: wei&szlig;-blau <code>Y2</code>, wei&szlig;-gr&uuml;n <code>Y3</code>, wei&szlig;-braun <code>VEE</code>, wei&szlig;-orange <code>-X7</code> Pol&nbsp;3) laufen ohne Klemmstelle zur Dose 2.&nbsp;OG. <b>W17</b>/<b>W18</b> entfallen: orange und wei&szlig;-orange gehen direkt in <code>-X7</code> Pol&nbsp;2 und 3, etwa 150&nbsp;mm ab <code>CLMP_3K</code>. Unten am Multiplexer <b>ein 8-poliges Geh&auml;use &uuml;ber Pos&nbsp;4&hellip;11</b>. Zwischen Box und Ventilkasten <b>Wellrohr 18&nbsp;mm</b> statt Schutzschlauch NW17. Ventilkabel gebaut: wei&szlig; 3&nbsp;&times;&nbsp;0,3&nbsp;mm&sup2;, rot <code>NO1</code>, schwarz <code>NO2</code>, gelb 12&nbsp;V minus. Verteilerdosen: 3,3&nbsp;V und GND je Wago 221-413, Signale je 221-412; Sensorkabel rot +3,3&nbsp;V, schwarz GND, gelb Signal. Die Karten unten sind so nachgezogen; Lage und L&auml;nge der Adern im Bild sind schematisch. Ader f&uuml;r Ader: <code>T100-Netzliste.md</code>, Nachtrag 21.12.</div>
 
 <h2>1. &Uuml;bersicht</h2>
 <table><thead><tr><th>Kabel</th><th>Aufdruck</th><th>von &rarr; nach</th>
 <th>Adern</th><th>Schnittl&auml;nge</th><th>Leitungstyp</th></tr></thead>
-<tbody><tr><td><b>Zuleitung 230 V</b></td><td class='k'>W1</td><td>Gehäusewand → Wago L und Wago N</td><td class='n'>2</td><td class='n'>95…125 mm</td><td>vorhandenes Mantelkabel</td></tr><tr><td><b>Primärleitungen der Netzteile</b></td><td class='k'>W9</td><td>Wago L und Wago N → 12-V- und 5-V-Netzteil</td><td class='n'>4</td><td class='n'>60…105 mm</td><td>0,75 mm² flexibel, H05V-K</td></tr><tr><td><b>12-V-Einspeisung</b></td><td class='k'>W2</td><td>12-V-Netzteil → Relais COM1, nur noch die Plusader</td><td class='n'>1</td><td class='n'>120 mm</td><td>0,5 mm² flexibel</td></tr><tr><td><b>Drahtbrücke am Relais</b></td><td class='k'>W3</td><td>Relais COM1 → Relais COM2</td><td class='n'>1</td><td class='n'>nachmessen</td><td>0,5 mm² flexibel</td></tr><tr><td><b>Strang E — 5-V-Einspeisung</b></td><td class='k'>W4</td><td>5-V-Netzteil → NodeMCU VIN und GND</td><td class='n'>2</td><td class='n'>100…105 mm</td><td>AWG28 Rainbow-Flachband</td></tr><tr><td><b>Stichleitung Sensorversorgung</b></td><td class='k'>W16</td><td>NodeMCU D-Leiste Pos 15 (3V3) → -X7, 3,3 V der Bodensensoren</td><td class='n'>1</td><td class='n'>125 mm</td><td>AWG28 Rainbow-Flachband</td></tr><tr><td><b>3,3-V-Zuleitung LAN 1. OG</b></td><td class='k'>W17</td><td>Übergang an der LAN-Ader 1. OG → -X7 in der 230-V-Kammer</td><td class='n'>1</td><td class='n'>155 mm</td><td>Litze rot</td></tr><tr><td><b>3,3-V-Zuleitung LAN 2. OG</b></td><td class='k'>W18</td><td>Übergang an der LAN-Ader 2. OG → -X7 in der 230-V-Kammer</td><td class='n'>1</td><td class='n'>145 mm</td><td>Litze rot</td></tr><tr><td><b>Strang A1 — Analogader</b></td><td class='k'>W10</td><td>NodeMCU A0 und GND → Multiplexer Z und VEE</td><td class='n'>3</td><td class='n'>60…75 mm</td><td>AWG28 Rainbow-Flachband</td></tr><tr><td><b>Strang A2 — Kanalwahl</b></td><td class='k'>W11</td><td>NodeMCU D0 / D6 / D8 / 3V3 / GND → Multiplexer S0 / S1 / S2 / VCC / GND</td><td class='n'>5</td><td class='n'>60 mm</td><td>AWG28 Rainbow-Flachband</td></tr><tr><td><b>Strang B — Relaissteuerung</b></td><td class='k'>W12</td><td>NodeMCU D5 / D7 / 3V3 / GND → Relais-Steuerleiste</td><td class='n'>4</td><td class='n'>100…115 mm</td><td>AWG28 Rainbow-Flachband</td></tr><tr><td><b>Strang C — I²C zum BME280</b></td><td class='k'>W13</td><td>NodeMCU D3 / D4 / 3V3 / GND → BME280 im Zuluftkanal</td><td class='n'>4</td><td class='n'>245…255 mm</td><td>AWG28 Rainbow-Flachband</td></tr><tr><td><b>Strang D — Feinstaubsensor</b></td><td class='k'>W14</td><td>SDS011 → NodeMCU, beide Leisten</td><td class='n'>4</td><td class='n'>120…125 mm</td><td>Originalkabel des SDS011, gekürzt</td></tr><tr><td><b>Ventilkabel zur Ventil-Dose</b></td><td class='k'>W6</td><td>Relais-Schraubklemmen und 12-V-Netzteil → Ventil-Dose, rund 1,5 m</td><td class='n'>3</td><td class='n'>innen 60…135 mm + 1,5 m im Schlauch</td><td>3 × 0,5 mm², ohne grüngelb, flexibel, Außen-ø ≤ 5,5 — im Schutzschlauch NW17</td></tr><tr><td><b>LAN 1. OG</b></td><td class='k'>W7</td><td>Verteilerdose 1. OG → Multiplexer Y0/Y1/GND und über W17 an -X7</td><td class='n'>8</td><td class='n'>innen 60…70 mm, Mantel messen</td><td>CAT, im Schutzschlauch bis zur Ventil-Dose</td></tr><tr><td><b>LAN 2. OG</b></td><td class='k'>W8</td><td>Verteilerdose 2. OG → Multiplexer Y2/Y3/VEE und über W18 an -X7</td><td class='n'>8</td><td class='n'>innen 60…75 mm, Mantel messen</td><td>CAT, im Schutzschlauch bis zur Ventil-Dose</td></tr><tr><td><b>Sensorleitung</b></td><td class='k'>W20</td><td>Verteilerdose 1. OG → Bodenfeuchtesensor 1</td><td class='n'>3</td><td class='n'>nachmessen</td><td>3-adrig flexibel, ≤ 2 m</td></tr><tr><td><b>Sensorleitung</b></td><td class='k'>W21</td><td>Verteilerdose 1. OG → Bodenfeuchtesensor 2</td><td class='n'>3</td><td class='n'>nachmessen</td><td>3-adrig flexibel, ≤ 2 m</td></tr><tr><td><b>Sensorleitung</b></td><td class='k'>W22</td><td>Verteilerdose 2. OG → Bodenfeuchtesensor 3</td><td class='n'>3</td><td class='n'>nachmessen</td><td>3-adrig flexibel, ≤ 2 m</td></tr><tr><td><b>Sensorleitung</b></td><td class='k'>W23</td><td>Verteilerdose 2. OG → Bodenfeuchtesensor 4</td><td class='n'>3</td><td class='n'>nachmessen</td><td>3-adrig flexibel, ≤ 2 m</td></tr></tbody></table>
+<tbody><tr><td><b>Zuleitung 230 V</b></td><td class='k'>W1</td><td>Gehäusewand → Wago L und Wago N</td><td class='n'>2</td><td class='n'>95…125 mm</td><td>vorhandenes Mantelkabel</td></tr><tr><td><b>Primärleitungen der Netzteile</b></td><td class='k'>W9</td><td>Wago L und Wago N → 12-V- und 5-V-Netzteil</td><td class='n'>4</td><td class='n'>60…105 mm</td><td>0,75 mm² flexibel, H05V-K</td></tr><tr><td><b>12-V-Einspeisung</b></td><td class='k'>W2</td><td>12-V-Netzteil → Relais COM1, nur noch die Plusader</td><td class='n'>1</td><td class='n'>120 mm</td><td>0,5 mm² flexibel</td></tr><tr><td><b>Drahtbrücke am Relais</b></td><td class='k'>W3</td><td>Relais COM1 → Relais COM2</td><td class='n'>1</td><td class='n'>nachmessen</td><td>0,5 mm² flexibel</td></tr><tr><td><b>Strang E — 5-V-Einspeisung</b></td><td class='k'>W4</td><td>5-V-Netzteil → NodeMCU VIN und GND</td><td class='n'>2</td><td class='n'>100…105 mm</td><td>AWG28 Rainbow-Flachband</td></tr><tr><td><b>Stichleitung Sensorversorgung</b></td><td class='k'>W16</td><td>NodeMCU D-Leiste Pos 15 (3V3) → -X7, 3,3 V der Bodensensoren</td><td class='n'>1</td><td class='n'>125 mm</td><td>AWG28 Rainbow-Flachband</td></tr><tr style="opacity:.5"><td><s>3,3-V-Zuleitung LAN 1. OG</s></td><td class='k'>W17</td><td><b>entfällt (21.12.)</b> — LAN orange direkt an -X7 Pol 2</td><td class='n'>—</td><td class='n'>—</td><td>—</td></tr><tr style="opacity:.5"><td><s>3,3-V-Zuleitung LAN 2. OG</s></td><td class='k'>W18</td><td><b>entfällt (21.12.)</b> — LAN weiß-orange direkt an -X7 Pol 3</td><td class='n'>—</td><td class='n'>—</td><td>—</td></tr><tr><td><b>Strang A1 — Analogader</b></td><td class='k'>W10</td><td>NodeMCU A0 und GND → Multiplexer Z und VEE</td><td class='n'>3</td><td class='n'>60…75 mm</td><td>AWG28 Rainbow-Flachband</td></tr><tr><td><b>Strang A2 — Kanalwahl</b></td><td class='k'>W11</td><td>NodeMCU D0 / D6 / D8 / 3V3 / GND → Multiplexer S0 / S1 / S2 / VCC / GND</td><td class='n'>5</td><td class='n'>60 mm</td><td>AWG28 Rainbow-Flachband</td></tr><tr><td><b>Strang B — Relaissteuerung</b></td><td class='k'>W12</td><td>NodeMCU D5 / D7 / 3V3 / GND → Relais-Steuerleiste</td><td class='n'>4</td><td class='n'>100…115 mm</td><td>AWG28 Rainbow-Flachband</td></tr><tr><td><b>Strang C — I²C zum BME280</b></td><td class='k'>W13</td><td>NodeMCU D3 / D4 / 3V3 / GND → BME280 im Zuluftkanal</td><td class='n'>4</td><td class='n'>245…255 mm</td><td>AWG28 Rainbow-Flachband</td></tr><tr><td><b>Strang D — Feinstaubsensor</b></td><td class='k'>W14</td><td>SDS011 → NodeMCU, beide Leisten</td><td class='n'>4</td><td class='n'>120…125 mm</td><td>Originalkabel des SDS011, gekürzt</td></tr><tr><td><b>Ventilkabel zur Ventil-Dose</b></td><td class='k'>W6</td><td>Relais-Schraubklemmen und 12-V-Netzteil → Ventilkasten, ≈ 2,85 m im Wellrohr</td><td class='n'>3</td><td class='n'>innen 60…135 mm + ≈ 3,3 m mit Anschlüssen</td><td>gebaut: weiß 3 × 0,3 mm² (rot, schwarz, gelb), im Wellrohr 18 mm</td></tr><tr><td><b>LAN 1. OG</b> — einfarbige Adern des LAN-Kabels zum 2. OG</td><td class='k'>W7</td><td>Verteilerdose 1. OG → zweites LAN-Stück → Abzweig im Ventilkasten → Multiplexer Y0/Y1/GND, orange direkt an -X7 Pol 2</td><td class='n'>4</td><td class='n'>innen 60…70 mm, orange ≈ 150 mm</td><td>Cat6, im Wellrohr bis in den Ventilkasten</td></tr><tr><td><b>LAN 2. OG</b> — weiß-gestreifte Adern desselben Kabels</td><td class='k'>W8</td><td>Verteilerdose 2. OG → Multiplexer Y2/Y3/VEE, weiß-orange direkt an -X7 Pol 3</td><td class='n'>4</td><td class='n'>innen 60…75 mm, weiß-orange ≈ 150 mm</td><td>dasselbe Kabel, ab dem Ventilkasten mit dem Silikonschlauch 2. OG</td></tr><tr><td><b>Sensorleitung</b></td><td class='k'>W20</td><td>Verteilerdose 1. OG → Bodenfeuchtesensor 1</td><td class='n'>3</td><td class='n'>nachmessen</td><td>3-adrig flexibel, ≤ 2 m</td></tr><tr><td><b>Sensorleitung</b></td><td class='k'>W21</td><td>Verteilerdose 1. OG → Bodenfeuchtesensor 2</td><td class='n'>3</td><td class='n'>nachmessen</td><td>3-adrig flexibel, ≤ 2 m</td></tr><tr><td><b>Sensorleitung</b></td><td class='k'>W22</td><td>Verteilerdose 2. OG → Bodenfeuchtesensor 3</td><td class='n'>3</td><td class='n'>nachmessen</td><td>3-adrig flexibel, ≤ 2 m</td></tr><tr><td><b>Sensorleitung</b></td><td class='k'>W23</td><td>Verteilerdose 2. OG → Bodenfeuchtesensor 4</td><td class='n'>3</td><td class='n'>nachmessen</td><td>3-adrig flexibel, ≤ 2 m</td></tr></tbody></table>
 <p class="lead" style="font-size:13px">64 Adern, davon 39 selbst gecrimpte
 Dupont-Kontakte &ndash; mit Verschnitt 50 St&uuml;ck einplanen.
 <b>W9</b> ist neu vergeben (Prim&auml;rleitungen der Netzteile);
-<b>W17</b>/<b>W18</b> sind seit dem 24.10. die roten 3,3-V-Zuleitungen; <b>W15</b> und <b>W19</b> bleiben als L&uuml;cke frei.</p>
+<b>W17</b>/<b>W18</b> waren vom 24.10. bis 21.12. die roten 3,3-V-Zuleitungen und entfallen; <b>W15</b> und <b>W19</b> bleiben als L&uuml;cke frei.</p>
 
 <h2>2. Die Kabel einzeln</h2>
 <p class="lead">Links der Steckverbinder am Anfang, rechts der am Ende. Die Zahl neben dem Pinnamen ist die
@@ -224,8 +225,8 @@ hinter dem B&uuml;ndel bedeutet gemeinsamer Mantel.</p>
 <path d="M148.0,81.0 C174.0,81.0 140.0,90.0 166.0,90.0 L460.0,90.0 C486.0,90.0 486.0,81.0 512.0,81.0" fill="none" stroke="#000" stroke-opacity=".30" stroke-width="4.6" stroke-linecap="round"/>
 <path d="M148.0,81.0 C174.0,81.0 140.0,90.0 166.0,90.0 L460.0,90.0 C486.0,90.0 486.0,81.0 512.0,81.0" fill="none" stroke="#2f9a4a" stroke-width="3.2" stroke-linecap="round"/>
 <text class="sig" x="232" y="85.5">+3V3 · grün · 125 mm</text>
-</svg></figure><figure class="card"><svg viewBox="0 0 660 134" width="100%" role="img" aria-label="W17">
-<text class="cid" x="2" y="21">3,3-V-Zuleitung LAN 1. OG</text>
+</svg></figure><figure class="card" style="opacity:.4"><svg viewBox="0 0 660 134" width="100%" role="img" aria-label="W17">
+<text class="cid" x="2" y="21">3,3-V-Zuleitung LAN 1. OG — entfällt seit 21.12.</text>
 <text class="ctyp" x="658" y="21" text-anchor="end">Litze rot</text>
 <text class="cweg" x="2" y="37">Aufdruck W17 — Übergang an der LAN-Ader 1. OG (orange) → -X7 in der 230-V-Kammer</text>
 <line class="hr" x1="0" y1="42" x2="660" y2="42"/>
@@ -242,8 +243,8 @@ hinter dem B&uuml;ndel bedeutet gemeinsamer Mantel.</p>
 <path d="M148.0,81.0 C174.0,81.0 140.0,90.0 166.0,90.0 L460.0,90.0 C486.0,90.0 486.0,81.0 512.0,81.0" fill="none" stroke="#000" stroke-opacity=".30" stroke-width="4.6" stroke-linecap="round"/>
 <path d="M148.0,81.0 C174.0,81.0 140.0,90.0 166.0,90.0 L460.0,90.0 C486.0,90.0 486.0,81.0 512.0,81.0" fill="none" stroke="#cc3226" stroke-width="3.2" stroke-linecap="round"/>
 <text class="sig" x="232" y="85.5">+3V3 · rot · 155 mm</text>
-</svg></figure><figure class="card"><svg viewBox="0 0 660 134" width="100%" role="img" aria-label="W18">
-<text class="cid" x="2" y="21">3,3-V-Zuleitung LAN 2. OG</text>
+</svg></figure><figure class="card" style="opacity:.4"><svg viewBox="0 0 660 134" width="100%" role="img" aria-label="W18">
+<text class="cid" x="2" y="21">3,3-V-Zuleitung LAN 2. OG — entfällt seit 21.12.</text>
 <text class="ctyp" x="658" y="21" text-anchor="end">Litze rot</text>
 <text class="cweg" x="2" y="37">Aufdruck W18 — Übergang an der LAN-Ader 2. OG (orange) → -X7 in der 230-V-Kammer</text>
 <line class="hr" x1="0" y1="42" x2="660" y2="42"/>
@@ -463,8 +464,8 @@ hinter dem B&uuml;ndel bedeutet gemeinsamer Mantel.</p>
 <text class="sig" x="232" y="166.5">+5V · weiß · 120 mm  ▸ kurz, lang, kurz, lang</text>
 </svg></figure><figure class="card"><svg viewBox="0 0 660 286" width="100%" role="img" aria-label="W6">
 <text class="cid" x="2" y="21">Ventilkabel zur Ventil-Dose</text>
-<text class="ctyp" x="658" y="21" text-anchor="end">3 × 0,5 mm², ohne grüngelb, flexibel, Außen-ø ≤ 5,5 — im Schutzschlauch NW17</text>
-<text class="cweg" x="2" y="37">Aufdruck W6 — Relais-Schraubklemmen und 12-V-Netzteil → Ventil-Dose, rund 1,5 m</text>
+<text class="ctyp" x="658" y="21" text-anchor="end">gebaut: weiß 3 × 0,3 mm², im Wellrohr 18 mm</text>
+<text class="cweg" x="2" y="37">Aufdruck W6 — Relais und 12-V-Netzteil → Ventilkasten, ≈ 2,85 m · gebaut: rot NO1, schwarz NO2, gelb −12 V</text>
 <line class="hr" x1="0" y1="42" x2="660" y2="42"/>
 <rect x="108" y="97.0" width="40" height="44.0" rx="4" fill="#2f7d32"/>
 <rect x="139" y="105.0" width="6" height="6" rx="1" fill="#d8dde0"/>
@@ -506,11 +507,11 @@ hinter dem B&uuml;ndel bedeutet gemeinsamer Mantel.</p>
 <text class="sig" x="232" y="161.5">VALVE-2 · schwarz · innen 65 mm</text>
 <path d="M148.0,206.0 C174.0,206.0 140.0,180.0 166.0,180.0 L460.0,180.0 C486.0,180.0 486.0,209.0 512.0,209.0" fill="none" stroke="#000" stroke-opacity=".30" stroke-width="4.6" stroke-linecap="round"/>
 <path d="M148.0,206.0 C174.0,206.0 140.0,180.0 166.0,180.0 L460.0,180.0 C486.0,180.0 486.0,209.0 512.0,209.0" fill="none" stroke="#2a63a8" stroke-width="3.2" stroke-linecap="round"/>
-<text class="sig" x="232" y="175.5">-12V · blau · innen 135 mm</text>
+<text class="sig" x="232" y="175.5">-12V · gelb (gebaut; geplant blau) · innen 135 mm</text>
 </svg></figure><figure class="card"><svg viewBox="0 0 660 504" width="100%" role="img" aria-label="W7">
-<text class="cid" x="2" y="21">LAN 1. OG</text>
-<text class="ctyp" x="658" y="21" text-anchor="end">CAT, im Schutzschlauch bis zur Ventil-Dose</text>
-<text class="cweg" x="2" y="37">Aufdruck W7 — Verteilerdose 1. OG → Multiplexer Y0/Y1/GND und über W17 an -X7</text>
+<text class="cid" x="2" y="21">LAN 1. OG — einfarbige Adern</text>
+<text class="ctyp" x="658" y="21" text-anchor="end">Cat6, im Wellrohr bis in den Ventilkasten</text>
+<text class="cweg" x="2" y="37">W7 — Dose 1. OG → zweites LAN-Stück → Abzweig im Ventilkasten → Mux Y0/Y1/GND, orange direkt an -X7 Pol 2</text>
 <line class="hr" x1="0" y1="42" x2="660" y2="42"/>
 <rect x="108" y="70.0" width="40" height="22.0" rx="4" fill="#e2891e"/>
 <rect x="139" y="78.0" width="6" height="6" rx="1" fill="#6f757a"/>
@@ -529,23 +530,23 @@ hinter dem B&uuml;ndel bedeutet gemeinsamer Mantel.</p>
 <rect x="111" y="223.0" width="15" height="5" rx="2" fill="#6f757a"/>
 <text class="pin" x="104" y="236.6" text-anchor="end">Pol 1</text>
 <text class="con" x="2" y="215.0" text-anchor="start">Wago GND — Verteilerdose 1. OG</text>
-<text class="bau" x="2" y="257.0" text-anchor="start">Wago 221 · 5-polig · 10 mm abisoliert</text>
+<text class="bau" x="2" y="257.0" text-anchor="start">Wago 221-413 · 3-polig · 11 mm abisoliert</text>
 <rect x="108" y="298.0" width="40" height="22.0" rx="4" fill="#e2891e"/>
 <rect x="139" y="306.0" width="6" height="6" rx="1" fill="#6f757a"/>
 <rect x="111" y="299.0" width="15" height="5" rx="2" fill="#6f757a"/>
 <text class="pin" x="104" y="312.6" text-anchor="end">Pol 1</text>
 <text class="con" x="2" y="291.0" text-anchor="start">Wago 3,3 V — Verteilerdose 1. OG</text>
-<text class="bau" x="2" y="333.0" text-anchor="start">Wago 221 · 5-polig · 10 mm abisoliert</text>
+<text class="bau" x="2" y="333.0" text-anchor="start">Wago 221-413 · 3-polig · 11 mm abisoliert</text>
 <rect x="118" y="382.0" width="26" height="6" rx="3" fill="#aab0b6"/>
 <rect x="118" y="404.0" width="26" height="6" rx="3" fill="#aab0b6"/>
 <rect x="118" y="426.0" width="26" height="6" rx="3" fill="#aab0b6"/>
 <rect x="118" y="448.0" width="26" height="6" rx="3" fill="#aab0b6"/>
-<text class="pin" x="104" y="388.6" text-anchor="end">frei</text>
-<text class="pin" x="104" y="410.6" text-anchor="end">frei</text>
-<text class="pin" x="104" y="432.6" text-anchor="end">frei</text>
-<text class="pin" x="104" y="454.6" text-anchor="end">frei</text>
-<text class="con" x="2" y="367.0" text-anchor="start">Reserveadern</text>
-<text class="bau" x="2" y="475.0" text-anchor="start">blanke Litze · zurückgeschnitten</text>
+<text class="pin" x="104" y="388.6" text-anchor="end">2. OG</text>
+<text class="pin" x="104" y="410.6" text-anchor="end">2. OG</text>
+<text class="pin" x="104" y="432.6" text-anchor="end">2. OG</text>
+<text class="pin" x="104" y="454.6" text-anchor="end">2. OG</text>
+<text class="con" x="2" y="367.0" text-anchor="start">weiß-gestreift → Dose 2. OG</text>
+<text class="bau" x="2" y="475.0" text-anchor="start">ohne Klemmstelle durch den Ventilkasten · Karte W8</text>
 <rect x="512" y="124.0" width="40" height="66.0" rx="4" fill="#303338"/>
 <rect x="515" y="132.0" width="6" height="6" rx="1" fill="#c9a227"/>
 <rect x="515" y="154.0" width="6" height="6" rx="1" fill="#c9a227"/>
@@ -554,21 +555,21 @@ hinter dem B&uuml;ndel bedeutet gemeinsamer Mantel.</p>
 <text class="pin" x="556" y="160.6" text-anchor="start">Y0  8</text>
 <text class="pin" x="556" y="182.6" text-anchor="start">GND  9</text>
 <text class="con" x="658" y="117.0" text-anchor="end">Multiplexer 74HC4051 — untere Reihe</text>
-<text class="bau" x="658" y="203.0" text-anchor="end">Dupont 2,54 · 5-polig Pos 5…9 · gecrimpt (massive Ader)</text>
+<text class="bau" x="658" y="203.0" text-anchor="end">Dupont 2,54 · 8-polig Pos 4…11 · gecrimpt (massive Ader)</text>
 <rect x="516" y="240.0" width="26" height="6" rx="3" fill="#aab0b6"/>
-<text class="pin" x="556" y="246.6" text-anchor="start">→ W17</text>
-<text class="con" x="658" y="225.0" text-anchor="end">Übergang auf W17 (rot) → -X7</text>
-<text class="bau" x="658" y="267.0" text-anchor="end">massive Ader · Übergang, Art nachtragen</text>
+<text class="pin" x="556" y="246.6" text-anchor="start">Pol 2</text>
+<text class="con" x="658" y="225.0" text-anchor="end">-X7 · 3,3 V (230-V-Kammer)</text>
+<text class="bau" x="658" y="267.0" text-anchor="end">11 mm abisoliert · Schlaufe</text>
 <rect x="516" y="304.0" width="26" height="6" rx="3" fill="#aab0b6"/>
 <rect x="516" y="326.0" width="26" height="6" rx="3" fill="#aab0b6"/>
 <rect x="516" y="348.0" width="26" height="6" rx="3" fill="#aab0b6"/>
 <rect x="516" y="370.0" width="26" height="6" rx="3" fill="#aab0b6"/>
-<text class="pin" x="556" y="310.6" text-anchor="start">frei</text>
-<text class="pin" x="556" y="332.6" text-anchor="start">frei</text>
-<text class="pin" x="556" y="354.6" text-anchor="start">frei</text>
-<text class="pin" x="556" y="376.6" text-anchor="start">frei</text>
-<text class="con" x="658" y="289.0" text-anchor="end">Reserveadern</text>
-<text class="bau" x="658" y="397.0" text-anchor="end">blanke Litze · zurückgeschnitten</text>
+<text class="pin" x="556" y="310.6" text-anchor="start">W8</text>
+<text class="pin" x="556" y="332.6" text-anchor="start">W8</text>
+<text class="pin" x="556" y="354.6" text-anchor="start">W8</text>
+<text class="pin" x="556" y="376.6" text-anchor="start">W8</text>
+<text class="con" x="658" y="289.0" text-anchor="end">weiß-gestreift → Karte W8</text>
+<text class="bau" x="658" y="397.0" text-anchor="end">Mux Y2/Y3/VEE und -X7 Pol 3</text>
 <rect class="mantel" x="170" y="215.0" width="74" height="120" rx="7"/>
 <text class="bau" x="207" y="353.0" text-anchor="middle">Mantel ø 6,8</text>
 <path d="M148.0,81.0 C174.0,81.0 140.0,226.0 166.0,226.0 L460.0,226.0 C486.0,226.0 486.0,157.0 512.0,157.0" fill="none" stroke="#000" stroke-opacity=".30" stroke-width="4.6" stroke-linecap="round"/>
@@ -582,27 +583,27 @@ hinter dem B&uuml;ndel bedeutet gemeinsamer Mantel.</p>
 <text class="sig" x="232" y="249.5">GND · braun · innen 70 mm</text>
 <path d="M148.0,309.0 C174.0,309.0 140.0,268.0 166.0,268.0 L460.0,268.0 C486.0,268.0 486.0,243.0 512.0,243.0" fill="none" stroke="#000" stroke-opacity=".30" stroke-width="4.6" stroke-linecap="round"/>
 <path d="M148.0,309.0 C174.0,309.0 140.0,268.0 166.0,268.0 L460.0,268.0 C486.0,268.0 486.0,243.0 512.0,243.0" fill="none" stroke="#e08a1e" stroke-width="3.2" stroke-linecap="round"/>
-<text class="sig" x="232" y="263.5">+3V3 · orange · innen 60 mm · Übergang auf W17</text>
+<text class="sig" x="232" y="263.5">+3V3 · orange · ≈ 150 mm</text>
 <path d="M148.0,385.0 C174.0,385.0 140.0,282.0 166.0,282.0 L460.0,282.0 C486.0,282.0 486.0,307.0 512.0,307.0" fill="none" stroke="#000" stroke-opacity=".30" stroke-width="4.6" stroke-linecap="round"/>
 <path d="M148.0,385.0 C174.0,385.0 140.0,282.0 166.0,282.0 L460.0,282.0 C486.0,282.0 486.0,307.0 512.0,307.0" fill="none" stroke="#f4f3ee" stroke-width="3.2" stroke-linecap="round"/>
 <path d="M148.0,385.0 C174.0,385.0 140.0,282.0 166.0,282.0 L460.0,282.0 C486.0,282.0 486.0,307.0 512.0,307.0" fill="none" stroke="#e08a1e" stroke-width="3.2" stroke-dasharray="5 7"/>
-<text class="sig" x="232" y="277.5">Reserve · weiß-orange · innen 60 mm</text>
+<text class="sig" x="232" y="277.5">weiß-orange · 2. OG, -X7 Pol 3 (Karte W8)</text>
 <path d="M148.0,407.0 C174.0,407.0 140.0,296.0 166.0,296.0 L460.0,296.0 C486.0,296.0 486.0,329.0 512.0,329.0" fill="none" stroke="#000" stroke-opacity=".30" stroke-width="4.6" stroke-linecap="round"/>
 <path d="M148.0,407.0 C174.0,407.0 140.0,296.0 166.0,296.0 L460.0,296.0 C486.0,296.0 486.0,329.0 512.0,329.0" fill="none" stroke="#f4f3ee" stroke-width="3.2" stroke-linecap="round"/>
 <path d="M148.0,407.0 C174.0,407.0 140.0,296.0 166.0,296.0 L460.0,296.0 C486.0,296.0 486.0,329.0 512.0,329.0" fill="none" stroke="#2f9a4a" stroke-width="3.2" stroke-dasharray="5 7"/>
-<text class="sig" x="232" y="291.5">Reserve · weiß-grün · innen 60 mm</text>
+<text class="sig" x="232" y="291.5">weiß-grün · 2. OG, Y3 (Karte W8)</text>
 <path d="M148.0,429.0 C174.0,429.0 140.0,310.0 166.0,310.0 L460.0,310.0 C486.0,310.0 486.0,351.0 512.0,351.0" fill="none" stroke="#000" stroke-opacity=".30" stroke-width="4.6" stroke-linecap="round"/>
 <path d="M148.0,429.0 C174.0,429.0 140.0,310.0 166.0,310.0 L460.0,310.0 C486.0,310.0 486.0,351.0 512.0,351.0" fill="none" stroke="#f4f3ee" stroke-width="3.2" stroke-linecap="round"/>
 <path d="M148.0,429.0 C174.0,429.0 140.0,310.0 166.0,310.0 L460.0,310.0 C486.0,310.0 486.0,351.0 512.0,351.0" fill="none" stroke="#7a4a28" stroke-width="3.2" stroke-dasharray="5 7"/>
-<text class="sig" x="232" y="305.5">Reserve · weiß-braun · innen 60 mm</text>
+<text class="sig" x="232" y="305.5">weiß-braun · 2. OG, VEE (Karte W8)</text>
 <path d="M148.0,451.0 C174.0,451.0 140.0,324.0 166.0,324.0 L460.0,324.0 C486.0,324.0 486.0,373.0 512.0,373.0" fill="none" stroke="#000" stroke-opacity=".30" stroke-width="4.6" stroke-linecap="round"/>
 <path d="M148.0,451.0 C174.0,451.0 140.0,324.0 166.0,324.0 L460.0,324.0 C486.0,324.0 486.0,373.0 512.0,373.0" fill="none" stroke="#f4f3ee" stroke-width="3.2" stroke-linecap="round"/>
 <path d="M148.0,451.0 C174.0,451.0 140.0,324.0 166.0,324.0 L460.0,324.0 C486.0,324.0 486.0,373.0 512.0,373.0" fill="none" stroke="#2a63a8" stroke-width="3.2" stroke-dasharray="5 7"/>
-<text class="sig" x="232" y="319.5">Reserve · weiß-blau · innen 60 mm</text>
+<text class="sig" x="232" y="319.5">weiß-blau · 2. OG, Y2 (Karte W8)</text>
 </svg></figure><figure class="card"><svg viewBox="0 0 660 504" width="100%" role="img" aria-label="W8">
-<text class="cid" x="2" y="21">LAN 2. OG</text>
-<text class="ctyp" x="658" y="21" text-anchor="end">CAT, im Schutzschlauch bis zur Ventil-Dose</text>
-<text class="cweg" x="2" y="37">Aufdruck W8 — Verteilerdose 2. OG → Multiplexer Y2/Y3/VEE und über W18 an -X7</text>
+<text class="cid" x="2" y="21">LAN 2. OG — weiß-gestreifte Adern</text>
+<text class="ctyp" x="658" y="21" text-anchor="end">dasselbe Kabel, ohne Klemmstelle durch den Ventilkasten</text>
+<text class="cweg" x="2" y="37">W8 — Dose 2. OG → Mux Y2/Y3/VEE, weiß-orange direkt an -X7 Pol 3</text>
 <line class="hr" x1="0" y1="42" x2="660" y2="42"/>
 <rect x="108" y="70.0" width="40" height="22.0" rx="4" fill="#e2891e"/>
 <rect x="139" y="78.0" width="6" height="6" rx="1" fill="#6f757a"/>
@@ -621,23 +622,23 @@ hinter dem B&uuml;ndel bedeutet gemeinsamer Mantel.</p>
 <rect x="111" y="223.0" width="15" height="5" rx="2" fill="#6f757a"/>
 <text class="pin" x="104" y="236.6" text-anchor="end">Pol 1</text>
 <text class="con" x="2" y="215.0" text-anchor="start">Wago GND — Verteilerdose 2. OG</text>
-<text class="bau" x="2" y="257.0" text-anchor="start">Wago 221 · 5-polig · 10 mm abisoliert</text>
+<text class="bau" x="2" y="257.0" text-anchor="start">Wago 221-413 · 3-polig · 11 mm abisoliert</text>
 <rect x="108" y="298.0" width="40" height="22.0" rx="4" fill="#e2891e"/>
 <rect x="139" y="306.0" width="6" height="6" rx="1" fill="#6f757a"/>
 <rect x="111" y="299.0" width="15" height="5" rx="2" fill="#6f757a"/>
 <text class="pin" x="104" y="312.6" text-anchor="end">Pol 1</text>
 <text class="con" x="2" y="291.0" text-anchor="start">Wago 3,3 V — Verteilerdose 2. OG</text>
-<text class="bau" x="2" y="333.0" text-anchor="start">Wago 221 · 5-polig · 10 mm abisoliert</text>
+<text class="bau" x="2" y="333.0" text-anchor="start">Wago 221-413 · 3-polig · 11 mm abisoliert</text>
 <rect x="118" y="382.0" width="26" height="6" rx="3" fill="#aab0b6"/>
 <rect x="118" y="404.0" width="26" height="6" rx="3" fill="#aab0b6"/>
 <rect x="118" y="426.0" width="26" height="6" rx="3" fill="#aab0b6"/>
 <rect x="118" y="448.0" width="26" height="6" rx="3" fill="#aab0b6"/>
-<text class="pin" x="104" y="388.6" text-anchor="end">frei</text>
-<text class="pin" x="104" y="410.6" text-anchor="end">frei</text>
-<text class="pin" x="104" y="432.6" text-anchor="end">frei</text>
-<text class="pin" x="104" y="454.6" text-anchor="end">frei</text>
-<text class="con" x="2" y="367.0" text-anchor="start">Reserveadern</text>
-<text class="bau" x="2" y="475.0" text-anchor="start">blanke Litze · zurückgeschnitten</text>
+<text class="pin" x="104" y="388.6" text-anchor="end">Abzweig</text>
+<text class="pin" x="104" y="410.6" text-anchor="end">Abzweig</text>
+<text class="pin" x="104" y="432.6" text-anchor="end">Abzweig</text>
+<text class="pin" x="104" y="454.6" text-anchor="end">Abzweig</text>
+<text class="con" x="2" y="367.0" text-anchor="start">einfarbig → Ventilkasten</text>
+<text class="bau" x="2" y="475.0" text-anchor="start">4 × Wago 221-412 auf das zweite LAN-Stück · Karte W7</text>
 <rect x="512" y="124.0" width="40" height="66.0" rx="4" fill="#303338"/>
 <rect x="515" y="132.0" width="6" height="6" rx="1" fill="#c9a227"/>
 <rect x="515" y="154.0" width="6" height="6" rx="1" fill="#c9a227"/>
@@ -646,54 +647,54 @@ hinter dem B&uuml;ndel bedeutet gemeinsamer Mantel.</p>
 <text class="pin" x="556" y="160.6" text-anchor="start">Y2  6</text>
 <text class="pin" x="556" y="182.6" text-anchor="start">VEE  11</text>
 <text class="con" x="658" y="117.0" text-anchor="end">Multiplexer 74HC4051 — untere Reihe</text>
-<text class="bau" x="658" y="203.0" text-anchor="end">Dupont 2,54 · 5-polig Pos 5…9 + 2-polig Pos 10/11 · gecrimpt (massive Ader)</text>
+<text class="bau" x="658" y="203.0" text-anchor="end">Dupont 2,54 · dasselbe 8-polige Gehäuse Pos 4…11 · gecrimpt (massive Ader)</text>
 <rect x="516" y="240.0" width="26" height="6" rx="3" fill="#aab0b6"/>
-<text class="pin" x="556" y="246.6" text-anchor="start">→ W18</text>
-<text class="con" x="658" y="225.0" text-anchor="end">Übergang auf W18 (rot) → -X7</text>
-<text class="bau" x="658" y="267.0" text-anchor="end">massive Ader · Übergang, Art nachtragen</text>
+<text class="pin" x="556" y="246.6" text-anchor="start">Pol 3</text>
+<text class="con" x="658" y="225.0" text-anchor="end">-X7 · 3,3 V (230-V-Kammer)</text>
+<text class="bau" x="658" y="267.0" text-anchor="end">11 mm abisoliert · Schlaufe</text>
 <rect x="516" y="304.0" width="26" height="6" rx="3" fill="#aab0b6"/>
 <rect x="516" y="326.0" width="26" height="6" rx="3" fill="#aab0b6"/>
 <rect x="516" y="348.0" width="26" height="6" rx="3" fill="#aab0b6"/>
 <rect x="516" y="370.0" width="26" height="6" rx="3" fill="#aab0b6"/>
-<text class="pin" x="556" y="310.6" text-anchor="start">frei</text>
-<text class="pin" x="556" y="332.6" text-anchor="start">frei</text>
-<text class="pin" x="556" y="354.6" text-anchor="start">frei</text>
-<text class="pin" x="556" y="376.6" text-anchor="start">frei</text>
-<text class="con" x="658" y="289.0" text-anchor="end">Reserveadern</text>
-<text class="bau" x="658" y="397.0" text-anchor="end">blanke Litze · zurückgeschnitten</text>
+<text class="pin" x="556" y="310.6" text-anchor="start">W7</text>
+<text class="pin" x="556" y="332.6" text-anchor="start">W7</text>
+<text class="pin" x="556" y="354.6" text-anchor="start">W7</text>
+<text class="pin" x="556" y="376.6" text-anchor="start">W7</text>
+<text class="con" x="658" y="289.0" text-anchor="end">einfarbig → Karte W7</text>
+<text class="bau" x="658" y="397.0" text-anchor="end">Mux Y0/Y1/GND und -X7 Pol 2</text>
 <rect class="mantel" x="170" y="215.0" width="74" height="120" rx="7"/>
 <text class="bau" x="207" y="353.0" text-anchor="middle">Mantel ø 6,8</text>
 <path d="M148.0,81.0 C174.0,81.0 140.0,226.0 166.0,226.0 L460.0,226.0 C486.0,226.0 486.0,157.0 512.0,157.0" fill="none" stroke="#000" stroke-opacity=".30" stroke-width="4.6" stroke-linecap="round"/>
-<path d="M148.0,81.0 C174.0,81.0 140.0,226.0 166.0,226.0 L460.0,226.0 C486.0,226.0 486.0,157.0 512.0,157.0" fill="none" stroke="#2a63a8" stroke-width="3.2" stroke-linecap="round"/>
-<text class="sig" x="232" y="221.5">SOIL-3 · blau · innen 65 mm</text>
+<path d="M148.0,81.0 C174.0,81.0 140.0,226.0 166.0,226.0 L460.0,226.0 C486.0,226.0 486.0,157.0 512.0,157.0" fill="none" stroke="#f4f3ee" stroke-width="3.2" stroke-linecap="round"/>
+<path d="M148.0,81.0 C174.0,81.0 140.0,226.0 166.0,226.0 L460.0,226.0 C486.0,226.0 486.0,157.0 512.0,157.0" fill="none" stroke="#2a63a8" stroke-width="3.2" stroke-dasharray="5 7"/>
+<text class="sig" x="232" y="221.5">SOIL-3 · weiß-blau · innen 65 mm</text>
 <path d="M148.0,157.0 C174.0,157.0 140.0,240.0 166.0,240.0 L460.0,240.0 C486.0,240.0 486.0,135.0 512.0,135.0" fill="none" stroke="#000" stroke-opacity=".30" stroke-width="4.6" stroke-linecap="round"/>
-<path d="M148.0,157.0 C174.0,157.0 140.0,240.0 166.0,240.0 L460.0,240.0 C486.0,240.0 486.0,135.0 512.0,135.0" fill="none" stroke="#2f9a4a" stroke-width="3.2" stroke-linecap="round"/>
-<text class="sig" x="232" y="235.5">SOIL-4 · grün · innen 60 mm</text>
+<path d="M148.0,157.0 C174.0,157.0 140.0,240.0 166.0,240.0 L460.0,240.0 C486.0,240.0 486.0,135.0 512.0,135.0" fill="none" stroke="#f4f3ee" stroke-width="3.2" stroke-linecap="round"/>
+<path d="M148.0,157.0 C174.0,157.0 140.0,240.0 166.0,240.0 L460.0,240.0 C486.0,240.0 486.0,135.0 512.0,135.0" fill="none" stroke="#2f9a4a" stroke-width="3.2" stroke-dasharray="5 7"/>
+<text class="sig" x="232" y="235.5">SOIL-4 · weiß-grün · innen 60 mm</text>
 <path d="M148.0,233.0 C174.0,233.0 140.0,254.0 166.0,254.0 L460.0,254.0 C486.0,254.0 486.0,179.0 512.0,179.0" fill="none" stroke="#000" stroke-opacity=".30" stroke-width="4.6" stroke-linecap="round"/>
-<path d="M148.0,233.0 C174.0,233.0 140.0,254.0 166.0,254.0 L460.0,254.0 C486.0,254.0 486.0,179.0 512.0,179.0" fill="none" stroke="#7a4a28" stroke-width="3.2" stroke-linecap="round"/>
-<text class="sig" x="232" y="249.5">GND · braun · innen 75 mm</text>
+<path d="M148.0,233.0 C174.0,233.0 140.0,254.0 166.0,254.0 L460.0,254.0 C486.0,254.0 486.0,179.0 512.0,179.0" fill="none" stroke="#f4f3ee" stroke-width="3.2" stroke-linecap="round"/>
+<path d="M148.0,233.0 C174.0,233.0 140.0,254.0 166.0,254.0 L460.0,254.0 C486.0,254.0 486.0,179.0 512.0,179.0" fill="none" stroke="#7a4a28" stroke-width="3.2" stroke-dasharray="5 7"/>
+<text class="sig" x="232" y="249.5">GND · weiß-braun · innen 75 mm</text>
 <path d="M148.0,309.0 C174.0,309.0 140.0,268.0 166.0,268.0 L460.0,268.0 C486.0,268.0 486.0,243.0 512.0,243.0" fill="none" stroke="#000" stroke-opacity=".30" stroke-width="4.6" stroke-linecap="round"/>
-<path d="M148.0,309.0 C174.0,309.0 140.0,268.0 166.0,268.0 L460.0,268.0 C486.0,268.0 486.0,243.0 512.0,243.0" fill="none" stroke="#e08a1e" stroke-width="3.2" stroke-linecap="round"/>
-<text class="sig" x="232" y="263.5">+3V3 · orange · innen 60 mm · Übergang auf W18</text>
+<path d="M148.0,309.0 C174.0,309.0 140.0,268.0 166.0,268.0 L460.0,268.0 C486.0,268.0 486.0,243.0 512.0,243.0" fill="none" stroke="#f4f3ee" stroke-width="3.2" stroke-linecap="round"/>
+<path d="M148.0,309.0 C174.0,309.0 140.0,268.0 166.0,268.0 L460.0,268.0 C486.0,268.0 486.0,243.0 512.0,243.0" fill="none" stroke="#e08a1e" stroke-width="3.2" stroke-dasharray="5 7"/>
+<text class="sig" x="232" y="263.5">+3V3 · weiß-orange · ≈ 150 mm</text>
 <path d="M148.0,385.0 C174.0,385.0 140.0,282.0 166.0,282.0 L460.0,282.0 C486.0,282.0 486.0,307.0 512.0,307.0" fill="none" stroke="#000" stroke-opacity=".30" stroke-width="4.6" stroke-linecap="round"/>
-<path d="M148.0,385.0 C174.0,385.0 140.0,282.0 166.0,282.0 L460.0,282.0 C486.0,282.0 486.0,307.0 512.0,307.0" fill="none" stroke="#f4f3ee" stroke-width="3.2" stroke-linecap="round"/>
-<path d="M148.0,385.0 C174.0,385.0 140.0,282.0 166.0,282.0 L460.0,282.0 C486.0,282.0 486.0,307.0 512.0,307.0" fill="none" stroke="#e08a1e" stroke-width="3.2" stroke-dasharray="5 7"/>
-<text class="sig" x="232" y="277.5">Reserve · weiß-orange · innen 60 mm</text>
+<path d="M148.0,385.0 C174.0,385.0 140.0,282.0 166.0,282.0 L460.0,282.0 C486.0,282.0 486.0,307.0 512.0,307.0" fill="none" stroke="#e08a1e" stroke-width="3.2" stroke-linecap="round"/>
+<text class="sig" x="232" y="277.5">orange · 1. OG, -X7 Pol 2 (Karte W7)</text>
 <path d="M148.0,407.0 C174.0,407.0 140.0,296.0 166.0,296.0 L460.0,296.0 C486.0,296.0 486.0,329.0 512.0,329.0" fill="none" stroke="#000" stroke-opacity=".30" stroke-width="4.6" stroke-linecap="round"/>
-<path d="M148.0,407.0 C174.0,407.0 140.0,296.0 166.0,296.0 L460.0,296.0 C486.0,296.0 486.0,329.0 512.0,329.0" fill="none" stroke="#f4f3ee" stroke-width="3.2" stroke-linecap="round"/>
-<path d="M148.0,407.0 C174.0,407.0 140.0,296.0 166.0,296.0 L460.0,296.0 C486.0,296.0 486.0,329.0 512.0,329.0" fill="none" stroke="#2f9a4a" stroke-width="3.2" stroke-dasharray="5 7"/>
-<text class="sig" x="232" y="291.5">Reserve · weiß-grün · innen 60 mm</text>
+<path d="M148.0,407.0 C174.0,407.0 140.0,296.0 166.0,296.0 L460.0,296.0 C486.0,296.0 486.0,329.0 512.0,329.0" fill="none" stroke="#2f9a4a" stroke-width="3.2" stroke-linecap="round"/>
+<text class="sig" x="232" y="291.5">grün · 1. OG, Y1 (Karte W7)</text>
 <path d="M148.0,429.0 C174.0,429.0 140.0,310.0 166.0,310.0 L460.0,310.0 C486.0,310.0 486.0,351.0 512.0,351.0" fill="none" stroke="#000" stroke-opacity=".30" stroke-width="4.6" stroke-linecap="round"/>
-<path d="M148.0,429.0 C174.0,429.0 140.0,310.0 166.0,310.0 L460.0,310.0 C486.0,310.0 486.0,351.0 512.0,351.0" fill="none" stroke="#f4f3ee" stroke-width="3.2" stroke-linecap="round"/>
-<path d="M148.0,429.0 C174.0,429.0 140.0,310.0 166.0,310.0 L460.0,310.0 C486.0,310.0 486.0,351.0 512.0,351.0" fill="none" stroke="#7a4a28" stroke-width="3.2" stroke-dasharray="5 7"/>
-<text class="sig" x="232" y="305.5">Reserve · weiß-braun · innen 60 mm</text>
+<path d="M148.0,429.0 C174.0,429.0 140.0,310.0 166.0,310.0 L460.0,310.0 C486.0,310.0 486.0,351.0 512.0,351.0" fill="none" stroke="#7a4a28" stroke-width="3.2" stroke-linecap="round"/>
+<text class="sig" x="232" y="305.5">braun · 1. OG, GND (Karte W7)</text>
 <path d="M148.0,451.0 C174.0,451.0 140.0,324.0 166.0,324.0 L460.0,324.0 C486.0,324.0 486.0,373.0 512.0,373.0" fill="none" stroke="#000" stroke-opacity=".30" stroke-width="4.6" stroke-linecap="round"/>
-<path d="M148.0,451.0 C174.0,451.0 140.0,324.0 166.0,324.0 L460.0,324.0 C486.0,324.0 486.0,373.0 512.0,373.0" fill="none" stroke="#f4f3ee" stroke-width="3.2" stroke-linecap="round"/>
-<path d="M148.0,451.0 C174.0,451.0 140.0,324.0 166.0,324.0 L460.0,324.0 C486.0,324.0 486.0,373.0 512.0,373.0" fill="none" stroke="#2a63a8" stroke-width="3.2" stroke-dasharray="5 7"/>
-<text class="sig" x="232" y="319.5">Reserve · weiß-blau · innen 60 mm</text>
+<path d="M148.0,451.0 C174.0,451.0 140.0,324.0 166.0,324.0 L460.0,324.0 C486.0,324.0 486.0,373.0 512.0,373.0" fill="none" stroke="#2a63a8" stroke-width="3.2" stroke-linecap="round"/>
+<text class="sig" x="232" y="319.5">blau · 1. OG, Y0 (Karte W7)</text>
 </svg></figure><figure class="card"><svg viewBox="0 0 660 286" width="100%" role="img" aria-label="W20">
-<text class="cid" x="2" y="21">Sensorleitung</text>
-<text class="ctyp" x="658" y="21" text-anchor="end">3-adrig flexibel, ≤ 2 m</text>
+<text class="cid" x="2" y="21">Sensorleitung 1. OG links</text>
+<text class="ctyp" x="658" y="21" text-anchor="end">schwarzes Kabel 3-adrig · 0,80 m</text>
 <text class="cweg" x="2" y="37">Aufdruck W20 — Verteilerdose 1. OG → Bodenfeuchtesensor 1</text>
 <line class="hr" x1="0" y1="42" x2="660" y2="42"/>
 <rect x="108" y="70.0" width="40" height="22.0" rx="4" fill="#e2891e"/>
@@ -701,13 +702,13 @@ hinter dem B&uuml;ndel bedeutet gemeinsamer Mantel.</p>
 <rect x="111" y="71.0" width="15" height="5" rx="2" fill="#6f757a"/>
 <text class="pin" x="104" y="84.6" text-anchor="end">Pol 2</text>
 <text class="con" x="2" y="63.0" text-anchor="start">Wago 3,3 V — Verteilerdose 1. OG</text>
-<text class="bau" x="2" y="105.0" text-anchor="start">Wago 221 · 5-polig · 10 mm abisoliert</text>
+<text class="bau" x="2" y="105.0" text-anchor="start">Wago 221-413 · 3-polig · 11 mm abisoliert</text>
 <rect x="108" y="146.0" width="40" height="22.0" rx="4" fill="#e2891e"/>
 <rect x="139" y="154.0" width="6" height="6" rx="1" fill="#6f757a"/>
 <rect x="111" y="147.0" width="15" height="5" rx="2" fill="#6f757a"/>
 <text class="pin" x="104" y="160.6" text-anchor="end">Pol 2</text>
 <text class="con" x="2" y="139.0" text-anchor="start">Wago GND — Verteilerdose 1. OG</text>
-<text class="bau" x="2" y="181.0" text-anchor="start">Wago 221 · 5-polig · 10 mm abisoliert</text>
+<text class="bau" x="2" y="181.0" text-anchor="start">Wago 221-413 · 3-polig · 11 mm abisoliert</text>
 <rect x="108" y="222.0" width="40" height="22.0" rx="4" fill="#e2891e"/>
 <rect x="139" y="230.0" width="6" height="6" rx="1" fill="#6f757a"/>
 <rect x="111" y="223.0" width="15" height="5" rx="2" fill="#6f757a"/>
@@ -723,17 +724,17 @@ hinter dem B&uuml;ndel bedeutet gemeinsamer Mantel.</p>
 <text class="con" x="658" y="117.0" text-anchor="end">Bodenfeuchtesensor HW-390 Nr. 1</text>
 <text class="bau" x="658" y="203.0" text-anchor="end">blanke Litze · Steckkontakt am Sensor</text>
 <path d="M148.0,81.0 C174.0,81.0 140.0,152.0 166.0,152.0 L460.0,152.0 C486.0,152.0 486.0,135.0 512.0,135.0" fill="none" stroke="#000" stroke-opacity=".30" stroke-width="4.6" stroke-linecap="round"/>
-<path d="M148.0,81.0 C174.0,81.0 140.0,152.0 166.0,152.0 L460.0,152.0 C486.0,152.0 486.0,135.0 512.0,135.0" fill="none" stroke="#7a4a28" stroke-width="3.2" stroke-linecap="round"/>
-<text class="sig" x="232" y="147.5">+3V3 · braun</text>
+<path d="M148.0,81.0 C174.0,81.0 140.0,152.0 166.0,152.0 L460.0,152.0 C486.0,152.0 486.0,135.0 512.0,135.0" fill="none" stroke="#cc3226" stroke-width="3.2" stroke-linecap="round"/>
+<text class="sig" x="232" y="147.5">+3V3 · rot</text>
 <path d="M148.0,157.0 C174.0,157.0 140.0,166.0 166.0,166.0 L460.0,166.0 C486.0,166.0 486.0,157.0 512.0,157.0" fill="none" stroke="#000" stroke-opacity=".30" stroke-width="4.6" stroke-linecap="round"/>
-<path d="M148.0,157.0 C174.0,157.0 140.0,166.0 166.0,166.0 L460.0,166.0 C486.0,166.0 486.0,157.0 512.0,157.0" fill="none" stroke="#2a63a8" stroke-width="3.2" stroke-linecap="round"/>
-<text class="sig" x="232" y="161.5">GND · blau</text>
+<path d="M148.0,157.0 C174.0,157.0 140.0,166.0 166.0,166.0 L460.0,166.0 C486.0,166.0 486.0,157.0 512.0,157.0" fill="none" stroke="#2a2d30" stroke-width="3.2" stroke-linecap="round"/>
+<text class="sig" x="232" y="161.5">GND · schwarz</text>
 <path d="M148.0,233.0 C174.0,233.0 140.0,180.0 166.0,180.0 L460.0,180.0 C486.0,180.0 486.0,179.0 512.0,179.0" fill="none" stroke="#000" stroke-opacity=".30" stroke-width="4.6" stroke-linecap="round"/>
-<path d="M148.0,233.0 C174.0,233.0 140.0,180.0 166.0,180.0 L460.0,180.0 C486.0,180.0 486.0,179.0 512.0,179.0" fill="none" stroke="#2a2d30" stroke-width="3.2" stroke-linecap="round"/>
-<text class="sig" x="232" y="175.5">SOIL-1 · schwarz</text>
+<path d="M148.0,233.0 C174.0,233.0 140.0,180.0 166.0,180.0 L460.0,180.0 C486.0,180.0 486.0,179.0 512.0,179.0" fill="none" stroke="#d2bb1c" stroke-width="3.2" stroke-linecap="round"/>
+<text class="sig" x="232" y="175.5">SOIL-1 · gelb</text>
 </svg></figure><figure class="card"><svg viewBox="0 0 660 286" width="100%" role="img" aria-label="W21">
-<text class="cid" x="2" y="21">Sensorleitung</text>
-<text class="ctyp" x="658" y="21" text-anchor="end">3-adrig flexibel, ≤ 2 m</text>
+<text class="cid" x="2" y="21">Sensorleitung 1. OG Mitte</text>
+<text class="ctyp" x="658" y="21" text-anchor="end">schwarzes Kabel 3-adrig · 10,00 m</text>
 <text class="cweg" x="2" y="37">Aufdruck W21 — Verteilerdose 1. OG → Bodenfeuchtesensor 2</text>
 <line class="hr" x1="0" y1="42" x2="660" y2="42"/>
 <rect x="108" y="70.0" width="40" height="22.0" rx="4" fill="#e2891e"/>
@@ -741,13 +742,13 @@ hinter dem B&uuml;ndel bedeutet gemeinsamer Mantel.</p>
 <rect x="111" y="71.0" width="15" height="5" rx="2" fill="#6f757a"/>
 <text class="pin" x="104" y="84.6" text-anchor="end">Pol 3</text>
 <text class="con" x="2" y="63.0" text-anchor="start">Wago 3,3 V — Verteilerdose 1. OG</text>
-<text class="bau" x="2" y="105.0" text-anchor="start">Wago 221 · 5-polig · 10 mm abisoliert</text>
+<text class="bau" x="2" y="105.0" text-anchor="start">Wago 221-413 · 3-polig · 11 mm abisoliert</text>
 <rect x="108" y="146.0" width="40" height="22.0" rx="4" fill="#e2891e"/>
 <rect x="139" y="154.0" width="6" height="6" rx="1" fill="#6f757a"/>
 <rect x="111" y="147.0" width="15" height="5" rx="2" fill="#6f757a"/>
 <text class="pin" x="104" y="160.6" text-anchor="end">Pol 3</text>
 <text class="con" x="2" y="139.0" text-anchor="start">Wago GND — Verteilerdose 1. OG</text>
-<text class="bau" x="2" y="181.0" text-anchor="start">Wago 221 · 5-polig · 10 mm abisoliert</text>
+<text class="bau" x="2" y="181.0" text-anchor="start">Wago 221-413 · 3-polig · 11 mm abisoliert</text>
 <rect x="108" y="222.0" width="40" height="22.0" rx="4" fill="#e2891e"/>
 <rect x="139" y="230.0" width="6" height="6" rx="1" fill="#6f757a"/>
 <rect x="111" y="223.0" width="15" height="5" rx="2" fill="#6f757a"/>
@@ -763,17 +764,17 @@ hinter dem B&uuml;ndel bedeutet gemeinsamer Mantel.</p>
 <text class="con" x="658" y="117.0" text-anchor="end">Bodenfeuchtesensor HW-390 Nr. 2</text>
 <text class="bau" x="658" y="203.0" text-anchor="end">blanke Litze · Steckkontakt am Sensor</text>
 <path d="M148.0,81.0 C174.0,81.0 140.0,152.0 166.0,152.0 L460.0,152.0 C486.0,152.0 486.0,135.0 512.0,135.0" fill="none" stroke="#000" stroke-opacity=".30" stroke-width="4.6" stroke-linecap="round"/>
-<path d="M148.0,81.0 C174.0,81.0 140.0,152.0 166.0,152.0 L460.0,152.0 C486.0,152.0 486.0,135.0 512.0,135.0" fill="none" stroke="#7a4a28" stroke-width="3.2" stroke-linecap="round"/>
-<text class="sig" x="232" y="147.5">+3V3 · braun</text>
+<path d="M148.0,81.0 C174.0,81.0 140.0,152.0 166.0,152.0 L460.0,152.0 C486.0,152.0 486.0,135.0 512.0,135.0" fill="none" stroke="#cc3226" stroke-width="3.2" stroke-linecap="round"/>
+<text class="sig" x="232" y="147.5">+3V3 · rot</text>
 <path d="M148.0,157.0 C174.0,157.0 140.0,166.0 166.0,166.0 L460.0,166.0 C486.0,166.0 486.0,157.0 512.0,157.0" fill="none" stroke="#000" stroke-opacity=".30" stroke-width="4.6" stroke-linecap="round"/>
-<path d="M148.0,157.0 C174.0,157.0 140.0,166.0 166.0,166.0 L460.0,166.0 C486.0,166.0 486.0,157.0 512.0,157.0" fill="none" stroke="#2a63a8" stroke-width="3.2" stroke-linecap="round"/>
-<text class="sig" x="232" y="161.5">GND · blau</text>
+<path d="M148.0,157.0 C174.0,157.0 140.0,166.0 166.0,166.0 L460.0,166.0 C486.0,166.0 486.0,157.0 512.0,157.0" fill="none" stroke="#2a2d30" stroke-width="3.2" stroke-linecap="round"/>
+<text class="sig" x="232" y="161.5">GND · schwarz</text>
 <path d="M148.0,233.0 C174.0,233.0 140.0,180.0 166.0,180.0 L460.0,180.0 C486.0,180.0 486.0,179.0 512.0,179.0" fill="none" stroke="#000" stroke-opacity=".30" stroke-width="4.6" stroke-linecap="round"/>
-<path d="M148.0,233.0 C174.0,233.0 140.0,180.0 166.0,180.0 L460.0,180.0 C486.0,180.0 486.0,179.0 512.0,179.0" fill="none" stroke="#2a2d30" stroke-width="3.2" stroke-linecap="round"/>
-<text class="sig" x="232" y="175.5">SOIL-2 · schwarz</text>
+<path d="M148.0,233.0 C174.0,233.0 140.0,180.0 166.0,180.0 L460.0,180.0 C486.0,180.0 486.0,179.0 512.0,179.0" fill="none" stroke="#d2bb1c" stroke-width="3.2" stroke-linecap="round"/>
+<text class="sig" x="232" y="175.5">SOIL-2 · gelb</text>
 </svg></figure><figure class="card"><svg viewBox="0 0 660 286" width="100%" role="img" aria-label="W22">
-<text class="cid" x="2" y="21">Sensorleitung</text>
-<text class="ctyp" x="658" y="21" text-anchor="end">3-adrig flexibel, ≤ 2 m</text>
+<text class="cid" x="2" y="21">Sensorleitung Mittelbalkon</text>
+<text class="ctyp" x="658" y="21" text-anchor="end">schwarzes Kabel 3-adrig · 3,05 m</text>
 <text class="cweg" x="2" y="37">Aufdruck W22 — Verteilerdose 2. OG → Bodenfeuchtesensor 3</text>
 <line class="hr" x1="0" y1="42" x2="660" y2="42"/>
 <rect x="108" y="70.0" width="40" height="22.0" rx="4" fill="#e2891e"/>
@@ -781,13 +782,13 @@ hinter dem B&uuml;ndel bedeutet gemeinsamer Mantel.</p>
 <rect x="111" y="71.0" width="15" height="5" rx="2" fill="#6f757a"/>
 <text class="pin" x="104" y="84.6" text-anchor="end">Pol 2</text>
 <text class="con" x="2" y="63.0" text-anchor="start">Wago 3,3 V — Verteilerdose 2. OG</text>
-<text class="bau" x="2" y="105.0" text-anchor="start">Wago 221 · 5-polig · 10 mm abisoliert</text>
+<text class="bau" x="2" y="105.0" text-anchor="start">Wago 221-413 · 3-polig · 11 mm abisoliert</text>
 <rect x="108" y="146.0" width="40" height="22.0" rx="4" fill="#e2891e"/>
 <rect x="139" y="154.0" width="6" height="6" rx="1" fill="#6f757a"/>
 <rect x="111" y="147.0" width="15" height="5" rx="2" fill="#6f757a"/>
 <text class="pin" x="104" y="160.6" text-anchor="end">Pol 2</text>
 <text class="con" x="2" y="139.0" text-anchor="start">Wago GND — Verteilerdose 2. OG</text>
-<text class="bau" x="2" y="181.0" text-anchor="start">Wago 221 · 5-polig · 10 mm abisoliert</text>
+<text class="bau" x="2" y="181.0" text-anchor="start">Wago 221-413 · 3-polig · 11 mm abisoliert</text>
 <rect x="108" y="222.0" width="40" height="22.0" rx="4" fill="#e2891e"/>
 <rect x="139" y="230.0" width="6" height="6" rx="1" fill="#6f757a"/>
 <rect x="111" y="223.0" width="15" height="5" rx="2" fill="#6f757a"/>
@@ -803,17 +804,17 @@ hinter dem B&uuml;ndel bedeutet gemeinsamer Mantel.</p>
 <text class="con" x="658" y="117.0" text-anchor="end">Bodenfeuchtesensor HW-390 Nr. 3</text>
 <text class="bau" x="658" y="203.0" text-anchor="end">blanke Litze · Steckkontakt am Sensor</text>
 <path d="M148.0,81.0 C174.0,81.0 140.0,152.0 166.0,152.0 L460.0,152.0 C486.0,152.0 486.0,135.0 512.0,135.0" fill="none" stroke="#000" stroke-opacity=".30" stroke-width="4.6" stroke-linecap="round"/>
-<path d="M148.0,81.0 C174.0,81.0 140.0,152.0 166.0,152.0 L460.0,152.0 C486.0,152.0 486.0,135.0 512.0,135.0" fill="none" stroke="#7a4a28" stroke-width="3.2" stroke-linecap="round"/>
-<text class="sig" x="232" y="147.5">+3V3 · braun</text>
+<path d="M148.0,81.0 C174.0,81.0 140.0,152.0 166.0,152.0 L460.0,152.0 C486.0,152.0 486.0,135.0 512.0,135.0" fill="none" stroke="#cc3226" stroke-width="3.2" stroke-linecap="round"/>
+<text class="sig" x="232" y="147.5">+3V3 · rot</text>
 <path d="M148.0,157.0 C174.0,157.0 140.0,166.0 166.0,166.0 L460.0,166.0 C486.0,166.0 486.0,157.0 512.0,157.0" fill="none" stroke="#000" stroke-opacity=".30" stroke-width="4.6" stroke-linecap="round"/>
-<path d="M148.0,157.0 C174.0,157.0 140.0,166.0 166.0,166.0 L460.0,166.0 C486.0,166.0 486.0,157.0 512.0,157.0" fill="none" stroke="#2a63a8" stroke-width="3.2" stroke-linecap="round"/>
-<text class="sig" x="232" y="161.5">GND · blau</text>
+<path d="M148.0,157.0 C174.0,157.0 140.0,166.0 166.0,166.0 L460.0,166.0 C486.0,166.0 486.0,157.0 512.0,157.0" fill="none" stroke="#2a2d30" stroke-width="3.2" stroke-linecap="round"/>
+<text class="sig" x="232" y="161.5">GND · schwarz</text>
 <path d="M148.0,233.0 C174.0,233.0 140.0,180.0 166.0,180.0 L460.0,180.0 C486.0,180.0 486.0,179.0 512.0,179.0" fill="none" stroke="#000" stroke-opacity=".30" stroke-width="4.6" stroke-linecap="round"/>
-<path d="M148.0,233.0 C174.0,233.0 140.0,180.0 166.0,180.0 L460.0,180.0 C486.0,180.0 486.0,179.0 512.0,179.0" fill="none" stroke="#2a2d30" stroke-width="3.2" stroke-linecap="round"/>
-<text class="sig" x="232" y="175.5">SOIL-3 · schwarz</text>
+<path d="M148.0,233.0 C174.0,233.0 140.0,180.0 166.0,180.0 L460.0,180.0 C486.0,180.0 486.0,179.0 512.0,179.0" fill="none" stroke="#d2bb1c" stroke-width="3.2" stroke-linecap="round"/>
+<text class="sig" x="232" y="175.5">SOIL-3 · gelb</text>
 </svg></figure><figure class="card"><svg viewBox="0 0 660 286" width="100%" role="img" aria-label="W23">
-<text class="cid" x="2" y="21">Sensorleitung</text>
-<text class="ctyp" x="658" y="21" text-anchor="end">3-adrig flexibel, ≤ 2 m</text>
+<text class="cid" x="2" y="21">Sensorleitung Fensterkasten links</text>
+<text class="ctyp" x="658" y="21" text-anchor="end">schwarzes Kabel 3-adrig · 3,40 m</text>
 <text class="cweg" x="2" y="37">Aufdruck W23 — Verteilerdose 2. OG → Bodenfeuchtesensor 4</text>
 <line class="hr" x1="0" y1="42" x2="660" y2="42"/>
 <rect x="108" y="70.0" width="40" height="22.0" rx="4" fill="#e2891e"/>
@@ -821,13 +822,13 @@ hinter dem B&uuml;ndel bedeutet gemeinsamer Mantel.</p>
 <rect x="111" y="71.0" width="15" height="5" rx="2" fill="#6f757a"/>
 <text class="pin" x="104" y="84.6" text-anchor="end">Pol 3</text>
 <text class="con" x="2" y="63.0" text-anchor="start">Wago 3,3 V — Verteilerdose 2. OG</text>
-<text class="bau" x="2" y="105.0" text-anchor="start">Wago 221 · 5-polig · 10 mm abisoliert</text>
+<text class="bau" x="2" y="105.0" text-anchor="start">Wago 221-413 · 3-polig · 11 mm abisoliert</text>
 <rect x="108" y="146.0" width="40" height="22.0" rx="4" fill="#e2891e"/>
 <rect x="139" y="154.0" width="6" height="6" rx="1" fill="#6f757a"/>
 <rect x="111" y="147.0" width="15" height="5" rx="2" fill="#6f757a"/>
 <text class="pin" x="104" y="160.6" text-anchor="end">Pol 3</text>
 <text class="con" x="2" y="139.0" text-anchor="start">Wago GND — Verteilerdose 2. OG</text>
-<text class="bau" x="2" y="181.0" text-anchor="start">Wago 221 · 5-polig · 10 mm abisoliert</text>
+<text class="bau" x="2" y="181.0" text-anchor="start">Wago 221-413 · 3-polig · 11 mm abisoliert</text>
 <rect x="108" y="222.0" width="40" height="22.0" rx="4" fill="#e2891e"/>
 <rect x="139" y="230.0" width="6" height="6" rx="1" fill="#6f757a"/>
 <rect x="111" y="223.0" width="15" height="5" rx="2" fill="#6f757a"/>
@@ -843,14 +844,14 @@ hinter dem B&uuml;ndel bedeutet gemeinsamer Mantel.</p>
 <text class="con" x="658" y="117.0" text-anchor="end">Bodenfeuchtesensor HW-390 Nr. 4</text>
 <text class="bau" x="658" y="203.0" text-anchor="end">blanke Litze · Steckkontakt am Sensor</text>
 <path d="M148.0,81.0 C174.0,81.0 140.0,152.0 166.0,152.0 L460.0,152.0 C486.0,152.0 486.0,135.0 512.0,135.0" fill="none" stroke="#000" stroke-opacity=".30" stroke-width="4.6" stroke-linecap="round"/>
-<path d="M148.0,81.0 C174.0,81.0 140.0,152.0 166.0,152.0 L460.0,152.0 C486.0,152.0 486.0,135.0 512.0,135.0" fill="none" stroke="#7a4a28" stroke-width="3.2" stroke-linecap="round"/>
-<text class="sig" x="232" y="147.5">+3V3 · braun</text>
+<path d="M148.0,81.0 C174.0,81.0 140.0,152.0 166.0,152.0 L460.0,152.0 C486.0,152.0 486.0,135.0 512.0,135.0" fill="none" stroke="#cc3226" stroke-width="3.2" stroke-linecap="round"/>
+<text class="sig" x="232" y="147.5">+3V3 · rot</text>
 <path d="M148.0,157.0 C174.0,157.0 140.0,166.0 166.0,166.0 L460.0,166.0 C486.0,166.0 486.0,157.0 512.0,157.0" fill="none" stroke="#000" stroke-opacity=".30" stroke-width="4.6" stroke-linecap="round"/>
-<path d="M148.0,157.0 C174.0,157.0 140.0,166.0 166.0,166.0 L460.0,166.0 C486.0,166.0 486.0,157.0 512.0,157.0" fill="none" stroke="#2a63a8" stroke-width="3.2" stroke-linecap="round"/>
-<text class="sig" x="232" y="161.5">GND · blau</text>
+<path d="M148.0,157.0 C174.0,157.0 140.0,166.0 166.0,166.0 L460.0,166.0 C486.0,166.0 486.0,157.0 512.0,157.0" fill="none" stroke="#2a2d30" stroke-width="3.2" stroke-linecap="round"/>
+<text class="sig" x="232" y="161.5">GND · schwarz</text>
 <path d="M148.0,233.0 C174.0,233.0 140.0,180.0 166.0,180.0 L460.0,180.0 C486.0,180.0 486.0,179.0 512.0,179.0" fill="none" stroke="#000" stroke-opacity=".30" stroke-width="4.6" stroke-linecap="round"/>
-<path d="M148.0,233.0 C174.0,233.0 140.0,180.0 166.0,180.0 L460.0,180.0 C486.0,180.0 486.0,179.0 512.0,179.0" fill="none" stroke="#2a2d30" stroke-width="3.2" stroke-linecap="round"/>
-<text class="sig" x="232" y="175.5">SOIL-4 · schwarz</text>
+<path d="M148.0,233.0 C174.0,233.0 140.0,180.0 166.0,180.0 L460.0,180.0 C486.0,180.0 486.0,179.0 512.0,179.0" fill="none" stroke="#d2bb1c" stroke-width="3.2" stroke-linecap="round"/>
+<text class="sig" x="232" y="175.5">SOIL-4 · gelb</text>
 </svg></figure></div>
 
 <h2>3. Wie die Enden angeschlossen werden</h2>
@@ -906,10 +907,10 @@ die <b>Relaissteuerung</b> (Vcc wei&szlig;, In1 grau, In2 lila, Gnd blau).
 <b>Dadurch bedeutet rot an zwei Stellen Verschiedenes:</b> 5&nbsp;V an der
 A0-Leiste, 3,3&nbsp;V am BME280. Beim Bauen nach der Karte gehen, nicht nach
 der Farbe.</div>
-<div class="note"><b>Vier Pole bleiben frei</b> &ndash; je einer an
-<code>-X9</code>&hellip;<code>-X12</code> in den Verteilerdosen. Das ist die Reserve
-f&uuml;r einen dritten Sensor je Balkon; dann wird eine wei&szlig;-gestreifte Reserveader des LAN-Kabels zur
-Signalader und geht auf <code>Y4</code>&hellip;<code>Y7</code>.</div>
+<div class="note"><b>Keine Reserve mehr (seit 20.12.).</b> In den Verteilerdosen sind die
+Wagos 221-413 f&uuml;r 3,3&nbsp;V und GND mit LAN-Ader und zwei Sensoren voll, und alle acht
+Adern des LAN-Kabels sind belegt. Ein dritter Sensor je Balkon braucht deshalb ein
+zweites Kabel oder eine gemeinsame Masse je Etage &ndash; erst entscheiden, wenn es so weit ist.</div>
 <div class="note"><b>Absichtlich unbelegt:</b> am SDS011 die Pins 4, 6 und 7 (die
 beiden PWM-Ausg&auml;nge); am NodeMCU <code>VU</code> (Pos 3 der Nordleiste &ndash;
 <b>nie anschlie&szlig;en</b>) und <code>RX</code>/<code>TX</code> der S&uuml;dleiste, sonst
@@ -957,12 +958,12 @@ Rohr hindurch</b> &ndash; Mantelachse h&ouml;chstens z&nbsp;7,7, also auf dem Ro
 <table><thead><tr><th>#</th><th>Schritt</th></tr></thead><tbody>
 <tr><td class="k">1</td><td><b>Multiplexer vorbereiten:</b> L&ouml;tklecks auf die Pad-Br&uuml;cke <code>GND</code>&ndash;<code>VEE</code>, beide Stiftleisten einl&ouml;ten (oben 8-polig abgewinkelt, unten 11-polig gerade), <code>VEE</code> gegen <code>GND</code> durchklingeln.</td></tr>
 <tr><td class="k">2</td><td><b>W13</b> und <b>W14</b> zuerst legen &ndash; beide laufen unter der Etage, danach kommt man dort nicht mehr hin.</td></tr>
-<tr><td class="k">3</td><td><b>W6</b>, <b>W7</b>, <b>W8</b> durch den <b>Schutzschlauch NW17</b> schieben, dann gemeinsam durch die obere linke Gummit&uuml;lle und gestapelt in <code>CLMP_3K</code> einlegen, Kabelbinder setzen. Unter der Etage bleibt nur die untere Mux-Reihe zu stecken.</td></tr>
-<tr><td class="k">4</td><td>Die <b>sechs LAN-Adern an der unteren Mux-Reihe</b> stecken (vier Signal, zwei Masse auf <code>GND</code> und <code>VEE</code>, direkt gecrimpt mit Serviceschleife) die beiden orangen Versorgungsadern kurz hinter <code>CLMP_3K</code> auf <b>W17</b>/<b>W18</b> (rot) &uuml;bergehen lassen und diese am Ostende des Multiplexers in <code>MCU_FREI</code> nach oben f&uuml;hren. Dann die Etage einsetzen.</td></tr>
+<tr><td class="k">3</td><td>LAN-Kabel zum 2.&nbsp;OG und Ventilkabel (<b>W6</b>) durch den gebohrten Stopfen links oben (&oslash;&nbsp;15&ndash;16) und &uuml;bereinander in <code>CLMP_3K</code> einlegen, Kabelbinder setzen; ab der Klemme etwa 15&nbsp;cm Mantel ab. Das Wellrohr kommt am Einbauort dar&uuml;ber. Unter der Etage bleibt nur die untere Mux-Reihe zu stecken.</td></tr>
+<tr><td class="k">4</td><td>Die <b>sechs LAN-Adern an der unteren Mux-Reihe</b> stecken (vier Signal, zwei Masse auf <code>GND</code> und <code>VEE</code>, direkt gecrimpt mit Serviceschleife, alle in einem 8-poligen Geh&auml;use &uuml;ber Pos&nbsp;4&hellip;11); orange und wei&szlig;-orange direkt am Ostende des Multiplexers in <code>MCU_FREI</code> nach oben f&uuml;hren. Dann die Etage einsetzen.</td></tr>
 <tr><td class="k">5</td><td>NodeMCU, Multiplexer und Relais best&uuml;cken: <b>W10</b>, <b>W11</b>, <b>W12</b>, <b>W4</b>.</td></tr>
 <tr><td class="k">6</td><td><b>W2</b> und <b>W3</b> am Relais auflegen.</td></tr>
-<tr><td class="k">7</td><td>230-V-Kammer zuletzt: <b>W1</b> und die Prim&auml;rleitungen in Wago L und N klemmen, <b>dann</b> <code>-X7</code> (3-polig) setzen und die 3,3-V-Adern (<b>W16</b> grün, <b>W17</b> und <b>W18</b> rot) durch den oberen Giebelschlitz auflegen &ndash; kein blankes Leiterende au&szlig;erhalb der Klemme, von den Netzadern weg fixiert. Dann Kammerdeckel, dann Geh&auml;usedeckel.</td></tr>
-<tr><td class="k">8</td><td><b>Ventil-Dose</b> best&uuml;cken: Schlauch von rechts, Wasser von unten, Abgang nach oben, Ablaufbohrung offen; drei Wagos, beide Spulen, beide Freilaufdioden 1N4007 (Kathode an die geschaltete Klemme) &ndash; Elektrik oben, Wasserf&uuml;hrung darunter.</td></tr>
+<tr><td class="k">7</td><td>230-V-Kammer zuletzt: <b>W1</b> und die Prim&auml;rleitungen in Wago L und N klemmen, <b>dann</b> <code>-X7</code> (3-polig) setzen und die 3,3-V-Adern (<b>W16</b> grün, LAN orange auf Pol&nbsp;2 und wei&szlig;-orange auf Pol&nbsp;3, 11&nbsp;mm abisoliert, kleine Schlaufe) durch den oberen Giebelschlitz auflegen &ndash; kein blankes Leiterende au&szlig;erhalb der Klemme, von den Netzadern weg fixiert. Dann Kammerdeckel, dann Geh&auml;usedeckel.</td></tr>
+<tr><td class="k">8</td><td><b>Ventilkasten</b> best&uuml;cken (&Ouml;ffnungen nach Foto vom 21.12.: Silikonschl&auml;uche oben links und oben rechts, LAN-Kabel zum 2.&nbsp;OG rechts oben, zweites LAN-St&uuml;ck unten links, Wellrohr unten rechts, Zulauf unten Mitte): drei Ventil-Wagos oben in der Mitte, beide Spulen, beide Freilaufdioden 1N4007 (Ring an die geschaltete Klemme), dazu vier Wagos 221-412 f&uuml;r den Abzweig 1.&nbsp;OG an der rechten Wand &ndash; Elektrik oben, Wasserf&uuml;hrung darunter.</td></tr>
 <tr><td class="k">9</td><td>Vor dem ersten Einschalten: jede Ader beidseitig durchklingeln, die sieben Doppelkontakte einzeln ziehen.</td></tr>
 </tbody></table>
 

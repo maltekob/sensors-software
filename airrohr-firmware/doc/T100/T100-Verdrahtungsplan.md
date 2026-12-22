@@ -1,4 +1,26 @@
-# T100 — Verdrahtungsplan (Stand 24.10.2026 abends — LAN-Farben neu, `-X7` 3-polig, Abgleich mit dem Foto; geprüft gegen v13.7i)
+# T100 — Verdrahtungsplan (Stand 24.10.2026 abends — LAN-Farben neu, `-X7` 3-polig, Abgleich mit dem Foto; geprüft gegen v13.7i; nachgezogen 22.12.2026: ein LAN-Kabel, Wellrohr, Tischprobe)
+
+> **Stand 22.12.2026 — gilt vor allem Älteren unten.** So ist es gebaut und
+> am 21.12. in der Tischprobe geprüft:
+> * **Ein LAN-Kabel für beide Etagen** („LAN-Kabel zum 2. OG“): die
+>   einfarbigen Adern gehören zum 1. OG, die weiß-gestreiften zum 2. OG (§ 6).
+>   Im Ventilkasten zweigen orange, braun, blau, grün über vier Wagos 221-412
+>   auf ein zweites LAN-Stück zur Verteilerdose 1. OG ab.
+> * **`W17`/`W18` entfallen:** orange und weiß-orange gehen ohne Lötstelle
+>   direkt auf `-X7` Pol 2 und 3, etwa 15 cm ab `CLMP_3K`. Unten am
+>   Multiplexer ein 8-poliges Gehäuse über Pos 4…11.
+> * **Wellrohr 18 mm** statt Schutzschlauch NW17, darin LAN-Kabel und
+>   Ventilkabel; Stopfen links oben auf ø 15–16 gebohrt (§ 8).
+> * **Ventil-Dose = Ventilkasten**, Öffnungen nach Foto vom 21.12. (§ 8).
+>   Ventilkabel gebaut: weiß, 3 × 0,3 mm², rot Bereich 1, schwarz Bereich 2,
+>   gelb 12 V minus.
+> * **Tischprobe 21.12. bestanden** (§ 11): Rohwerte in Luft 773 / 780 / 776 /
+>   769 an `Y0`…`Y3`, Relais schalten, Verteilerdosen ohne Kurzschluss. Offen:
+>   Schritte 8/8a, 9, Werte in Wasser und der gültige Bereich der Rohwerte in
+>   der Firmware (steht auf 100…500, in Luft kommen ≈ 775).
+>
+> Ader für Ader: `T100-Netzliste.md`, Nachtrag 21.12. Stand und Arbeitsplan:
+> `T100-Projektstand.md`.
 
 > **Geändert am 24.10., abends:** LAN-Kabel GND braun, +3,3 V orange, Signale
 > blau und grün, weiß-gestreift = Reserve (§ 6). In der T100 sind die Zuleitungen
@@ -70,7 +92,7 @@ Orientierung wie in der Mechanik: rechts = +x (230 V), links = −x
 | Netzteil 12 V | **`YODEE-1201000`** LED-Treiber, 12 V / **12 W = 1 A** DC, ca. 40 × 40 × 20 mm, **Schraubklemmen** `L`/`N` und `−`/`+` auf einer Längsseite, Schutzklasse II (am Bauteil abgelesen 03.10.; die Bestellung lief über ASIN B0G3ZYWJN2) | reicht mit Reserve, § 10. Die Tasche `PSU12` ist 50 × 40 × 20 — das Netzteil ist rund 10 mm kürzer, also Spiel in x: beim Einbau an die 230-V-Seite (+x) schieben, Klemmenseite nach −x |
 | Relaismodul | MakerMind 2-Kanal, **3 V**, Low-Level-Trigger, Arbeitskontakt 10 A, Schraubklemmen (ASIN B0DBZMJ6HK) | **kein 5-V-Zweig für die Relais**, kein JD-VCC-Thema; `Vcc` kommt vom `3V3`-Pin des NodeMCU (§ 7) |
 | Pumpe | Zisternenpumpe mit Druckschalter, schaltet bei Last selbst ein | die Relais schalten **nur die Ventile**, kein 230-V-Kontakt, der Einbausatz bleibt wie er ist |
-| Sensoren | 4 × HW-390 kapazitiv, **2 je Bereich** — Bereich 1 = Balkon 1. OG, Bereich 2 = Balkon 2. OG | Firmware-Feld „Anzahl Sensoren Bereich 1;Bereich 2" = `2;2`; **je Etage ein eigenes LAN-Kabel** |
+| Sensoren | 4 × HW-390 kapazitiv, **2 je Bereich** — Bereich 1 = Balkon 1. OG, Bereich 2 = Balkon 2. OG | Firmware-Feld „Anzahl Sensoren Bereich 1;Bereich 2" = `2;2`; seit 20.12. **ein LAN-Kabel für beide Etagen** (§ 6) |
 
 ---
 
@@ -232,7 +254,7 @@ Strangtabelle gehen, nicht nach der Farbe:
 | **D** SDS011 `W14` | `D`-Leiste 1…3 + `A0`-Leiste 14/15 | SDS011, Originalkabel | NodeMCU | alle weiß mit Markierung: `TXD`→`D1` · `RXD`→`D2` · `GND`→`G` · `5 V`→`VIN` |
 | **E** 5-V-Einspeisung `W4` | `A0`-Leiste 14/15 | Netzteil 5 V (gelötet) | NodeMCU `VIN`/`G` | rot · schwarz |
 | **G** Sensorversorgung `W16` | `D`-Leiste 14/15 | NodeMCU `3V3 b` | `-X7` Pol 1, 230-V-Kammer — quer über den NodeMCU | **grün** (wie gebaut) |
-| Zuleitungen `W17` / `W18` | — | Übergang an der orangen LAN-Ader | `-X7` Pol 2 / 3 | **rot** |
+| ~~Zuleitungen `W17` / `W18`~~ | — | **entfallen 21.12.** | LAN orange → `-X7` Pol 2, LAN weiß-orange → Pol 3, direkt | — |
 | **F** Feldklemmen | — | LAN-Kabel | Wagos, dann A1/A2 | keine Steckverbindung, siehe § 6 |
 
 > **Warum A in zwei Stecker zerfällt.** Der NodeMCU hat zwei Stiftleisten
@@ -417,14 +439,39 @@ nicht mehr.
 
 | Kanal | Bereich | Ort | Ventil |
 |---|---|---|---|
-| `Y0`, `Y1` | 1 | Balkon 1. OG, LAN-Kabel 1 | Relais 1 (`D5`) |
-| `Y2`, `Y3` | 2 | Balkon 2. OG, LAN-Kabel 2 | Relais 2 (`D7`) |
+| `Y0`, `Y1` | 1 | Balkon 1. OG, LAN-Adern blau und grün | Relais 1 (`D5`) |
+| `Y2`, `Y3` | 2 | Balkon 2. OG, LAN-Adern weiß-blau und weiß-grün | Relais 2 (`D7`) |
 
-Die Reihenfolge ist zwingend: **Kabel 1 muss auf `Y0`/`Y1`, Kabel 2 auf
+Die Reihenfolge ist zwingend: **das 1. OG muss auf `Y0`/`Y1`, das 2. OG auf
 `Y2`/`Y3`.** Vertauscht man die beiden am Mux, gießt das Ventil des 1. OG
-nach der Feuchte des 2. OG.
+nach der Feuchte des 2. OG. In der Tischprobe am 21.12. geprüft.
 
-### Zwei LAN-Kabel, je Etage eines
+### Seit 20.12.: ein LAN-Kabel für beide Etagen
+
+Die Verteilerdosen sind Y-Verteiler mit drei Einführungen; durch die Dose
+1. OG kann das Kabel deshalb nicht durchlaufen. Ein LAN-Kabel geht aus der Box
+im Wellrohr bis in den Ventilkasten. Dort gehen die vier einfarbigen Adern
+über vier Wagos 221-412 auf ein **zweites LAN-Stück** (4,2 m) zur Dose 1. OG;
+die weiß-gestreiften laufen ohne Klemmstelle weiter zur Dose 2. OG.
+
+| Ader | Funktion | in der Box | weiter |
+|---|---|---|---|
+| **blau** | Signal Sensor 1. OG links | `Y0` (Pos 8) | Abzweig → zweites LAN-Stück → Dose 1. OG |
+| **grün** | Signal Sensor 1. OG Mitte | `Y1` (Pos 7) | wie blau |
+| **braun** | Masse 1. OG | `GND` (Pos 9) | wie blau |
+| **orange** | +3,3 V 1. OG | `-X7` Pol 2, direkt | wie blau |
+| **weiß-blau** | Signal Sensor Mittelbalkon | `Y2` (Pos 6) | → Dose 2. OG |
+| **weiß-grün** | Signal Sensor Fensterkasten links | `Y3` (Pos 5) | → Dose 2. OG |
+| **weiß-braun** | Masse 2. OG | `VEE` (Pos 11) | → Dose 2. OG |
+| **weiß-orange** | +3,3 V 2. OG | `-X7` Pol 3, direkt | → Dose 2. OG |
+
+Alle acht Adern sind belegt, Reserve gibt es im Kabel nicht mehr. Die Massen
+der beiden Etagen treffen sich nur am Multiplexer (Pos 9 und Pos 11 sind über
+die Pad-Brücke derselbe Netzpunkt); auf den Balkonen nirgends verbinden.
+Eine Erweiterung auf mehr Sensoren braucht deshalb ein zweites Kabel oder
+eine gemeinsame Masse je Etage — erst entscheiden, wenn es so weit ist.
+
+### Bis 20.12.: zwei LAN-Kabel, je Etage eines (überholt, als Verlauf)
 
 Je Kabel zwei Sensoren: 2 Signaladern, dazu Versorgung und Masse. Von acht
 Adern sind also sechs frei — **Masse und Versorgung dürfen und sollen
@@ -478,28 +525,32 @@ neues Kabel.
 
 | Punkt | Ausführung |
 |---|---|
-| Dose | OBO T60 reicht, IP66, **Verschraubungen nach unten** |
-| Klemmen | 1 × Wago 221-2415 für +3,3 V (**1 Kabelader** + 2 Sensoren), 1 × 221-2415 für GND, je Sensor 1 × 221-2411 für das Signal — je zwei Pole bleiben Reserve |
-| Sensorleitungen | je 3-adrig, kurz halten (≤ 2 m) |
-| Sensoren | HW-390 sind oben **nicht dicht**: Platinenkopf und Stecker in Schrumpfschlauch mit Innenkleber, Übergang zusätzlich mit Silikon |
-| Farben | **LAN und Sensorleitung bedeuten Verschiedenes:** LAN orange + Sensor braun auf +3,3 V, LAN braun + Sensor blau auf GND, LAN blau bzw. grün + Sensor schwarz auf das Signal |
-| LAN-Kabel | UV-fest wählen; die Steigstrecke an der Fassade nach Möglichkeit innen führen oder ins Leerrohr, und vor jeder Dose eine Tropfschlaufe |
+| Dose | **Y-Verteiler mit drei Einführungen** (vorhanden), keine Verschraubung nach oben, am besten liegend; Dose 1. OG innen am linken Geländer vor dem hinteren Seitenkasten, Dose 2. OG am linken Ende der Kästen des Mittelbalkons |
+| Klemmen (Stand 20.12.) | +3,3 V und GND je 221-413 (LAN-Ader + 2 Sensoren), die beiden Signale je 221-412 (LAN-Ader + gelb) |
+| Sensorleitungen | schwarzes Kabel, Adern **rot +3,3 V, schwarz GND, gelb Signal**; zugeschnitten 0,80 / 10,00 / 3,05 / 3,40 m |
+| Sensoren | HW-390: Adern an die Stifte gelötet, Klarlack auf Schnittkanten, Loch und Lötstellen, Schrumpfschlauch mit Innenkleber 7 cm bis zur weißen Linie; kein Silikon |
+| Farben | Dose 1. OG: LAN orange + 2 × rot auf +3,3 V, LAN braun + 2 × schwarz auf GND, LAN blau bzw. grün + gelb auf das Signal; Dose 2. OG ebenso mit weiß-orange, weiß-braun, weiß-blau, weiß-grün |
+| LAN-Kabel | für außen zertifiziert; ab dem Ventilkasten mit dünnen schwarzen UV-Kabelbindern am Silikonschlauch, vor jeder Dose eine Tropfschlaufe |
 
 Das **dreipolige Ventilkabel** geht **durch dieselbe obere linke Gummitülle
-wie die beiden LAN-Kabel** (Wandöffnung −64,3 / +17), senkrecht gestapelt in
-`CLMP_3K` — Entscheidung vom 04.10. Die frühere Fassung, es durch die eigene
+wie das LAN-Kabel** (Wandöffnung −64,3 / +17), senkrecht übereinander in
+`CLMP_3K` — Entscheidung vom 04.10., bestätigt 20.12. Die frühere Fassung, es durch die eigene
 Ventil-Durchführung der Dose (Rinne ø 6,1) zu führen, gilt nicht mehr; der
 Weg steht vollständig in § 8.
 
-Typ: **3 × 0,5 mm², ohne grüngelbe Ader** (also „3 × 0,5", nicht „3G0,5"),
-flexibel, **Außen-ø ≤ 5,5 mm**. Es läuft auf der ganzen Strecke im
-**Schutzschlauch NW17** zusammen mit den beiden LAN-Kabeln (§ 8) — **UV-Festigkeit
-ist deshalb keine Anforderung mehr**, das war die Hürde beim Einkauf.
+Geplant war **3 × 0,5 mm², ohne grüngelbe Ader**, Außen-ø ≤ 5,5 mm. **Gebaut
+(20.12.) ist das vorhandene weiße Kabel 3 × 0,3 mm²** (5 m): rot an `NO1`
+(Bereich 1. OG), schwarz an `NO2` (Bereich 2. OG), gelb an die Minusschraube
+von `-T1`, Aderendhülsen 0,34 mm². Es läuft im **Wellrohr 18 mm** zusammen mit
+dem LAN-Kabel (§ 8) — UV-Festigkeit ist keine Anforderung.
 
-Es endet nach rund **1,5 m** in der **Ventil-Dose**; dort sitzen drei Wagos
-221-2413 (`-X17` Bereich 1, `-X18` Bereich 2, `-X19` gemeinsamer Rückleiter),
-beide Spulen und die beiden Freilaufdioden. **Die Rückleiter beider Spulen
-werden dort zusammengelegt**, nicht einzeln zurückgeführt.
+Es endet nach rund **2,85 m** im **Ventilkasten**; dort sitzen die Wagos
+Bereich 1 und Bereich 2 (je 221-413) und Rückleiter (221-415), beide Spulen
+und die beiden Freilaufdioden (Ring an die geschaltete Klemme). **Die
+Rückleiter beider Spulen werden dort zusammengelegt**, nicht einzeln
+zurückgeführt. Abfall mit dem gebauten Kabel: ≈ 0,25 V, wenn beide Ventile
+offen sind — weit über der Anzugsgrenze von 10,2 V. Die Zahlen darunter
+gelten für die alte Planung.
 
 Spannungsabfall bei 1,5 m, 3 × 0,5 mm²: **46 mV** für ein Ventil, **69 mV**
 wenn beide zugleich offen sind (der gemeinsame Rückleiter führt dann den
@@ -614,18 +665,19 @@ Nachgelesen in `quelle-v137/wanne13.scad` und `etage13.scad` — das gilt:
 | Leitung | ø | Klemme in der Wanne |
 |---|---|---|
 | 230 V, ein Kabel | 8,6 | `CLMP_NET` (57 / −15,8) — unten rechts, Schlitz 8,6 breit, 2 Rippen |
-| LAN 1 (1. OG), LAN 2 (2. OG), Ventil | Schlitz 7,6 breit | `CLMP_3K` (−57 / 16,5) — **alle drei senkrecht gestapelt in einer Klemme**, eine Gehäuseöffnung |
+| LAN-Kabel zum 2. OG und Ventilkabel (seit 20.12.) | Schlitz 7,6 breit | `CLMP_3K` (−57 / 16,5) — **beide senkrecht übereinander in einer Klemme**, eine Gehäuseöffnung |
 
-Der Stapel geht auf: 6,8 + 6,8 + 5,5 = **19,1 mm** in einem Schlitz, der von
-z 8,0 bis 29,3 reicht — **21,3 mm, also 2,2 mm Reserve.** In der Breite ist
-7,6 gegen ø 6,8 knapp, aber das ist Absicht: der Kabelbinder soll den Stapel
+Seit dem 20.12. sind es zwei Kabel: 6,8 + 5,5 = **12,3 mm** in einem Schlitz,
+der von z 8,0 bis 29,3 reicht (21,3 mm). Bis dahin waren es drei
+(6,8 + 6,8 + 5,5 = 19,1 mm, 2,2 mm Reserve). In der Breite ist 7,6 gegen
+ø 6,8 knapp, aber das ist Absicht: der Kabelbinder soll den Stapel
 zusammenziehen.
 
 | Öffnung in der Etage | Lage | Größe | wofür |
 |---|---|---|---|
 | `DURCH` links | x −63,3…−49,0 / y 13,4…20,6 | 14,3 × 7,2 | **SDS011-Kabel**; liegt direkt über `CLMP_3K`. Die 3,3-V-Versorgung der Bodensensoren geht seit 11.10. nicht mehr hier, sondern durch `MCU_FREI` und den oberen Giebelschlitz in die Kammer |
 | `DURCH` unten links | x −62,0…−44,0 / y −38,0…−30,0 | 18,0 × 8,0 | **Ventiladern** nach oben; der BME280-Strang steigt seit 11.10. in `MCU_FREI` auf |
-| `MCU_FREI` | x −58,0…−8,5 / y 34,0…46,7 | 49,5 × 12,7 | der Multiplexer, dazu seit 11./13.10. der BME280-Strang (Westende), die SDS011-Adern und die roten 3,3-V-Zuleitungen `W17`/`W18` (Ostende); die LAN-Signal- und Masseadern bleiben unten |
+| `MCU_FREI` | x −58,0…−8,5 / y 34,0…46,7 | 49,5 × 12,7 | der Multiplexer, dazu seit 11./13.10. der BME280-Strang (Westende), die SDS011-Adern und am Ostende die beiden 3,3-V-Adern des LAN-Kabels (orange, weiß-orange; seit 21.12. direkt, bis dahin `W17`/`W18`); die LAN-Signal- und Masseadern bleiben unten |
 | `NET_SLOT` | x 56,0…61,4 / y −18,5…−11,0 | 5,4 × 7,5 | die zwei 230-V-Adern in die Kammer |
 | DC durch die Trennwand | oberer Giebelschlitz y 8…24, unterer y −38…−22 | Giebel 16 × 14 | **oben:** die 3,3-V-Adern zu `-X7` · **unten:** 5 V (`W4`) und 12 V (`W2`) |
 
@@ -647,7 +699,7 @@ Kammer. Je Klemme zwei Kabelbinder.
 | Ventil (3-adrig) | Wandöffnung (−64,3 / +17) → `CLMP_3K` → **unter der Etage nach −y** entlang des linken Rahmens, dabei **unter dem Abluftrohr hindurch**: zwischen y −8 und −24 muss die Mantelachse auf **z ≤ 7,7** bleiben, das Kabel liegt dort praktisch auf dem Rost → `DURCH` unten links → `NO1`, `NO2`; der Rückleiter an die Minusschraube von `-T1` |
 | SDS011 | XH-Buchse oben auf der Platine (x −34,2 / y 14,5…34,6 / z 9,5…15,5) → unter der Etage → **Aufstieg in `MCU_FREI`** (seit 13.10.) → Strang D |
 | BME280 | Stecker nach −y → an der **+y-Kante** nach Westen, Korridor x 31…36,4 auf z 27 → **Aufstieg am Westende von `MCU_FREI`** (seit 11.10.) → Strang C (§ 5a) |
-| LAN 1 + 2 | `CLMP_3K` → **sechs Adern unter der Etage nach +y** an der Blechdose vorbei zur **unteren Mux-Reihe**: `Y0`…`Y3` (Signal) sowie `GND` (Pos 9) und `VEE` (Pos 11) für die beiden Masseadern. Die zwei **Versorgungsadern** (orange) gehen kurz hinter `CLMP_3K` auf die roten Zuleitungen `W17`/`W18` über; diese steigen am Ostende des Multiplexers in `MCU_FREI` auf, laufen schräg über das Ostende des NodeMCU zum **oberen Giebelschlitz** der Trennwand und in der 230-V-Kammer zu `-X7` (Weg vom 13.10., Farben vom 24.10.) |
+| LAN-Kabel (seit 20./21.12.) | `CLMP_3K`, ab dort ≈ 15 cm Mantel ab → **sechs Adern unter der Etage nach +y** an der Blechdose vorbei zur **unteren Mux-Reihe**, ein 8-poliges Gehäuse über Pos 4…11: `Y0`…`Y3` (blau, grün, weiß-blau, weiß-grün) sowie `GND` (Pos 9, braun) und `VEE` (Pos 11, weiß-braun). Die zwei **Versorgungsadern** (orange, weiß-orange) steigen **direkt** am Ostende des Multiplexers in `MCU_FREI` auf, laufen schräg über das Ostende des NodeMCU zum **oberen Giebelschlitz** der Trennwand und in der 230-V-Kammer zu `-X7` Pol 2 und 3 (Weg vom 13.10.; `W17`/`W18` entfallen) |
 
 > **Korrigiert am 03.10.** Hier stand, die sechs Adern müssten nach oben
 > durch `MCU_FREI`. Das gilt nur für die Stränge A1/A2, die **vom NodeMCU**
@@ -677,7 +729,7 @@ Schraubklemmen auf dem Modul. Übrig bleibt der Minus-Sternpunkt.
 | **L** | 3-polig | Netz L · 12-V-Trafo · 5-V-Netzteil | 230-V-Kammer, Halter vorhanden (`PW` x 14,8 / y 28,25) |
 | **N** | 3-polig | Netz N · 12-V-Trafo · 5-V-Netzteil | zweiter Halter (x 35,0 / y 28,25) |
 | ~~**12 V −**~~ | — | **entfallen 09.10.** | der Ventil-Rückleiter geht direkt unter die Minusschraube von `-T1` |
-| **+3,3 V** `-X7` | **Wago 221, 3-polig** | Pol 1 `W16` von Pos 15 der `D`-Leiste (**grün**, wie gebaut) · Pol 2 `W17`, Pol 3 `W18` (rote Zuleitungen der LAN-Kabel). Kein Isolierschlauch | **230-V-Kammer**, wie im 3D-Modell |
+| **+3,3 V** `-X7` | **Wago 221, 3-polig** | Pol 1 `W16` von Pos 15 der `D`-Leiste (**grün**, wie gebaut) · Pol 2 LAN orange (1. OG) · Pol 3 LAN weiß-orange (2. OG), seit 21.12. direkt. Kein Isolierschlauch | **230-V-Kammer**, wie im 3D-Modell |
 | ~~GND~~ | — | **entfallen 07.10.** | die beiden orangen Adern gehen direkt auf `-A2` Pos 9 und Pos 11 |
 
 **Der Puffer-Elko entfällt vorerst** (Entscheidung 08.10., § 10). Falls er
@@ -808,7 +860,7 @@ und keine Kabel:
 
 | Lage | Durchbrüche | belegt mit |
 |---|---|---|
-| Schmalseiten, y ±17, z 20,5 | 4 | Zuluft-Stutzen · Abluft-Stutzen · 230 V · Schutzschlauch mit drei Kabeln |
+| Schmalseiten, y ±17, z 20,5 | 4 | Zuluft-Stutzen · Abluft-Stutzen · 230 V · Wellrohr 18 mm mit LAN- und Ventilkabel (seit 20.12.) |
 | Längsseiten, x −34 / 0 / +34, y ±47,2 | 6 | blind |
 
 **Bohrung je Stopfen.** Der Stopfen ist ø 26; was gebohrt wird, bestimmt die
@@ -816,7 +868,7 @@ verbleibende Gummiwand:
 
 | Durchbruch | Bohrung | Gummiwand |
 |---|---|---|
-| −64,3 / +17 | **ø 21** für den Schutzschlauch NW17 | 2,4 mm |
+| −64,3 / +17 | **ø 15–16** für das Wellrohr 18 mm (Rillengrund ≈ 15), gebohrt 22.12., ein zweiter als Reserve; bis 20.12. geplant ø 21 für NW17 | ≈ 5 mm |
 | +64,3 / −17 | ø 8,6 für das 230-V-Kabel | 8,7 mm |
 | ±64,3 / ∓17 (Luft) | **ø 20** um den Wandstutzen | 3,0 mm |
 | sechs Längsseiten | keine | — |
@@ -863,6 +915,16 @@ Mitte.
 
 ### Der Schutzschlauch zwischen den Gehäusen
 
+> **Überholt seit 20.12.:** Zwischen Box und Ventilkasten liegt das **Wellrohr
+> 18 mm** (weiß, innen 14,5 mm), darin nur LAN-Kabel und Ventilkabel.
+> Box und Ventilkasten hängen gleich hoch, das Wellrohr läuft 0,2 m darunter
+> waagerecht; an der Hausecke, dem tiefsten Punkt, bekommt es unten ein
+> **Ablaufloch ø 3–4 mm**. Die Rohrenden werden innen in Box und Ventilkasten
+> mit neutral vernetzendem Silikon geschlossen. An der Box geht es seitlich
+> links oben hinein und außen gleich nach unten; eine Kopp-Klemmschelle M20
+> hält es 3–5 cm unter der Einführung. Einzelheiten: Werkstatt-Zeichnung 5
+> der 3D-Ansicht. Der folgende Abschnitt ist Verlauf.
+
 **Alle drei Feldkabel laufen von der oberen linken Tülle bis in die Ventil-Dose
 in einem gemeinsamen Schutzschlauch** (Variante B, entschieden 05.10.). Das
 löst drei Dinge auf einmal: die Tülle dichtet auf einem glatten runden Rohr
@@ -891,6 +953,16 @@ Ventilkabel entfällt, und die Kabel sind mechanisch geschützt.
   Trichter.
 
 ### Die Ventil-Dose
+
+> **Stand 21.12. (Foto des Ventilkastens):** oben und unten je drei, links
+> und rechts je zwei Öffnungen. Silikonschlauch 1. OG oben links,
+> Silikonschlauch 2. OG oben rechts, die Mitte oben bleibt zu; LAN-Kabel zum
+> 2. OG an der rechten Seite oben, außen mit Tropfschlaufe; zweites
+> LAN-Stück unten links; Wellrohr unten rechts; Zulauf unten Mitte. Innen die
+> Ventil-Wagos mit den Dioden oben in der Mitte, die vier Abzweig-Wagos an der
+> rechten Wand. Membranen mit dem Cutter klein öffnen, die beiden oberen
+> Durchführungen nach der Dichtprobe mit Silikon. Werkstatt-Zeichnung 3. Die
+> Tabelle darunter ist der Stand vom 05.10.
 
 Lage der Anschlüsse, festgelegt am 05.10.:
 
@@ -1024,16 +1096,26 @@ die **Freilaufdiode beim Abschalten**.
 
 ## 11. Inbetriebnahme
 
+> **Tischprobe 21.12. — bestanden.** Erledigt: Schritte 4 und 5 (geflasht,
+> `2;2`), 6 in Luft (Rohwerte 773 / 780 / 776 / 769 an `Y0`…`Y3`, jeder Sensor
+> am richtigen Kanal) und 7 ohne Wasser (beide Relais schalten), dazu die
+> Kurzschlussprobe in beiden Verteilerdosen. Nachgebessert: die Relaismasse
+> (blau, `D`-Leiste Pos 14) war nicht eingerastet, die grüne LED flackerte beim
+> Anfassen; der lila Draht `S2` war lose und ist neu gecrimpt. **Offen für
+> den Einbau:** 6 in Wasser, 7a, 8/8a, 8b, 9 und der gültige Bereich der
+> Rohwerte in der Firmware — er steht auf 100…500, in Luft kommen ≈ 775; von
+> knapp unter dem Wasserwert bis knapp über dem Luftwert einstellen.
+
 1. Ohne 230 V: Durchgang L/N prüfen, DC-Seite offen. **Am Relaismodul die
    drei Schrauben je Block zuordnen** — Aufdruck lesen oder durchklingeln:
    `COM` gegen `NC` muss im Ruhezustand Durchgang haben, `COM` gegen `NO`
    nicht. Vertauscht man `COM` und `NO`, liegt das Ventil dauerhaft an
    12 V.
 2. 230 V an, beide Netzteile im Leerlauf messen (5,0 V / 12,0 V), wieder aus.
-3. Leitungen von BME280 und SDS011 unter der Etage legen, die beiden orangen
-   LAN-Adern kurz hinter `CLMP_3K` auf `W17`/`W18` (rot) übergehen lassen, diese
-   am Ostende des Multiplexers in `MCU_FREI` nach oben führen, dann erst die Etage
-   aufschrauben (§ 9.7).
+3. Leitungen von BME280 und SDS011 unter der Etage legen, die beiden
+   3,3-V-Adern des LAN-Kabels (orange, weiß-orange) direkt am Ostende des
+   Multiplexers in `MCU_FREI` nach oben führen (seit 21.12., ohne `W17`/`W18`),
+   dann erst die Etage aufschrauben (§ 9.7).
 3a. **Zwei Messungen, ohne Spannung, Stränge noch nicht gesteckt** (seit dem
    24.10. gibt es keinen eigenen Pull-down an `D8`):
    * NodeMCU `D8` gegen `GND` (`D`-Leiste Pos 11 gegen Pos 7, rote Spitze an
@@ -1050,10 +1132,10 @@ die **Freilaufdiode beim Abschalten**.
    anfassen: so fällt eine vertauschte Ader in der Verteilerdose sofort auf
    — und vor allem, ob die beiden Etagen vertauscht sind (`Y0`/`Y1` müssen
    der 1. OG sein).
-7. **Ventil-Dose bestücken** — Schlauch von rechts, Wasser von unten, Abgang
-   nach oben, Ablaufbohrung im Boden offen. Drei Wagos, beide Spulen, beide
-   Freilaufdioden (Kathode an die geschaltete Klemme), die Rückleiter beider
-   Spulen auf `-X19`; **Elektrik oben, Wasserführung darunter**. Dann Bereich 1
+7. **Ventilkasten bestücken** (Dioden und Wagos seit 20.12. drin; Öffnungen
+   nach § 8, Stand 21.12.) — drei Wagos, beide Spulen, beide Freilaufdioden
+   (Kathode an die geschaltete Klemme), die Rückleiter beider Spulen auf den
+   Rückleiter-Wago; **Elektrik oben, Wasserführung darunter**. Dann Bereich 1
    auf `1` (Hand-Ein): Klacken, Pumpe läuft an, Wasser kommt. Zurück auf `2`
    (Auto). Dasselbe für Bereich 2.
 7a. **Dichtprobe unter Druck**, bevor der Deckel draufkommt: Wasser an, beide
@@ -1090,6 +1172,10 @@ die **Freilaufdiode beim Abschalten**.
 
 ## 12. Offen
 
+* **Firmware, gültiger Bereich der Rohwerte** (seit 21.12.): steht auf
+  100…500, die Sensoren liefern in Luft ≈ 775. Am Einbauort nach den Werten
+  in Luft und Wasser einstellen, sonst gilt trockene Erde als ungültig und es
+  wird nicht gegossen (§ 11).
 * ~~Die Kabeleinführung hat kein Teil.~~ **Entschieden am 05.10.: die zehn
   Gummistopfen der Dose sind die Dichtungen** — gebohrt auf das jeweilige
   Maß, Nase innen bündig abgeschnitten. Gedruckte Blindstopfen und

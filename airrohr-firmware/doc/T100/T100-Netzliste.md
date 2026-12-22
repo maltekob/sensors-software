@@ -1,4 +1,15 @@
-# T100 — Netzliste und Kabelsatz (Stand 24.10.2026 abends — LAN-Farben neu, Abgleich mit dem Foto)
+# T100 — Netzliste und Kabelsatz (Stand 24.10.2026 abends — LAN-Farben neu, Abgleich mit dem Foto; Nachtrag 21.12.)
+
+> **Geändert am 21.12.** (Malte): **`W17`/`W18` entfallen.** Die beiden
+> 3,3-V-Adern des LAN-Kabels gehen ohne Übergang direkt in `-X7`, Pol 2 und 3,
+> auf dem Weg der roten Zuleitungen (am Ostende des Multiplexers in `MCU_FREI`
+> nach oben, durch den oberen Giebelschlitz der Trennwand), etwa 15 cm ab
+> `CLMP_3K` (korrigiert 21.12. abends, vorher stand hier 22 cm). **Untere
+> Mux-Reihe: ein 8-poliges Gehäuse über Pos 4…11** statt
+> 5-polig + 2-polig. Seit dem 20.12. kommt nur **ein** LAN-Kabel in die Box
+> (1. OG: blau, grün, braun, orange; 2. OG: weiß-blau, weiß-grün, weiß-braun,
+> weiß-orange; `T100-Projektstand.md` § 3.2). Einzelheiten im Nachtrag 21.12.
+> am Ende; wo Tabellen oben noch `W7`/`W8` und `W17`/`W18` nennen, gilt er.
 
 > **Geändert am 24.10., abends** (Malte, mit Foto der gebauten T100):
 > * **LAN-Kabel:** GND **braun**, +3,3 V **orange**, Signal Sensor A **blau**,
@@ -696,3 +707,52 @@ außerhalb der Klemme, die Adern von den Netzadern weg fixieren.
 
 Die Zeichnung `T100-Kabelsatz.html` ist von Hand nachgezogen, nicht neu
 erzeugt.
+
+
+### Nachtrag 21.12. — 3,3 V ohne Übergang, ein Gehäuse unten am Multiplexer
+
+**Ein LAN-Kabel statt zwei.** Seit dem 20.12. führt nur ein LAN-Kabel aus der
+Box (im Wellrohr bis in den Ventilkasten, dort Abzweig 1. OG auf ein zweites
+LAN-Stück). In der Box liegen damit alle acht Adern eines Kabels auf:
+
+| Ader | Netz | Ziel in der Box |
+|---|---|---|
+| blau | Signal Sensor 1. OG links | untere Mux-Reihe Pos 8 (`Y0`) |
+| grün | Signal Sensor 1. OG Mitte | untere Mux-Reihe Pos 7 (`Y1`) |
+| weiß-blau | Signal Sensor Mittelbalkon | untere Mux-Reihe Pos 6 (`Y2`) |
+| weiß-grün | Signal Sensor Fensterkasten links | untere Mux-Reihe Pos 5 (`Y3`) |
+| braun | Masse 1. OG | untere Mux-Reihe Pos 9 (`GND`) |
+| weiß-braun | Masse 2. OG | untere Mux-Reihe Pos 11 (`VEE`) |
+| orange | +3,3 V 1. OG | **`-X7` Pol 2**, direkt |
+| weiß-orange | +3,3 V 2. OG | **`-X7` Pol 3**, direkt |
+
+**Gehäuse unten am Multiplexer: ein 8-poliges über Pos 4…11** (wie in der
+Fassung vom 09.10.), statt 5-polig über Pos 5…9 und 2-polig über 10/11. Leer
+bleiben die Kammern über `Y4` (Pos 4) und `VCC` (Pos 10). Das Gehäuse endet
+bündig an der +x-Kante der Platine und kann nicht versetzt gesteckt werden; mit
+sechs belegten Kammern verkantet es kaum. Die Regel „höchstens fünf Pole“ vom
+10.10. gilt hier nicht mehr. Gehäuse gesamt: 11 statt 12.
+
+**`-X7` in der 230-V-Kammer:**
+
+| `-X7` Pol | Ader | Länge | von |
+|---|---|---|---|
+| 1 | `W16` `+3V3` grün | 125 mm | NodeMCU `D`-Leiste Pos 15 (`3V3 b`), unverändert |
+| 2 | LAN orange (+3,3 V 1. OG), massiv | ≈ 150 mm ab `CLMP_3K` | direkt, ohne Übergang |
+| 3 | LAN weiß-orange (+3,3 V 2. OG), massiv | ≈ 150 mm ab `CLMP_3K` | direkt, ohne Übergang |
+
+`W17` und `W18` (rote Litze) kommen heraus; die beiden Übergänge „Art
+nachtragen“ entfallen. Am Box-Ende des LAN-Kabels dafür ≈ 15 cm Mantel
+abziehen, die übrigen sechs Adern auf ihre Längen (60…75 mm) kürzen. Erst an
+den Platz legen, dann abschneiden.
+
+> **Korrigiert am 21.12. abends:** Hier stand ≈ 220 mm und ≈ 23 cm Mantel,
+> doppelt gerechnet. Grundlage für die 150 mm sind die Schnittlängen der
+> früheren `W17`/`W18` (155 / 145 mm) auf demselben Weg. Tischprobe am 21.12.
+> bestanden: Rohwerte in Luft 773 / 780 / 776 / 769 an `Y0`…`Y3`, jeder Kanal
+> am richtigen Sensor.
+
+In der Kammer gilt wie am 24.10.: Wago-Lehre (11 mm), kein blankes Leiterende
+außerhalb der Klemme, die Adern von den Netzadern und den Netz-Wagos weg
+fixieren, kleine Schlaufe gegen Zug am Wago. Vorher Netzstecker ziehen. Die
+massiven LAN-Adern nur einmal legen, nicht mehrfach hin- und herbiegen.

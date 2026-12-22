@@ -125,6 +125,16 @@ Balkonkästen sind 30 Minuten Tagesbudget bei einer 2000-l/h-Pumpe bereits rund
 
 ## Was weiterhin offen ist
 
+**Gültiger Bereich der Rohwerte vor dem Betrieb einstellen.** Rohwerte außerhalb
+von `soil_wet_raw_value` … `soil_dry_raw_value` werden verworfen; dann steht die
+Automatik auf „aus (Bodenfeuchte ungültig)“ und gießt nicht. Die Vorgabe ist
+500 (trocken) / 200 (nass). Bei der Tischprobe am 21.12.2026 lieferten die vier
+HW-390 an 3,3 V in der T100 in Luft 769 … 780 — alle über dem Trockenwert, also
+ungültig. Der Fehler ist sicher (es wird nicht gegossen), aber die Bewässerung
+läuft so nie an. Beide Werte nach der Messung in Luft und in Wasser setzen: knapp
+unter dem Wasserwert bis knapp über dem Luftwert. Verdrahtung und Messwerte:
+`doc/T100/LIESMICH.md`.
+
 **Die Sperren liegen im RAM und überleben keinen Neustart.** Ein Brownout durch den
 Einschaltstrom der Pumpe setzt Stundenbudget, Tagesbudget und Trockenlaufsperre
 zurück. Eine Persistierung in `config.json` wäre möglich, erhöht aber die

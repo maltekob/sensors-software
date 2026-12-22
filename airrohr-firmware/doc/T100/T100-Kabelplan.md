@@ -1,4 +1,11 @@
-# T100 — Kabelplan (Stand 24.10.2026 abends — LAN-Farben neu, `-X7` 3-polig, Abgleich mit dem Foto)
+# T100 — Kabelplan (Stand 24.10.2026 abends — LAN-Farben neu, `-X7` 3-polig, Abgleich mit dem Foto; Nachtrag 21.12.)
+
+> **Geändert am 21.12.** (Malte): **`W17`/`W18` entfallen**, die beiden
+> 3,3-V-Adern des LAN-Kabels gehen wieder direkt in `-X7` (Pol 2 und 3), wie im
+> Stand vom 24.10. nachmittags. **Untere Mux-Reihe: ein 8-poliges Gehäuse über
+> Pos 4…11** statt 5 + 2. Seit dem 20.12. kommt nur ein LAN-Kabel in die Box.
+> Nachtrag 21.12. ganz am Ende; wo Tabellen oben noch `W7`/`W8` und
+> `W17`/`W18` nennen, gilt er.
 
 > **Geändert am 24.10., abends:** LAN-Farben nach Malte (GND braun, 3,3 V
 > orange, Signale blau und grün, weiß-gestreift = Reserve); nach dem Foto der
@@ -2375,8 +2382,8 @@ an `COM1` (dort liegt nur `W3`) und mit dem Minus unter die Minusschraube von
 **Offen, am Teil nachzutragen**
 
 1. ~~Die vierte rote Ader an `-X7`~~ — **geklärt:** Testaufbau, siehe oben.
-2. **Der Übergang orange → rot** an den LAN-Adern: Ausführung (Lötverbinder,
-   Mini-Wago …) und genaue Stelle.
+2. ~~Der Übergang orange → rot an den LAN-Adern~~ — **entfällt (21.12.):** die
+   orangen LAN-Adern gehen direkt in `-X7`, siehe Nachtrag 21.12.
 3. ~~Lage von `-X7`~~ — **geklärt:** 3-polig in der 230-V-Kammer, wie im
    3D-Modell; dort ist nichts nachzuziehen.
 4. ~~Isolierschlauch für die 3,3-V-Adern in der 230-V-Kammer~~ — **entfällt** (Malte, 24.10.).
@@ -2384,3 +2391,43 @@ an `COM1` (dort liegt nur `W3`) und mit dem Minus unter die Minusschraube von
 **Geändert:** Netzliste, Kabelliste, Kabelplan, Verdrahtungsplan,
 Kabelsatz-Zeichnung (neue Karten `W17`, `W18`), Verdrahtungsplan der
 Bodenfeuchte (Grafik und A3-PDF), Regensensor, Sensorstrang-Varianten.
+
+---
+
+### Nachtrag 21.12. — 3,3 V ohne Übergang, ein Gehäuse unten am Multiplexer
+
+Malte am 21.12., vor dem Anschließen der LAN-Adern in der Box:
+
+**Ein LAN-Kabel statt zwei.** Seit dem 20.12. führt nur ein LAN-Kabel aus der
+Box (im Wellrohr bis in den Ventilkasten, dort Abzweig 1. OG auf ein zweites
+LAN-Stück; `T100-Projektstand.md` § 3.2). In der Box liegen alle acht Adern
+dieses Kabels auf: blau `Y0`, grün `Y1`, weiß-blau `Y2`, weiß-grün `Y3`,
+braun `GND` (Pos 9), weiß-braun `VEE` (Pos 11), orange und weiß-orange an
+`-X7`.
+
+**`W17`/`W18` entfallen.** Orange (+3,3 V 1. OG) geht direkt auf `-X7` Pol 2,
+weiß-orange (+3,3 V 2. OG) auf Pol 3, ohne Übergang — das ist der Weg vom
+24.10. nachmittags (Nachtrag 24.10., zweitens): am Ostende des Multiplexers in
+`MCU_FREI` nach oben, zum oberen Giebelschlitz, in der Kammer auf z 47,6 zum
+Pol. Länge ≈ 150 mm ab `CLMP_3K` (die Schnittlängen von `W17`/`W18` waren 155
+und 145 mm, Nachtrag 24.10., zweitens); am Box-Ende dafür ≈ 15 cm Mantel
+abziehen und die übrigen sechs Adern kürzen. Pol 1 bleibt `W16` grün. Damit
+fallen zwei Lötstellen weg, und der offene Punkt „Übergang orange → rot“ ist
+erledigt.
+
+> **Korrigiert am 21.12. abends:** Hier stand ≈ 220 mm und ≈ 23 cm Mantel.
+> Das war doppelt gerechnet; richtig sind etwa 15 cm. Tischprobe am 21.12.
+> bestanden (`T100-Projektstand.md` § 2).
+
+**Unten am Multiplexer ein 8-poliges Gehäuse über Pos 4…11**, wie in der
+Fassung vom 09.10. Die Regel „höchstens fünf Pole“ vom 10.10. (achtpolige
+verkanten beim Aufsetzen) trifft hier kaum: nur sechs Kammern sind belegt,
+`Y4` (Pos 4) und `VCC` (Pos 10) bleiben leer. Dafür endet das Gehäuse bündig
+an der +x-Kante und kann nicht um einen Platz versetzt gesteckt werden, was
+beim 5-poligen über Pos 5…9 ohne Anschlag möglich war. Gehäuse gesamt 11.
+Steckraum unverändert: 14,7 mm Gehäuse in 16,2 mm.
+
+**In der Kammer** gilt, was am 24.10. abends entschieden wurde: kein
+Isolierschlauch, kein blankes Leiterende außerhalb der Klemme, Adern von den
+Netzadern weg fixieren. Neu dazu: kleine Schlaufe lassen, die massiven Adern
+drücken sonst gegen den Wago; vorher Netzstecker ziehen.

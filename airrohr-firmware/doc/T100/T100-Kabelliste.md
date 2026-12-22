@@ -1,4 +1,27 @@
-# T100 — Kabel- und Konfektionierungsliste (Stand 24.10.2026 abends — LAN-Farben neu, Abgleich mit dem Foto)
+# T100 — Kabel- und Konfektionierungsliste (Stand 24.10.2026 abends — LAN-Farben neu, Abgleich mit dem Foto; nachgezogen 22.12.2026: ein LAN-Kabel)
+
+> **Stand 22.12.2026 — gilt vor allem Älteren unten.** Gebaut und am 21.12.
+> mit der Tischprobe geprüft ist:
+> * **Ein LAN-Kabel statt zwei** („LAN-Kabel zum 2. OG“, Cat6, für außen
+>   zertifiziert): aus der Box im Wellrohr bis in den Ventilkasten; dort gehen
+>   orange, braun, blau, grün über vier Wagos 221-412 auf ein **zweites
+>   LAN-Stück** (4,2 m) zur Verteilerdose 1. OG, die weiß-gestreiften Adern
+>   laufen ohne Klemmstelle weiter zur Dose 2. OG. Die Kurzzeichen `W7`/`W8`
+>   stehen unten noch für die beiden Etagen; beide sind jetzt Adern desselben
+>   Kabels (§ 3).
+> * **`W17`/`W18` entfallen.** Orange (1. OG) und weiß-orange (2. OG) gehen
+>   ohne Lötstelle direkt auf `-X7` Pol 2 und 3, etwa **15 cm** ab `CLMP_3K`.
+> * **Unten am Multiplexer ein 8-poliges Gehäuse über Pos 4…11** statt 5 + 2;
+>   elf Gehäuse statt zwölf.
+> * **Wellrohr 18 mm** statt Schutzschlauch NW17; Stopfen links oben auf
+>   ø 15–16 gebohrt, ein zweiter als Reserve. Im Wellrohr nur LAN-Kabel und
+>   Ventilkabel (zwei statt drei Kabel).
+> * Ventil-Dose = **Ventilkasten**; Wagos dort Bereich 1 und 2 je 221-413,
+>   Rückleiter 221-415, Abzweig 1. OG 4 × 221-412. Verteilerdosen sind
+>   Y-Verteiler mit drei Einführungen, je 2 × 221-413 und 2 × 221-412.
+>
+> Ader für Ader: `T100-Netzliste.md`, Nachtrag 21.12. Stand und Arbeitsplan:
+> `T100-Projektstand.md`.
 
 > **Geändert am 24.10., abends:** LAN-Kabel GND **braun**, +3,3 V **orange**,
 > Signale **blau** (Sensor A) und **grün** (Sensor B), weiß-gestreift = Reserve.
@@ -38,10 +61,13 @@ Was gefertigt werden muss, bevor etwas in die Dose geht. Grundlage:
 was die Dose verlässt, ist UV- und feuchtebeständig oder liegt im Leerrohr;
 jedes Kabel bekommt vor der Einführung eine **Tropfschlaufe**.
 
-## Die zwölf Steckergehäuse auf einen Blick
+## Die elf Steckergehäuse auf einen Blick
 
 **Höchstens fünf Pole je Gehäuse** (festgelegt am 10.10.), damit sich jedes mit
-zwei Fingern gerade ansetzen lässt. Gebraucht werden 4 × 2-polig, 1 × 3-polig, 6 × 4-polig, 1 × 5-polig.
+zwei Fingern gerade ansetzen lässt. **Ausnahme seit 21.12.:** unten am
+Multiplexer ein 8-poliges über Pos 4…11 — nur sechs Kammern belegt, bündig an
+der Platinenkante, kann nicht versetzt gesteckt werden. Gebraucht werden
+3 × 2-polig, 1 × 3-polig, 6 × 4-polig, 1 × 8-polig.
 
 | Pole | Platine, Leiste | Positionen | Kammern |
 |---|---|---|---|
@@ -53,8 +79,7 @@ zwei Fingern gerade ansetzen lässt. Gebraucht werden 4 × 2-polig, 1 × 3-polig
 | **2** | NodeMCU, `A0`-Leiste (liegt im **Süden**) | 14/15 | GND · VIN |
 | **4** | Multiplexer, obere Reihe | 1…4 | E S2 S1 S0 — Freigabe und Kanalwahl |
 | **4** | Multiplexer, obere Reihe | 5…8 | Z GD VCC VEE — Messausgang und Versorgung |
-| **5** | Multiplexer, untere Reihe | 5…9 | Y3 Y2 Y1 Y0 GND — die vier Bodensensoren und ihre Masse |
-| **2** | Multiplexer, untere Reihe | 10/11 | VCC leer · VEE |
+| **8** | Multiplexer, untere Reihe | 4…11 | Y4 leer · Y3 Y2 Y1 Y0 · GND · VCC leer · VEE — die vier Bodensensoren und die Massen 1. und 2. OG (seit 21.12.) |
 | **4** | Doppelrelais, Steuerleiste | 1…4 | Vcc In1 In2 Gnd |
 | **4** | BME280, Winkelleiste | 1…4 | VIN GND SCL SDA |
 
@@ -122,8 +147,8 @@ Farbe.** Beide Enden beschriften. Dupont rastet nicht — jeden Stecker sichern
 | `W14` | **D** SDS011 | Originalkabel, gekürzt: Buchse Pos 1 `TXD`, 2 `RXD`, 3 `GND`, 5 `5 V` | `D`-Leiste Pos 2 `D1`, 3 `D2` · `A0`-Leiste Pos 14 `GND`, 15 `VIN` | 2 + 2 | alle weiß, unterschieden durch die Markierung (Kabelsatz § 4) | 125 / 125 / 120 / 120 mm |
 | ~~`W15`~~ | **E** 5-V-Einspeisung | — | — | — | **entfällt** — das Netzteil geht direkt auf `VIN`, siehe `W4` | — |
 | `W16` | **G** Sensorversorgung | NodeMCU `D`-Leiste Pos 15 (`3V3 b`), Doppelkontakt mit `W12` | `-X7` Pol 1, **230-V-Kammer** — quer über den NodeMCU, durch den oberen Giebelschlitz | 1 | **grün** | **125 mm** |
-| `W17` | 3,3-V-Zuleitung LAN 1. OG | Übergang an der orangen LAN-Ader, kurz hinter `CLMP_3K` | `-X7` Pol 2 — am Ostende des Multiplexers durch `MCU_FREI` und den oberen Giebelschlitz | 1 | **rot** (Litze) | 155 mm |
-| `W18` | 3,3-V-Zuleitung LAN 2. OG | wie `W17`, LAN 2. OG | `-X7` Pol 3 | 1 | **rot** (Litze) | 145 mm |
+| ~~`W17`~~ | 3,3-V-Zuleitung LAN 1. OG | — | — | — | — | **entfällt (21.12.)** — die orange LAN-Ader geht direkt auf `-X7` Pol 2 (§ 3) |
+| ~~`W18`~~ | 3,3-V-Zuleitung LAN 2. OG | — | — | — | — | **entfällt (21.12.)** — die weiß-orange LAN-Ader geht direkt auf `-X7` Pol 3 |
 
 **Zu den Längen im Einzelnen**
 
@@ -162,36 +187,49 @@ verzinnen. In die Wagos gehört die blanke, unverzinnte Litze.
 
 ## 3. Feldkabel — alles außerhalb der Dose
 
-Die drei Kabel der linken Schmalseite liegen **senkrecht gestapelt** in
-`CLMP_3K`: Schlitz 7,6 mm breit, nutzbar von z 8,0 bis 29,3 = 21,3 mm.
-Stapel 6,8 + 6,8 + 5,5 = **19,1 mm**, also 2,2 mm Reserve.
+**Seit 20.12. sind es zwei Kabel:** das LAN-Kabel zum 2. OG (ø 6,8) und das
+Ventilkabel (ø 5,5) liegen **senkrecht übereinander** in `CLMP_3K`: Schlitz
+7,6 mm breit, nutzbar von z 8,0 bis 29,3 = 21,3 mm; Stapel 12,3 mm. Bis zum
+20.12. waren es drei Kabel (6,8 + 6,8 + 5,5 = 19,1 mm).
 
-**Alle drei Kabel gehen durch dieselbe Öffnung** — die obere linke Gummitülle
-bei (−64,3 / +17), senkrecht gestapelt in der Klemme (Entscheidung 04.10.).
+**Beide gehen durch dieselbe Öffnung** — die obere linke Gummitülle bei
+(−64,3 / +17), direkt vor der Klemme (Entscheidung 04.10., bestätigt 20.12.).
 
-**Außerhalb der Dose laufen sie in einem gemeinsamen Schutzschlauch NW17**
-(innen 17,0 / außen 21,2) bis in die Ventil-Dose — Entscheidung 05.10. Das
-Bündel misst ø 13,9 und füllt den Schlauch zu 42 %. Gedichtet wird mit dem
-**Gummistopfen der Dose selbst**, auf ø 21 gebohrt: 2,4 mm Gummiwand. Damit
-entfallen die früher geplanten Einführungsplatten, und das Ventilkabel braucht
-keine UV-Festigkeit mehr.
+**Außerhalb der Dose laufen sie im Wellrohr 18 mm** (weiß, innen 14,5 mm) bis
+in den Ventilkasten (Stand 20.12.; bis dahin war ein Schutzschlauch NW17
+geplant). Der **Gummistopfen links oben ist auf ø 15–16 gebohrt** (Rillengrund
+des Wellrohrs ≈ 15 mm), ein zweiter als Reserve; das Wellrohr wird am
+Einbauort mit etwas Spülmittelwasser eingedreht und rastet in einer Rille
+ein. Außen biegt es gleich nach unten, eine Kopp-Klemmschelle M20 hält es
+3–5 cm unter der Einführung. Das Ventilkabel braucht keine UV-Festigkeit.
 
 | Kabel | Bezeichnung | von | nach | Typ | Länge |
 |---|---|---|---|---|---|
-| `W6` | **Ventil** | Relais `NO1` (`VALVE-1` rot), `NO2` (`VALVE-2` schwarz), Minusschraube von `-T1` (`−12V` blau) | **Ventil-Dose** — drei Wagos | 3-adrig **0,5 mm²**, **ohne grüngelb**, flexibel, **ø ≤ 5,5** — läuft im Schutzschlauch, **UV-Festigkeit nicht nötig** | rund **1,5 m** + innen 60 / 65 / 135 mm |
-| `W7` | **LAN 1** | `CLMP_3K` → Multiplexer `Y0`, `Y1`, `GND` + über `W17` (rot) an `-X7` | Verteilerdose Balkon **1. OG** | CAT 5e/6 massiv; bis zur Ventil-Dose im Schlauch, **ab dort UV-fest oder im Leerrohr** | **nachmessen** |
-| `W8` | **LAN 2** | `CLMP_3K` → Multiplexer `Y2`, `Y3`, `VEE` + über `W18` (rot) an `-X7` | Verteilerdose Balkon **2. OG** | wie LAN 1 | **nachmessen** |
+| `W6` | **Ventilkabel** (weiß) | Relais `NO1` (rot, Bereich 1. OG), `NO2` (schwarz, Bereich 2. OG), Minusschraube von `-T1` (gelb, 12 V minus) — so gebaut, Stand 20.12. | **Ventilkasten** — die freien Plätze der Wagos Bereich 1, Bereich 2 und Rückleiter | 3 × 0,3 mm² weiß (5 m vorhanden), Aderendhülsen 0,34 mm² am Relais, im Wellrohr | ≈ 2,85 m im Wellrohr + Anschlüsse ≈ 3,3 m |
+| `W7` + `W8` | **LAN-Kabel zum 2. OG** | `CLMP_3K` → Multiplexer `Y0`…`Y3`, `GND`, `VEE` und `-X7` Pol 2/3 (Aderbelegung unten) | Ventilkasten (Abzweig 1. OG), dann Verteilerdose **2. OG** | Cat6 massiv, für außen zertifiziert; im Wellrohr bis in den Ventilkasten, danach mit dem Silikonschlauch 2. OG | ≈ 14,6 m mit Anschlüssen |
+| — | **Zweites LAN-Stück** | Ventilkasten, Abzweig-Wagos (orange, braun, blau, grün) | Verteilerdose **1. OG** | aus derselben Rolle, weiß-gestreifte Adern und Schirm am Abzweig kurz und isoliert | 4,2 m geschnitten, ≈ 3,4 m gebraucht |
 | `W20`…`W23` | **Sensorleitungen**, 4 × | Verteilerdose (je 2) | je ein HW-390 | 3-adrig, flexibel, ≤ 2 m | ≤ 2 m |
 
-**Aderbelegung je LAN-Kabel** (gilt für beide, Kanäle unterscheiden sich):
+**Aderbelegung des LAN-Kabels** (seit 20.12. ein Kabel für beide Etagen;
+die einfarbigen Adern gehören zum 1. OG, die weiß-gestreiften zum 2. OG):
 
-| Ader | Funktion | Abschluss in der Dose | Kabel 1 | Kabel 2 |
-|---|---|---|---|---|
-| **blau** | Signal Sensor A | Dupont-Kontakt → Multiplexer | `Y0` | `Y2` |
-| **grün** | Signal Sensor B | Dupont-Kontakt → Multiplexer | `Y1` | `Y3` |
-| **braun** | **GND**, einzige Masseader | Dupont-Kontakt → Multiplexer | `GND` (Pos 9) | `VEE` (Pos 11) |
-| **orange** | **+3,3 V**, einzige Versorgungsader | Übergang kurz hinter `CLMP_3K` auf die rote Zuleitung | `W17` → `-X7` | `W18` → `-X7` |
-| weiß-orange, weiß-grün, weiß-braun, weiß-blau | Reserve | isoliert zurückschneiden | — | — |
+| Ader | Funktion | Abschluss in der Box | weiter |
+|---|---|---|---|
+| **blau** | Signal Sensor 1. OG links | Dupont-Kontakt → Multiplexer `Y0` (Pos 8) | Abzweig im Ventilkasten → zweites LAN-Stück → Dose 1. OG |
+| **grün** | Signal Sensor 1. OG Mitte | Dupont-Kontakt → `Y1` (Pos 7) | wie blau |
+| **braun** | Masse 1. OG | Dupont-Kontakt → `GND` (Pos 9) | wie blau |
+| **orange** | +3,3 V 1. OG | direkt in `-X7` Pol 2, 11 mm abisoliert, ≈ 15 cm ab `CLMP_3K` | wie blau |
+| **weiß-blau** | Signal Sensor Mittelbalkon | Dupont-Kontakt → `Y2` (Pos 6) | ohne Klemmstelle → Dose 2. OG |
+| **weiß-grün** | Signal Sensor Fensterkasten links | Dupont-Kontakt → `Y3` (Pos 5) | wie weiß-blau |
+| **weiß-braun** | Masse 2. OG | Dupont-Kontakt → `VEE` (Pos 11) | wie weiß-blau |
+| **weiß-orange** | +3,3 V 2. OG | direkt in `-X7` Pol 3, wie orange | wie weiß-blau |
+
+Am Box-Ende ab `CLMP_3K` etwa 15 cm Mantel ab; die sechs Adern zum
+Multiplexer auf 60…75 mm kürzen, erst an den Platz legen, dann abschneiden.
+Schirm (Folie und Beidraht) zurückschneiden und isolieren, nicht an Masse.
+Im Ventilkasten den Mantel ≈ 10 cm öffnen, die einfarbigen Adern durchschneiden:
+die Enden von der Box her in die Abzweig-Wagos (Farbe auf Farbe mit dem
+zweiten LAN-Stück), die Enden zum 2. OG kurz und isoliert.
 
 **Entschieden am 03.10.:** die vier Signaladern sind AWG24 massiv und werden
 **ohne Zwischenklemme direkt in die Dupont-Kontakte** der unteren Mux-Reihe
@@ -199,17 +237,20 @@ gecrimpt — für vier weitere Mini-Wagos ist unter der Etage kein Platz. Sie
 dürfen dort nicht als Hebel wirken: Kabelbinder unmittelbar hinter der
 Klemme, je Ader rund 20 mm lose Serviceschleife, Isolationskrimpung
 sorgfältig schließen, jeden Kontakt einzeln ziehen, beim Ausbau am Gehäuse
-ziehen. Die Versorgung beider Kabel wird über die roten Zuleitungen `W17`/`W18`
-am Wago `-X7` in der 230-V-Kammer zusammengeführt; die Masseadern gehen direkt
-auf `GND` und `VEE` der unteren Mux-Reihe.
+ziehen. Die Versorgung beider Etagen geht seit dem 21.12. **direkt** auf den
+Wago `-X7` in der 230-V-Kammer (orange Pol 2, weiß-orange Pol 3, kleine
+Schlaufe, von den Netzadern weg festgelegt); die Masseadern gehen direkt auf
+`GND` und `VEE` der unteren Mux-Reihe.
 
-**In der Verteilerdose bedeuten die Farben Verschiedenes:** im LAN-Kabel ist
-braun GND und blau ein Signal, in der Sensorleitung braun VCC und blau GND.
-Zusammen kommen orange (LAN) und braun (Sensor) auf +3,3 V, braun (LAN) und blau
-(Sensor) auf GND, blau bzw. grün (LAN) und schwarz (Sensor) auf das Signal.
+**In den Verteilerdosen (Stand 20.12.):** die Sensorkabel sind schwarz mit
+den Adern **rot +3,3 V, schwarz GND, gelb Signal**. Dose 1. OG: orange (LAN)
+und 2 × rot auf +3,3 V, braun (LAN) und 2 × schwarz auf GND, blau bzw. grün
+(LAN) und gelb auf das Signal. Dose 2. OG ebenso mit weiß-orange, weiß-braun,
+weiß-blau, weiß-grün.
 
-**Kanalreihenfolge ist zwingend:** Kabel 1. OG auf `Y0`/`Y1`, Kabel 2. OG
-auf `Y2`/`Y3`. Vertauscht gießt Bereich 1 nach der Feuchte von Bereich 2.
+**Kanalreihenfolge ist zwingend:** 1. OG auf `Y0`/`Y1`, 2. OG auf
+`Y2`/`Y3`. Vertauscht gießt Bereich 1 nach der Feuchte von Bereich 2.
+Geprüft in der Tischprobe am 21.12.: jeder Sensor am richtigen Kanal.
 
 ---
 
@@ -218,9 +259,11 @@ auf `Y2`/`Y3`. Vertauscht gießt Bereich 1 nach der Feuchte von Bereich 2.
 | Stück | Typ | wofür | Ort |
 |---|---|---|---|
 | 2 | Wago 3-polig | L und N | 230-V-Kammer, Halter vorhanden |
-| 1 | Wago **221, 3-polig** (`-X7`) | 3,3 V: `W16` Pol 1 (grün), `W17` Pol 2, `W18` Pol 3 (rot); kein Isolierschlauch | **230-V-Kammer**, wie im 3D-Modell |
-| 2 | Wago 221-2415 | 3,3 V und GND je Verteilerdose | Balkon 1. OG und 2. OG |
-| 4 | Wago 221-2411 | Signalader je Sensor — jetzt `-X13`…`-X16` | Verteilerdosen |
+| 1 | Wago **221, 3-polig** (`-X7`) | 3,3 V: `W16` Pol 1 (grün), LAN orange Pol 2, LAN weiß-orange Pol 3 (seit 21.12. direkt); kein Isolierschlauch | **230-V-Kammer**, wie im 3D-Modell |
+| 4 | Wago 221-413 | 3,3 V und GND je Verteilerdose (LAN-Ader + 2 Sensoren) | Verteilerdose 1. OG und 2. OG |
+| 4 | Wago 221-412 | Signalader je Sensor (LAN-Ader + gelb) — `-X13`…`-X16` | Verteilerdosen |
+| 4 | Wago 221-412 | Abzweig 1. OG: orange, braun, blau, grün auf das zweite LAN-Stück | Ventilkasten, innen an der rechten Wand |
+| 3 | Wago 221-413 (2) und 221-415 (1) | Ventil Bereich 1, Bereich 2, Rückleiter, mit den Freilaufdioden | Ventilkasten, oben in der Mitte |
 
 > **Erledigt: die Sternpunkte brauchen keine Klemmen.** 3,3 V, GND und 5 V
 > werden durch **Doppelkrimpung** an den Pins des NodeMCU verteilt — zwei
@@ -237,10 +280,10 @@ auf `Y2`/`Y3`. Vertauscht gießt Bereich 1 nach der Feuchte von Bereich 2.
 |---|---|
 | ca. 1,5 m | Rainbow-Flachbandkabel AWG28, 10-adrig |
 | 50 | Dupont-Buchsenkontakte 2,54 (39 gebraucht, Rest Verschnitt) |
-| 1 | Dupont-Gehäuse **5-polig** — Mux unten Pos 5…9 |
+| 1 | Dupont-Gehäuse **8-polig** — Mux unten Pos 4…11 (seit 21.12., statt 5-polig + 2-polig) |
 | 6 | Dupont-Gehäuse **4-polig** — `D`-Leiste Pos 4…7 und 8…11, Mux oben Pos 1…4 und 5…8, Relais-Steuerleiste, BME280 |
 | 1 | Dupont-Gehäuse **3-polig** — `D`-Leiste Pos 1…3 |
-| 4 | Dupont-Gehäuse **2-polig** — `D`-Leiste 14/15, `A0`-Leiste 1/2 und 14/15, Mux unten 10/11 |
+| 3 | Dupont-Gehäuse **2-polig** — `D`-Leiste 14/15, `A0`-Leiste 1/2 und 14/15 |
 | — | **kein 11-poliges** — es gibt keine zu kaufen, der Plan kommt ohne aus |
 | 1 | Stiftleiste 2,54 **abgewinkelt, 8-polig** — obere Reihe des Multiplexers |
 | 1 | Stiftleiste 2,54 **gerade, 11-polig** — untere Reihe des Multiplexers (`Y7`…`VEE`) |
@@ -257,15 +300,16 @@ auf `Y2`/`Y3`. Vertauscht gießt Bereich 1 nach der Feuchte von Bereich 2.
 | ~~4~~ | ~~Widerstand 1 kΩ + 4 × 10 nF (Mux-Eingänge)~~ — **entfällt (24.10.)**, kein Platz im T100 |
 | 2 | Widerstand 10 kΩ (Pull-up `IN1`, `IN2`) — der Pull-down an `D8` entfällt (24.10.), das NodeMCU hat ihn auf der Platine; vor dem Einbau messen |
 | (1) | Widerstand 10 kΩ — **nur falls** die Messung `D8`–`GND` keinen Pull-down zeigt (Kabelplan, Nachtrag 24.10.) |
-| 1 | **Ersatz-Multiplexer WCMCU-4051**, vorbereitet: 8-polige Winkel- und 11-polige gerade Stiftleiste eingelötet, Lötklecks auf `GND`–`VEE` — ersetzt den Schutz, den die 1-kΩ-Vorwiderstände gaben |
-| — | Gummistopfen der Dose: **alle zehn bleiben drin**, gebohrt ø 21 / ø 8,6 / 2 × ø 20, Nase innen bündig abgeschnitten — siehe Verdrahtungsplan § 8 |
+| 1 | **Ersatz-Multiplexer WCMCU-4051** — vorhanden, aber nicht bestückt; wird nicht vorbereitet (Malte 21.12.) |
+| — | Gummistopfen der Dose: links oben **auf ø 15–16 gebohrt** für das Wellrohr (seit 21.12., statt ø 21 für NW17), ein zweiter gebohrt als Reserve; die Stopfen unten bleiben zu (dahinter Abluftrohr und Sensor) — siehe Verdrahtungsplan § 8 |
 | — | Schrumpfschlauch mit Innenkleber, Kabelbinder, Etiketten, Heißkleber |
-| 3 | Wago 221-2413 für die **Ventil-Dose** (Bereich 1, Bereich 2, gemeinsamer Rückleiter) |
+| 3 | Wago für den **Ventilkasten**: 2 × 221-413 (Bereich 1, Bereich 2), 1 × 221-415 (Rückleiter) — eingebaut 20.12. |
+| 4 | Wago 221-412 für den **Abzweig 1. OG** im Ventilkasten |
 | 1 | Wago 221, **3-polig**, für `-X7` — in der **230-V-Kammer** |
-| 0,5 m | Litze **rot** — `W17`, `W18` |
-| 1 | **Ventil-Dose**, IP66 — Schlauch rechts, Wasser unten, Abgang oben, Ablaufbohrung ø 3…4 im Boden |
-| 2 m | **Schutzschlauch NW17**, innen 17,0 / außen 21,2 (1,5 m gebraucht) |
-| 2 | Verschraubung an der Ventil-Dose — eine für den Schlauch, eine für `W7` + `W8` nach oben |
+| ~~0,5 m~~ | ~~Litze rot — `W17`, `W18`~~ — **entfällt (21.12.)** |
+| 1 | **Ventilkasten**, Öffnungen oben und unten je drei, links und rechts je zwei: Silikonschlauch 1. OG oben links, 2. OG oben rechts, LAN-Kabel zum 2. OG rechts oben, zweites LAN-Stück unten links, Wellrohr unten rechts, Zulauf unten Mitte; Ablaufloch ø 3…4 oder Spalt am Zulauf |
+| 5 m | **Wellrohr 18 mm** weiß (2,7 m Box–Ventilkasten, 1,15 m Hülle für das Sensorkabel zum Fensterkasten links); geliefert an den Einbauort. Der Schutzschlauch NW17 entfällt |
+| — | Membranen am Ventilkasten mit dem Cutter klein öffnen, keine Verschraubungen |
 | — | Wagos nach § 4 |
 
 ---
@@ -274,16 +318,24 @@ auf `Y2`/`Y3`. Vertauscht gießt Bereich 1 nach der Feuchte von Bereich 2.
 
 1. **Zuerst `W13` (C) und `W14` (D)**, denn sie liegen unter der Etage und sind danach nicht
    mehr zugänglich. Erst stecken, dann die Etage aufschrauben.
-2. LAN-Kabel ablängen, in `CLMP_3K` einlegen, Signaladern
-   auf Länge zum Multiplexer lassen und an dessen **untere Reihe stecken** —
-   das geht nur, solange die Etage ab ist (Kabelplan § 9). Die beiden orangen
-   Versorgungsadern kurz hinter `CLMP_3K` auf `W17`/`W18` (rot) übergehen lassen,
-   diese am Ostende des Multiplexers in `MCU_FREI` nach oben führen.
-3. Ventilkabel in denselben Stapel, Kabelbinder.
+2. LAN-Kabel zum 2. OG durch den gebohrten Stopfen links oben, in `CLMP_3K`
+   einlegen, ab der Klemme etwa 15 cm Mantel ab; die sechs Adern zum
+   Multiplexer auf Länge lassen, crimpen und an dessen **untere Reihe stecken**
+   (ein 8-poliges Gehäuse über Pos 4…11) — das geht nur, solange die Etage ab
+   ist (Kabelplan § 9). Orange und weiß-orange am Ostende des Multiplexers in
+   `MCU_FREI` nach oben führen, zum oberen Giebelschlitz.
+3. Ventilkabel durch denselben Stopfen, in der Klemme unter das LAN-Kabel,
+   Kabelbinder durch die Rippen.
 4. Etage auflegen, verschrauben.
 5. `W10` und `W11` von oben auf die Winkelleiste des Multiplexers, dann
    `W12`, `W16` und `W4` stecken und sichern — die Doppelkontakte zuletzt, jeden mit Zugtest.
 6. 230-V-Kammer zuletzt bestücken: erst Wago L und N fertig klemmen, **dann**
-   `-X7` setzen und die 3,3-V-Adern (`W16` grün, `W17` und `W18` rot) durch den oberen
-   Giebelschlitz auflegen (10 mm abisoliert, kein blankes Ende außerhalb der
-   Klemme, von den Netzadern weg fixiert). Kammerdeckel, Gehäusedeckel.
+   `-X7` setzen und die 3,3-V-Adern (`W16` grün, LAN orange und weiß-orange)
+   durch den oberen Giebelschlitz auflegen (11 mm abisoliert, kein blankes Ende
+   außerhalb der Klemme, kleine Schlaufe, von den Netzadern weg fixiert). Vorher
+   Netzstecker ziehen. Kammerdeckel, Gehäusedeckel.
+7. Ventilkasten: Freilaufdioden und Wagos (oben in der Mitte), Abzweig-Wagos
+   (innen an der rechten Wand), zweites LAN-Stück unten links herein. Am
+   Einbauort Wellrohr über beide Kabel, Abzweig im Ventilkasten anschließen
+   (Farbe auf Farbe). Ablauf und Längen: `T100-Projektstand.md`,
+   Werkstatt-Zeichnungen 2 bis 5 in der 3D-Ansicht.
