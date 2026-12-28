@@ -234,8 +234,13 @@ static const char MEASUREMENT_NAME_INFLUX[] PROGMEM = "feinstaub";
 #define SOIL_SENSOR_COUNT_DEFAULT 0
 
 // Active-low relay outputs. D7 conflicts with DHT22/OneWire; choose a free GPIO if needed.
-#define PUMP_1_PIN D5
-#define PUMP_2_PIN D7
+// [ZISTERNE-KRITISCH] Zuordnung am 28.12.2026 am eingebauten Ventilkasten durch
+// Durchpusten geprueft, nicht aus Plaenen abgeleitet:
+//   D7 -> Relais 2 -> Ventil rechts -> Schlauch oben rechts -> 1. OG = Bereich 1
+//   D5 -> Relais 1 -> Ventil links  -> Schlauch oben links  -> 2. OG = Bereich 2
+// Nach jeder Aenderung an Relais, Ventiladern oder Schlaeuchen diesen Test wiederholen.
+#define PUMP_1_PIN D7
+#define PUMP_2_PIN D5
 
 // 74HC4051: S0 -> D0, S1 -> D6, S2 -> D8, Z -> A0, /EN -> GND
 #define SOIL_MUX_S0_PIN D0

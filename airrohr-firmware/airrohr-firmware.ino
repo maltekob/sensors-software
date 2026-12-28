@@ -63,7 +63,7 @@
 // Fork Zisternenbetrieb auf Basis von NRZ-2024-135: Datum des Releases, bei jedem
 // neuen Release anpassen. Das "N" am Anfang muss bleiben - readConfig() erkennt
 // daran eine von dieser Firmware geschriebene config.json.
-#define SOFTWARE_VERSION_STR "NRZ-2026-12-06-zisterne"
+#define SOFTWARE_VERSION_STR "NRZ-2026-12-28-zisterne"
 String SOFTWARE_VERSION(SOFTWARE_VERSION_STR);
 
 /*****************************************************************
@@ -664,6 +664,17 @@ static unsigned long remaining_soak_ms(const uint8_t pump_index)
 	}
 	const unsigned long elapsed = millis() - pump_soak_started[pump_index];
 	return pump_auto_soak_ms() - elapsed;
+}
+
+// [ZISTERNE-KRITISCH] An D7 (ONEWIRE_PIN) haengt das Ventil von Bereich 1. DHT22 und
+// DS18B20 wuerden dort den Relaisausgang bitbangen und sind deshalb gesperrt.
+// Liefert true, wenn dafuer eine Einstellung zurueckgenommen werden musste.
+static bool d7_fuer_ventil_reservieren()
+{
+	const bool belegt = cfg::dht_read || cfg::ds18b20_read;
+	cfg::dht_read = false;
+	cfg::ds18b20_read = false;
+	return belegt;
 }
 
 static bool second_pump_available()
@@ -1680,6 +1691,7 @@ static void readConfig(bool oldconfig = false)
 				break;
 			};
 		}
+		d7_fuer_ventil_reservieren();
 
 		// if (cfg::debug > DEBUG_MIN_INFO)
 		// {
@@ -3575,6 +3587,10 @@ static bool webserver_config_send_body_post(String &page_content)
 		cfg::soil_zone_2_sensor_count = MAX_SOIL_SENSOR_COUNT - cfg::soil_zone_1_sensor_count;
 		soil_values_adjusted = true;
 	}
+	if (d7_fuer_ventil_reservieren())
+	{
+		page_content += F("<p><b>Hinweis:</b> DHT22 und DS18B20 sind gesperrt, D7 steuert das Ventil von Bereich 1.</p>");
+	}
 	// Belegt der DHT22 oder der DS18B20 den Pin D7, gibt es keinen Bereich 2. Gemeldet
 	// wird das nur, wenn die Eingabe tatsaechlich etwas fuer Bereich 2 vorsah - der
 	// dauerhafte Hinweis steht ohnehin auf der Seite. Frueher erschien diese Meldung bei
@@ -5048,7 +5064,7 @@ static void wifiConfig()
 	}
 	else
 	{
-		debug_outln_info(F("Hinweis: DHT22 aus, Pumpe Bereich 2 kann D7 verwenden."));
+		debug_outln_info(F("Hinweis: D7 steuert das Ventil von Bereich 1, DHT22/DS18B20 gesperrt."));
 	}
 	debug_outln_info_bool(F("DS18B20: "), cfg::ds18b20_read);
 	debug_outln_info_bool(F("HTU21D: "), cfg::htu21d_read);

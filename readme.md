@@ -36,14 +36,13 @@ Der Code liegt im Branch `zisternenbetrieb`, Ordner [`airrohr-firmware/`](airroh
 |---|---|
 | A0 | Bodenfeuchte: Sensor direkt oder Ausgang Z des 74HC4051 |
 | D0, D6, D8 | Multiplexer S0, S1, S2 (nur bei mehr als einem Sensor; /EN an GND) |
-| D5 | Relais Pumpe 1 (Low-aktiv) |
-| D7 | Relais Pumpe 2 (Low-aktiv), **gemeinsam mit DHT22 und DS18B20** |
+| D5 | Relais 1 = Ventil **Bereich 2** (Low-aktiv), seit 28.12.2026 |
+| D7 | Relais 2 = Ventil **Bereich 1** (Low-aktiv), seit 28.12.2026 |
 | D3, D4 | I2C: SDA, SCL (z. B. BME280) |
 | D1, D2 | Feinstaubsensor SDS011 (wie im Original) |
 
-D7 kann nur eine Aufgabe übernehmen. Mit DHT22 oder DS18B20 gibt es keinen Bereich 2 und
-nur einen Bodenfeuchtesensor ohne Multiplexer. Die Konfigurationsseite verhindert
-unzulässige Kombinationen.
+D7 kann nur eine Aufgabe übernehmen und steuert das Ventil von Bereich 1. DHT22 und
+DS18B20 sind deshalb gesperrt; die Firmware schaltet sie beim Start und beim Speichern ab.
 
 Ein Beispielaufbau in einer Abzweigdose OBO T100 mit Netzliste, Kabelsatz und
 Verdrahtungsplan liegt in [`airrohr-firmware/doc/T100/`](airrohr-firmware/doc/T100/LIESMICH.md).

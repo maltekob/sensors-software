@@ -1,5 +1,17 @@
 # T100 — Verdrahtungsplan (Stand 24.10.2026 abends — LAN-Farben neu, `-X7` 3-polig, Abgleich mit dem Foto; geprüft gegen v13.7i; nachgezogen 22.12.2026: ein LAN-Kabel, Wellrohr, Tischprobe)
 
+> **Geändert am 28.12.2026, am eingebauten Ventilkasten durch Durchpusten geprüft.**
+> Diese Zuordnung gilt vor allen älteren Angaben in diesem Dokument:
+>
+> | Bereich | Pin | Relais | Ader | Ventil und Schlauch | Ziel |
+> |---|---|---|---|---|---|
+> | 1 | `D7` | 2 (`NO2`) | schwarz | oben rechts | 1. OG |
+> | 2 | `D5` | 1 (`NO1`) | rot | oben links | 2. OG |
+>
+> Getauscht wurde nur in der Firmware (`ext_def.h`). Die Verdrahtung in der
+> Elektronikbox ist unverändert. **Keine Ventiladern mehr tauschen.** DHT22 und
+> DS18B20 sind gesperrt, weil `D7` das Ventil von Bereich 1 steuert.
+
 > **Stand 22.12.2026 — gilt vor allem Älteren unten.** So ist es gebaut und
 > am 21.12. in der Tischprobe geprüft:
 > * **Ein LAN-Kabel für beide Etagen** („LAN-Kabel zum 2. OG“): die
