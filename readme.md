@@ -7,6 +7,7 @@ abgesichert. Feinstaub- und Wettersensoren funktionieren weiter wie im Original.
 Die Weboberfläche ist deutsch.
 
 Der Code liegt im Branch `zisternenbetrieb`, Ordner [`airrohr-firmware/`](airrohr-firmware/).
+Was läuft und was offen ist, steht im [Projektstand](airrohr-firmware/PROJEKTSTAND.md).
 
 ## Funktionen
 
@@ -139,6 +140,22 @@ pio run -e nodemcuv2_ota -t upload
 | Sperre nach Laufzeit ohne Feuchteanstieg | 5 min |
 | geforderter Anstieg je Lauf | 3 Prozentpunkte |
 
+### openSenseMap mit API-Schlüssel absichern
+
+Ab Version `NRZ-2026-12-29-zisterne`, noch nicht an einem Gerät getestet.
+
+Ohne Anmeldung kann jeder, der die öffentlichen IDs kennt, Werte in eine Station schreiben. Mit
+Schlüssel geht das nur noch mit dem eigenen Gerät. Jede Station hat ihren eigenen. **Reihenfolge
+einhalten**, sonst nimmt die openSenseMap keine Werte mehr an:
+
+1. In der openSenseMap den API-Schlüssel der Station kopieren.
+2. Am Gerät unter *Konfiguration → APIs* bei *openSenseMap API-Schlüssel* einfügen und speichern.
+   Danach steht dort „gesetzt“, der Schlüssel selbst wird nie angezeigt. Leer lassen heißt
+   unverändert, ein einzelnes `-` löscht ihn.
+3. Etwa 5 Minuten warten und prüfen, ob weiter Werte ankommen.
+4. Erst dann in der openSenseMap die Anmeldung (*Enable authentication*) einschalten und noch einmal
+   prüfen. Kommt nichts mehr an, dort wieder ausschalten.
+
 ## Grenzen
 
 Der Trockenlaufschutz in der Software erkennt eine leere Zisterne erst, nachdem die Pumpe
@@ -150,9 +167,11 @@ Schutz.** Arbeiten an 230 V nur mit entsprechender Fachkenntnis.
 
 | Datei | Inhalt |
 |---|---|
+| [PROJEKTSTAND.md](airrohr-firmware/PROJEKTSTAND.md) | Stand der Geräte, offene Punkte, nächste Schritte |
 | [ZISTERNENBETRIEB.md](airrohr-firmware/ZISTERNENBETRIEB.md) | Absicherung der Pumpensteuerung im Detail |
 | [BME280-AUSFALL.md](airrohr-firmware/BME280-AUSFALL.md) | Ausfall des BME280 bei unzureichender Versorgung |
 | `grafana-dashboard-bewaesserung.json` | Grafana-Dashboard für die InfluxDB-Daten |
+| [`tools/qnap-osm2influx/`](airrohr-firmware/tools/qnap-osm2influx/LIESMICH.md) | Dienst für ein QNAP: holt Werte von der openSenseMap in die InfluxDB |
 | `influx-aussenfeuchte-nachtragen.py` | Außenluftfeuchte nachträglich in die InfluxDB schreiben |
 | `opensensemap-messwerte-loeschen.ps1` | Fehlwerte von der openSenseMap löschen (eigene IDs eintragen) |
 

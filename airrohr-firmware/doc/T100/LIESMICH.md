@@ -6,6 +6,9 @@ Bodenfeuchtesensoren auf den Balkonen. Stand **22.12.2026**: so gebaut, die
 Tischprobe am 21.12. ist bestanden (alle vier Sensoren auf ihrem Kanal,
 Rohwerte in Luft 773 / 780 / 776 / 769, beide Relais schalten).
 
+**Achtung, Stand 29.12.:** Die beiden Ventiladern am Relais sind noch vertauscht, Bereich 1
+öffnet den Schlauch zum 2. OG. Was zu tun ist, steht im [Projektstand](../../PROJEKTSTAND.md).
+
 **Seit dem 20.12. ein LAN-Kabel statt zwei.** Ein Cat6-Kabel führt beide
 Etagen: die einfarbigen Adern (`W7`) gehen im Ventilkasten über vier Wagos
 221-412 auf ein zweites LAN-Stück zur Verteilerdose 1. OG, die
