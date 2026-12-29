@@ -63,7 +63,7 @@
 // Fork Zisternenbetrieb auf Basis von NRZ-2024-135: Datum des Releases, bei jedem
 // neuen Release anpassen. Das "N" am Anfang muss bleiben - readConfig() erkennt
 // daran eine von dieser Firmware geschriebene config.json.
-#define SOFTWARE_VERSION_STR "NRZ-2026-12-06-zisterne"
+#define SOFTWARE_VERSION_STR "NRZ-2026-12-29-zisterne"
 String SOFTWARE_VERSION(SOFTWARE_VERSION_STR);
 
 /*****************************************************************
@@ -246,6 +246,7 @@ namespace cfg
 	bool ssl_madavi = SSL_MADAVI;
 	bool ssl_dusti = SSL_SENSORCOMMUNITY;
 	char senseboxid[LEN_SENSEBOXID] = SENSEBOXID;
+	char sensemap_access_token[LEN_CFG_PASSWORD]; // leer = ohne Anmeldung senden
 	char sensemap_id_sds_p1[LEN_SENSEMAP_ID];
 	char sensemap_id_sds_p2[LEN_SENSEMAP_ID];
 	char sensemap_id_temperature[LEN_SENSEMAP_ID];
@@ -2164,6 +2165,8 @@ static String eingabe_hilfe(const ConfigShapeId cfgid)
 		return F("Name des eigenen WLAN im Konfigurationsmodus, zugleich Name des Geräts im Netz");
 	case Config_senseboxid:
 		return F("ID der senseBox aus der openSenseMap, 24 Zeichen");
+	case Config_sensemap_access_token:
+		return F("Schlüssel der Station aus der openSenseMap. leer = unverändert, - = löschen");
 	case Config_sensemap_id_sds_p1:
 	case Config_sensemap_id_sds_p2:
 	case Config_sensemap_id_temperature:
@@ -2284,7 +2287,10 @@ static void add_form_input(String &page_content, const ConfigShapeId cfgid, cons
 		if (c.cfg_type == Config_Type_Password)
 		{
 			s.replace("{t}", F("password"));
-			info = FPSTR(INTL_PASSWORD);
+			if (cfgid != Config_sensemap_access_token)
+			{
+				info = FPSTR(INTL_PASSWORD);
+			}
 		}
 		else
 		{
@@ -2305,6 +2311,11 @@ static void add_form_input(String &page_content, const ConfigShapeId cfgid, cons
 		const String bereich = String(F(" data-min='")) + String(bereich_min) + F("' data-max='") + String(bereich_max) +
 			F("' min='") + String(bereich_min) + F("' max='") + String(bereich_max) + F("'");
 		s.replace("{b}", bereich);
+	}
+	else if (cfgid == Config_sensemap_access_token)
+	{
+		// Sonst traegt der Browser hier ein gespeichertes Kennwort des Geraets ein.
+		s.replace("{b}", F(" autocomplete='new-password'"));
 	}
 	else
 	{
@@ -2516,6 +2527,7 @@ static bool sofort_wirksam(const __FlashStringHelper *key)
 		ist(CFG_KEY_SEND2DUSTI) || ist(CFG_KEY_SSL_DUSTI) || ist(CFG_KEY_SEND2MADAVI) ||
 		ist(CFG_KEY_SSL_MADAVI) || ist(CFG_KEY_SEND2SENSEMAP) || ist(CFG_KEY_SEND2FSAPP) ||
 		ist(CFG_KEY_SEND2AIRCMS) || ist(CFG_KEY_SEND2CSV) || ist(CFG_KEY_SENSEBOXID) ||
+		ist(CFG_KEY_SENSEMAP_ACCESS_TOKEN) ||
 		ist(CFG_KEY_SENSEMAP_ID_SDS_P1) || ist(CFG_KEY_SENSEMAP_ID_SDS_P2) ||
 		ist(CFG_KEY_SENSEMAP_ID_TEMPERATURE) || ist(CFG_KEY_SENSEMAP_ID_HUMIDITY) ||
 		ist(CFG_KEY_SENSEMAP_ID_BME280_TEMPERATURE) ||
@@ -3012,6 +3024,12 @@ static void webserver_config_send_body_get(String &page_content)
 
 	page_content += FPSTR(TABLE_TAG_OPEN);
 	add_form_input(page_content, Config_senseboxid, F("senseBox&nbsp;ID"), LEN_SENSEBOXID - 1);
+	// Feld laenger als der Schluessel: Der Browser soll nichts still abschneiden, geprueft
+	// wird beim Speichern. Angezeigt wird nur, ob ein Schluessel vorhanden ist.
+	add_form_input(page_content, Config_sensemap_access_token,
+				   cfg::sensemap_access_token[0] != '\0' ? F("openSenseMap API-Schlüssel (gesetzt)")
+														 : F("openSenseMap API-Schlüssel (nicht gesetzt)"),
+				   2 * LEN_CFG_PASSWORD);
 	{
 		// Die Sensor-IDs nur fuer gewaehlte Sensoren. Die Aussenluftfeuchte stammt vom
 		// BME280, Bodenfeuchte und Pumpenstatus gibt es nur mit Bodensensor.
@@ -3217,6 +3235,35 @@ static void webserver_config_send_body_get(String &page_content)
 	{ // scan for wlan ssids
 		server.sendContent_P(PSTR("<script>window.setTimeout(load_wifi_list,1000);</script>"));
 	}
+}
+
+// Uebernimmt den API-Schluessel der openSenseMap. Er geht unveraendert in eine Kopfzeile,
+// deshalb sind nur druckbare Zeichen ohne Leerzeichen erlaubt. Ungueltige Eingaben
+// werden gemeldet statt gekuerzt, der bisherige Schluessel bleibt dann erhalten.
+static void sensemap_schluessel_speichern(String eingabe, String &meldung)
+{
+	eingabe.trim();
+	if (!eingabe.length())
+	{
+		return;
+	}
+	if (eingabe == F("-"))
+	{
+		cfg::sensemap_access_token[0] = '\0';
+		meldung += F("<p><b>Hinweis:</b> openSenseMap API-Schlüssel gelöscht.</p>");
+		return;
+	}
+	bool gueltig = eingabe.length() < sizeof(cfg::sensemap_access_token);
+	for (unsigned i = 0; gueltig && i < eingabe.length(); ++i)
+	{
+		gueltig = eingabe[i] > ' ' && eingabe[i] < 127;
+	}
+	if (!gueltig)
+	{
+		meldung += F("<p><b>Fehler:</b> openSenseMap API-Schlüssel nicht gespeichert: zu lang oder ungültige Zeichen.</p>");
+		return;
+	}
+	strcpy(cfg::sensemap_access_token, eingabe.c_str());
 }
 
 static bool webserver_config_send_body_post(String &page_content)
@@ -3493,9 +3540,13 @@ static bool webserver_config_send_body_post(String &page_content)
 			c.cfg_val.as_str[c.cfg_len] = '\0';
 			break;
 		case Config_Type_Password:
-			if (server_arg.length())
+			if (c.cfg_key() == FPSTR(CFG_KEY_SENSEMAP_ACCESS_TOKEN))
 			{
-				server_arg.toCharArray(c.cfg_val.as_str, LEN_CFG_PASSWORD);
+				sensemap_schluessel_speichern(server_arg, page_content);
+			}
+			else if (server_arg.length())
+			{
+				server_arg.toCharArray(c.cfg_val.as_str, c.cfg_len + 1);
 			}
 			break;
 		}
@@ -5374,6 +5425,11 @@ static unsigned long sendData(const LoggerEntry logger, const String &data, cons
 		if (pin)
 		{
 			http.addHeader(F("X-PIN"), String(pin));
+		}
+		if (logger == LoggerSensemap && cfg::sensemap_access_token[0] != '\0')
+		{
+			// Die openSenseMap erwartet den Schluessel ohne "Bearer" oder "Basic".
+			http.addHeader(F("Authorization"), cfg::sensemap_access_token);
 		}
 
 		result = http.POST(data);

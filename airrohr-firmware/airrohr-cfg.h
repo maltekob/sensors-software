@@ -102,6 +102,7 @@ enum ConfigShapeId {
 	Config_ota_password,
 	Config_powersave,
 	Config_senseboxid,
+	Config_sensemap_access_token,
 	Config_sensemap_id_sds_p1,
 	Config_sensemap_id_sds_p2,
 	Config_sensemap_id_temperature,
@@ -204,6 +205,7 @@ static constexpr char CFG_KEY_PUMP_EFFECT_MIN_PERCENT[] PROGMEM = "pump_effect_m
 static constexpr char CFG_KEY_OTA_PASSWORD[] PROGMEM = "ota_password";
 static constexpr char CFG_KEY_POWERSAVE[] PROGMEM = "powersave";
 static constexpr char CFG_KEY_SENSEBOXID[] PROGMEM = "senseboxid";
+static constexpr char CFG_KEY_SENSEMAP_ACCESS_TOKEN[] PROGMEM = "sensemap_access_token";
 static constexpr char CFG_KEY_SENSEMAP_ID_SDS_P1[] PROGMEM = "sensemap_id_sds_p1";
 static constexpr char CFG_KEY_SENSEMAP_ID_SDS_P2[] PROGMEM = "sensemap_id_sds_p2";
 static constexpr char CFG_KEY_SENSEMAP_ID_TEMPERATURE[] PROGMEM = "sensemap_id_temperature";
@@ -309,6 +311,7 @@ static constexpr ConfigShapeEntry configShape[] PROGMEM = {
 	{ Config_Type_Password, sizeof(cfg::ota_password)-1, CFG_KEY_OTA_PASSWORD, cfg::ota_password },
 	{ Config_Type_Bool, 0, CFG_KEY_POWERSAVE, &cfg::powersave },
 	{ Config_Type_String, sizeof(cfg::senseboxid)-1, CFG_KEY_SENSEBOXID, cfg::senseboxid },
+	{ Config_Type_Password, sizeof(cfg::sensemap_access_token)-1, CFG_KEY_SENSEMAP_ACCESS_TOKEN, cfg::sensemap_access_token },
 	{ Config_Type_String, sizeof(cfg::sensemap_id_sds_p1)-1, CFG_KEY_SENSEMAP_ID_SDS_P1, cfg::sensemap_id_sds_p1 },
 	{ Config_Type_String, sizeof(cfg::sensemap_id_sds_p2)-1, CFG_KEY_SENSEMAP_ID_SDS_P2, cfg::sensemap_id_sds_p2 },
 	{ Config_Type_String, sizeof(cfg::sensemap_id_temperature)-1, CFG_KEY_SENSEMAP_ID_TEMPERATURE, cfg::sensemap_id_temperature },

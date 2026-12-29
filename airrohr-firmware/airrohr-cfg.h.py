@@ -72,6 +72,7 @@ UInt        pump_auto_soak_minutes
 Password    ota_password
 Bool		powersave
 String		senseboxid
+Password    sensemap_access_token
 String      sensemap_id_sds_p1
 String      sensemap_id_sds_p2
 String      sensemap_id_temperature
