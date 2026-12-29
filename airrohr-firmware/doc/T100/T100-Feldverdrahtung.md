@@ -1,17 +1,5 @@
 # T100 — Feldverdrahtung (Stand 15.12.2026, spät — Aufmaß aus Maltes Skizze)
 
-> **Geändert am 28.12.2026, am eingebauten Ventilkasten durch Durchpusten geprüft.**
-> Diese Zuordnung gilt vor allen älteren Angaben in diesem Dokument:
->
-> | Bereich | Pin | Relais | Ader | Ventil und Schlauch | Ziel |
-> |---|---|---|---|---|---|
-> | 1 | `D7` | 2 (`NO2`) | schwarz | oben rechts | 1. OG |
-> | 2 | `D5` | 1 (`NO1`) | rot | oben links | 2. OG |
->
-> Getauscht wurde nur in der Firmware (`ext_def.h`). Die Verdrahtung in der
-> Elektronikbox ist unverändert. **Keine Ventiladern mehr tauschen.** DHT22 und
-> DS18B20 sind gesperrt, weil `D7` das Ventil von Bereich 1 steuert.
-
 Alles außerhalb der Elektronikbox: weißes dreiadriges Kabel, Ventil-Dose,
 LAN-Kabel, Verteilerdosen und Sensoren. Für das Innere der Elektronikbox gilt
 `T100-Netzliste.md` (Stand 24.10.); Wege und Höhen in der 3D-Ansicht

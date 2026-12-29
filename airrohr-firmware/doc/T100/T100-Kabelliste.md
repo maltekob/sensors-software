@@ -1,17 +1,5 @@
 # T100 — Kabel- und Konfektionierungsliste (Stand 24.10.2026 abends — LAN-Farben neu, Abgleich mit dem Foto; nachgezogen 22.12.2026: ein LAN-Kabel)
 
-> **Geändert am 28.12.2026, am eingebauten Ventilkasten durch Durchpusten geprüft.**
-> Diese Zuordnung gilt vor allen älteren Angaben in diesem Dokument:
->
-> | Bereich | Pin | Relais | Ader | Ventil und Schlauch | Ziel |
-> |---|---|---|---|---|---|
-> | 1 | `D7` | 2 (`NO2`) | schwarz | oben rechts | 1. OG |
-> | 2 | `D5` | 1 (`NO1`) | rot | oben links | 2. OG |
->
-> Getauscht wurde nur in der Firmware (`ext_def.h`). Die Verdrahtung in der
-> Elektronikbox ist unverändert. **Keine Ventiladern mehr tauschen.** DHT22 und
-> DS18B20 sind gesperrt, weil `D7` das Ventil von Bereich 1 steuert.
-
 > **Stand 22.12.2026 — gilt vor allem Älteren unten.** Gebaut und am 21.12.
 > mit der Tischprobe geprüft ist:
 > * **Ein LAN-Kabel statt zwei** („LAN-Kabel zum 2. OG“, Cat6, für außen
