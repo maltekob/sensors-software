@@ -53,8 +53,14 @@ Verdrahtungsplan liegt in [`airrohr-firmware/doc/T100/`](airrohr-firmware/doc/T1
 ### Fertige Firmware
 
 Die Datei `airrohr-zisterne-nodemcuv2-de.bin` steht unter
-[Releases](https://github.com/maltekob/sensors-software/releases/latest). Geflasht wird
-mit [esptool](https://github.com/espressif/esptool):
+[Releases](https://github.com/maltekob/sensors-software/releases/latest).
+
+> **Läuft auf dem Gerät schon eine airRohr-Firmware?** Dann nicht direkt mit esptool flashen,
+> sondern wie unter [Selbst bauen](#selbst-bauen). Die offizielle Firmware speichert WLAN und
+> Einstellungen an einer anderen Stelle. Nur dieser Weg sichert das Gerät und nimmt sie mit.
+
+Ein **neues, leeres** Gerät lässt sich direkt mit
+[esptool](https://github.com/espressif/esptool) flashen:
 
 ```
 pip install esptool
@@ -75,6 +81,22 @@ git clone -b zisternenbetrieb https://github.com/maltekob/sensors-software.git
 cd sensors-software/airrohr-firmware
 pio run -e nodemcuv2 -t upload
 ```
+
+Das Hochladen läuft über [`tools/flash-usb.py`](airrohr-firmware/tools/flash-usb.py). Es sichert
+zuerst den ganzen Speicher nach `airrohr-sicherungen` im Benutzerordner, übernimmt WLAN und
+Einstellungen und prüft den Start. Bei der Umstellung von der offiziellen Firmware schaltet es das
+automatische Update ab, das sonst wieder die offizielle Firmware einspielen würde, und lässt die
+Bewässerung ausgeschaltet. Die Sicherungen enthalten das WLAN-Passwort und gehören nicht ins Repository.
+
+Findet es keine lesbaren Einstellungen, bricht es ab, ohne etwas zu schreiben. Dann im Ordner
+`airrohr-firmware` nach dem Bauen eine der beiden Möglichkeiten wählen:
+
+```
+python tools/flash-usb.py --neu                                   (als neues Gerät einrichten)
+python tools/flash-usb.py --einstellungen-aus <Sicherung.bin>     (aus einer Sicherung übernehmen)
+```
+
+Unter Windows ist `python` hier `%USERPROFILE%\.platformio\penv\Scripts\python.exe`.
 
 ### Wenn das Flashen über USB scheitert
 

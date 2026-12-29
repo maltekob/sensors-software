@@ -19,3 +19,7 @@ def after_build(source, target, env):
 
 
 env.AddPostAction("$BUILD_DIR/firmware.bin", after_build)
+
+# Flashen per USB: Geraet sichern und Einstellungen uebernehmen (nicht beim Update per WLAN)
+if env.subst("$UPLOAD_PROTOCOL") == "custom":
+    env.Replace(UPLOADCMD='"$PYTHONEXE" tools/flash-usb.py "--port=$UPLOAD_PORT" --firmware "$SOURCE"')

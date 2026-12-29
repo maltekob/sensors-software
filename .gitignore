@@ -24,3 +24,6 @@ airrohr-firmware/backup_before_build/
 airrohr-firmware/build_log.txt
 *.tmp
 *.new
+
+# Geraetesicherungen enthalten WLAN-Zugangsdaten
+airrohr-sicherungen/

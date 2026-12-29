@@ -54,7 +54,9 @@ Wer das Repository schon geklont hat, kann das Skript auch direkt aus
      zu Problemen mit neueren Versionen siehe [readme.md](../readme.md#wenn-das-flashen-über-usb-scheitert)
 3. Flashen: *Terminal → Task ausführen… → 2 Firmware auf NodeMCU flashen (USB)*
    oder unten in der blauen Statusleiste auf den Pfeil **→** klicken.
-   PlatformIO findet den COM-Port selbst.
+   Der COM-Port wird selbst gefunden. Das Gerät wird zuerst gesichert (etwa 2 Minuten), WLAN und
+   Einstellungen bleiben erhalten, auch beim Wechsel von der offiziellen airRohr-Firmware.
+   Bricht es mit „Keine lesbaren Einstellungen“ ab, siehe [readme.md](../readme.md#selbst-bauen).
 4. Ausgabe des Geräts ansehen: Task *3 Serieller Monitor* oder Stecker-Symbol 🔌 in der
    Statusleiste. Beenden mit `Strg+C`.
 
