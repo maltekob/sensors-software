@@ -1,0 +1,29 @@
+# Dauerdienst fuer die QNAP Container Station, siehe LIESMICH.md
+version: "3"
+services:
+  osm2influx:
+    # Nur bullseye: Die TS-531X hat 32K-Speicherseiten. Bei bookworm und alpine (ARM) stuerzt
+    # Python dort sofort ohne Meldung ab. Vor einem Wechsel pruefen.
+    image: python:3.12-slim-bullseye
+    container_name: osm2influx
+    restart: always
+    # Netz des QNAP mitbenutzen: aus dem eigenen Container-Netz kam nur "timed out"
+    network_mode: host
+    command: ["python", "-u", "/app/osm2influx.py"]
+    environment:
+      INFLUX_URL: "http://192.168.178.48:8086"
+      INFLUX_DB: "sensoren"
+      PAUSE_SEKUNDEN: "300"
+    volumes:
+      - /share/Container/osm2influx:/app:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,time,sys; sys.exit(time.time()-os.path.getmtime('/tmp/osm2influx.ok') > 1800)"]
+      interval: 5m
+      timeout: 30s
+      retries: 3
+      start_period: 15m
+    logging:
+      driver: json-file
+      options:
+        max-size: "1m"
+        max-file: "3"

@@ -1,0 +1,30 @@
+[
+  {
+    "name": "Meine Station",
+    "node": "esp8266-<Chip-ID>",
+    "box": "<24 Zeichen ID>",
+    "seit": "2026-12-25T00:00:00Z",
+    "sensoren": {
+      "SDS_P1": "<24 Zeichen ID>",
+      "SDS_P2": "<24 Zeichen ID>",
+      "BME280_temperature": "<24 Zeichen ID>",
+      "BME280_humidity": "<24 Zeichen ID>",
+      "BME280_pressure": "<24 Zeichen ID>",
+      "soil_humidity": "<24 Zeichen ID>",
+      "pump_state": "<24 Zeichen ID>"
+    }
+  },
+  {
+    "name": "Meine Station",
+    "node": "esp8266-<Chip-ID>",
+    "box": "<24 Zeichen ID>",
+    "seit": "2026-12-29T00:00:00Z",
+    "sensoren": {
+      "SDS_P1": "<24 Zeichen ID>",
+      "SDS_P2": "<24 Zeichen ID>",
+      "BME280_temperature": "<24 Zeichen ID>",
+      "BME280_humidity": "<24 Zeichen ID>",
+      "BME280_pressure": "<24 Zeichen ID>"
+    }
+  }
+]

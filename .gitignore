@@ -27,3 +27,6 @@ airrohr-firmware/build_log.txt
 
 # Geraetesicherungen enthalten WLAN-Zugangsdaten
 airrohr-sicherungen/
+
+# Eigene Stationen, Vorlage: stationen.beispiel.json
+airrohr-firmware/tools/qnap-osm2influx/stationen.json
