@@ -108,8 +108,7 @@ def hole_station(st, schreiben):
     direkt = influx_letzter(st["node"], "\"quelle\"=''")
 
     if eigener is not None and schreiben:
-        # Nicht /boxes/<ID> abfragen: Diese Uebersicht hinkt bis zu einer Stunde nach (gemessen
-        # am 29.12.2026: 55 min), neue Werte wuerden so lange uebersehen.
+        # Kleine Abfrage: nur die Sensoren mit ihrem letzten Wert. Nichts Neues, dann fertig.
         sensoren = hole_json("%s/boxes/%s/sensors?count=1" % (OSM, st["box"]))["sensors"]
         neueste = [zeit_ms(s["lastMeasurement"]["createdAt"]) for s in sensoren
                    if isinstance(s.get("lastMeasurement"), dict) and s["lastMeasurement"].get("createdAt")]
