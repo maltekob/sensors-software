@@ -1,6 +1,6 @@
 # openSenseMap → InfluxDB auf dem QNAP
 
-Geräte am Standort Haus am Hang erreichen die InfluxDB in Detmold nicht. Dieser Dienst läuft auf
+Geräte am Standort HaH erreichen die InfluxDB am Standort FgS nicht. Dieser Dienst läuft auf
 dem QNAP, holt ihre Werte alle 5 Minuten von der openSenseMap ab und schreibt sie in die Datenbank
 `sensoren`. Grafana zeigt sie unter demselben Gerätenamen (`node`) wie bisher.
 

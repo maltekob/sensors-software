@@ -9,7 +9,7 @@ Funktionen arbeiten, steht in den verlinkten Dateien. IDs, IP-Adressen und Kennw
 |---|---|---|
 | **T100** (Bewässerung, zwei Bereiche) | `NRZ-2026-12-06-zisterne` | misst und sendet; beide Bereiche auf `0`, Winterpause |
 | **Alte Box** (nur Feinstaub und Wetter) | `NRZ-2026-12-06-zisterne` | misst und sendet, Update per WLAN erprobt |
-| **Station Detmold** | `NRZ-2026-12-06-zisterne` | misst und sendet, schreibt direkt in die InfluxDB |
+| **Station FgS** | `NRZ-2026-12-06-zisterne` | misst und sendet, schreibt direkt in die InfluxDB |
 
 Der Quelltext ist weiter als die Geräte: `NRZ-2026-12-29-zisterne` enthält zusätzlich den
 API-Schlüssel für die openSenseMap. Sie ist gebaut, aber **noch auf keinem Gerät getestet**.
@@ -17,7 +17,7 @@ API-Schlüssel für die openSenseMap. Sie ist gebaut, aber **noch auf keinem Ger
 ## Datenwege
 
 - Alle drei Geräte senden an die openSenseMap.
-- Die Station Detmold schreibt außerdem direkt in die InfluxDB auf dem QNAP im selben Netz.
+- Die Station FgS schreibt außerdem direkt in die InfluxDB auf dem QNAP im selben Netz.
 - Die beiden anderen erreichen das QNAP nicht. Ihre Werte holt dort der Dienst
   [`qnap-osm2influx`](tools/qnap-osm2influx/LIESMICH.md) alle 5 Minuten von der openSenseMap ab.
 
@@ -25,7 +25,7 @@ API-Schlüssel für die openSenseMap. Sie ist gebaut, aber **noch auf keinem Ger
 
 ### 1. API-Schlüssel für die openSenseMap
 
-Geräte einzeln, das nächste erst, wenn das vorige geprüft ist: alte Box, Station Detmold, zuletzt T100.
+Geräte einzeln, das nächste erst, wenn das vorige geprüft ist: alte Box, Station FgS, zuletzt T100.
 
 1. Version und Einstellungen notieren, dann `NRZ-2026-12-29-zisterne` flashen, ohne den Speicher zu löschen.
 2. Prüfen: neue Version läuft, Einstellungen unverändert.
